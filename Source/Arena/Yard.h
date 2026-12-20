@@ -1,49 +1,63 @@
- #pragma once
+#pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
-#include "GameFramework/Character.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerState.h"
+#include "GameFramework/PlayerStart.h"
 #include "GameFramework/HUD.h"
 #include "Yard.generated.h"
 
+class ADepotCharacter;
+
 UCLASS()
-class AYardMode : public AGameModeBase {
- GENERATED_BODY()
+class ADepotStart : public APlayerStart {
+    GENERATED_BODY()
 public:
- AYardMode();
- virtual void StartPlay() override;
-};
-UCLASS()
-class AYardPlayer : public ACharacter {
- GENERATED_BODY()
-public:
- AYardPlayer();
- virtual void Tick(float dt) override;
- struct Unit {
-  int Team=0,HP=100,Lane=0;
-  FVector Pos=FVector::ZeroVector;
-  float Wait=0,Shield=0,Shot=0,Think=0;
-  int Target=-1,Pose=-1;
-  USkeletalMeshComponent* Model=nullptr;
-  float Turn=0;
-  TArray<AActor*> Parts;
- };
- TArray<Unit> Squad;
- int Points[2]={0,0};
- int Kills=0,Deaths=0,Ammo=30;
- float Fire=0,Reload=0,Hurt=0,Hit=0,Frag=0,Kick=0;
- bool Aim=false;
- float Zoom=0,Stride=0;
- UPROPERTY() TArray<TObjectPtr<class UAnimSequence>> Clips;
- void PoseUnit(Unit& U,int Pose);
- void SpawnUnit(int Id);
- void Damage(int Id,int Source,int Amount);
- void RunBots(float Dt);
- virtual void BeginPlay() override;
-};
-UCLASS()
-class AYardHUD : public AHUD {
- GENERATED_BODY()
-public:
- virtual void DrawHUD() override;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Depot",meta=(ClampMin=0,ClampMax=1))
+    int32 Team=0;
 };
 
+UCLASS()
+class ADepotScore : public APlayerState {
+    GENERATED_BODY()
+public:
+    UPROPERTY(BlueprintReadOnly,Category="Depot") int32 Team=0;
+    UPROPERTY(BlueprintReadOnly,Category="Depot") int32 Kills=0;
+    UPROPERTY(BlueprintReadOnly,Category="Depot") int32 Deaths=0;
+};
+
+UCLASS()
+class ADepotMatch : public AGameStateBase {
+    GENERATED_BODY()
+public:
+    UPROPERTY(BlueprintReadOnly,Category="Depot") int32 Blue=0;
+    UPROPERTY(BlueprintReadOnly,Category="Depot") int32 Red=0;
+    UPROPERTY(BlueprintReadOnly,Category="Depot") int32 Goal=100;
+    UFUNCTION(BlueprintPure,Category="Depot") bool Finished() const { return Blue>=Goal || Red>=Goal; }
+};
+
+UCLASS()
+class AYardMode : public AGameModeBase {
+    GENERATED_BODY()
+public:
+    AYardMode();
+    UPROPERTY(EditDefaultsOnly,Category="Rules",meta=(ClampMin=1,ClampMax=16)) int32 TeamSize=5;
+    UPROPERTY(EditDefaultsOnly,Category="Rules",meta=(ClampMin=1)) int32 KillLimit=100;
+    UPROPERTY(EditDefaultsOnly,Category="Rules",meta=(ClampMin=0.1)) float RespawnSeconds=2.5f;
+    UPROPERTY(EditDefaultsOnly,Category="Rules") TSubclassOf<ADepotCharacter> BotClass;
+    UPROPERTY() TArray<TObjectPtr<ADepotCharacter>> Fighters;
+    virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+    virtual void StartPlay() override;
+    void Eliminate(ADepotCharacter* Victim, ADepotCharacter* Killer);
+    void Respawn(ADepotCharacter* Fighter);
+    ADepotStart* PickStart(int32 Team, bool Advance);
+private:
+    int32 NextStart[2]={0,0};
+};
+
+UCLASS()
+class AYardHUD : public AHUD {
+    GENERATED_BODY()
+public:
+    virtual void DrawHUD() override;
+};
