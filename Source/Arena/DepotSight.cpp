@@ -36,16 +36,16 @@ namespace {
     };
 }
 
-void ADepotCharacter::MountSight(USkeletalMeshComponent* Weapon){
+void ADepotCharacter::MountSight(USkeletalMeshComponent* Gun){
     if(!Loadout->OpenSight) return;
     auto Sight=NewObject<UProceduralMeshComponent>(this);
     Sight->ComponentTags.Add(TEXT("DepotOptic"));
-    Sight->SetupAttachment(Weapon);
+    Sight->SetupAttachment(Gun);
     Sight->SetRelativeLocation(Loadout->SightCenter);
     Sight->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Sight->SetCanEverAffectNavigation(false);
     Sight->SetCastShadow(false);
-    bool Local=Weapon==FirstGun;
+    bool Local=Gun==FirstGun;
     Sight->SetOnlyOwnerSee(Local);
     Sight->SetOwnerNoSee(!Local);
 

@@ -20,14 +20,12 @@ void ADepotCharacter::MountRifle(USkeletalMeshComponent* Gun,USkeletalMeshCompon
 }
 
 // Training loadouts share the player's arm skeleton. Keep the same pawn and health.
-void ADepotCharacter::EquipRifle(UDepotLoadout* Weapon){
-    if(!Weapon || !Weapon->Rifle || !IsPlayerControlled()) return;
-    Loadout=Weapon;
+void ADepotCharacter::EquipRifle(UDepotLoadout* NewGun){
+    if(!NewGun || !NewGun->Rifle || !IsPlayerControlled()) return;
+    Loadout=NewGun;
     MountRifle(FirstGun,Arms);
     MountRifle(WorldGun,GetMesh());
-    Ammo=Weapon->Magazine;
-    Reload=Cooldown=Kick=AimTime=Zoom=0;
-    LastPose=-1;
+    ConfigureWeapon();
 }
 
 void ADepotCharacter::SetupMeshes(){
@@ -68,21 +66,26 @@ void ADepotCharacter::Visuals(float Dt){
                 // Full-body locomotion swings the rifle outside the first-person camera.
                 auto Selected=(Body==Arms.Get() && Pose!=3)?Loadout->Idle.Get():Clip[Pose];
                 if(!Selected) continue;
+                if(Body==Arms.Get()){
+                    const int32 ArmPose=Pose==3?3:0;
+                    if(ArmPose==LastArmPose) continue;
+                    LastArmPose=ArmPose;
+                }
                 Body->PlayAnimation(Selected,Pose!=3);
-                Body->SetPlayRate(Pose==3?Selected->GetPlayLength()/Loadout->ReloadTime:1.f);
+                Body->SetPlayRate(Pose==3?Selected->GetPlayLength()/Weapon->Stats.ReloadTime:1.f);
             }
         }
     }
     if(!IsPlayerControlled()) return;
-    AimTime=FMath::FInterpConstantTo(AimTime,Aim && Reload<=0?1.f:0.f,Dt,1.f/Loadout->RaiseToAimSeconds);
+    AimTime=FMath::FInterpConstantTo(AimTime,Aim && Reload<=0?1.f:0.f,Dt,float(1./Weapon->Stats.AdsTime));
     Zoom=FMath::SmoothStep(0.f,1.f,AimTime);
     Eyes->SetFieldOfView(94-28*Zoom);
     CameraDrop=FMath::FInterpTo(CameraDrop,bIsCrouched?30.f:0.f,Dt,16);
     Eyes->SetRelativeLocation({0,0,65.-CameraDrop});
     Stride+=Dt*Speed*.026f;
     float Bob=FMath::Min(Speed/400.f,1.f)*(1-Zoom);
-    float Punch=FMath::Max(0.f,Cooldown)/Loadout->Interval;
-    float Swap=Reload>0?FMath::Sin(PI*Reload/Loadout->ReloadTime):0;
+    float Punch=FMath::Max(0.,Weapon->Clock.Left)/Weapon->Stats.Interval;
+    float Swap=Reload>0?FMath::Sin(PI*Reload/Weapon->Stats.ReloadTime):0;
     float Sprint=FMath::Clamp((Speed-400.f)/250.f,0.f,1.f)*(1-Zoom);
     FVector Window=FMath::Lerp(Loadout->HipWindow,FVector(Loadout->SightDistance,0,0),Zoom);
     Window.X/=FMath::Tan(FMath::DegreesToRadians(Eyes->FieldOfView*.5));

@@ -1,0 +1,132 @@
+#include "DepotWeapon.h"
+#include "DepotCharacter.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonSerializer.h"
+#include "Misc/FileHelper.h"
+
+namespace {
+struct FField { const TCHAR* Id; double Min,Max; bool Whole=false; };
+// Same wire units as Studio. Percentages are additive. Round once, after stacking.
+constexpr FField Fields[]={
+    {TEXT("damage"),1,500,true},{TEXT("head"),1,1000,true},{TEXT("mag"),1,300,true},
+    {TEXT("interval"),35,2000},{TEXT("reload"),100,10000},{TEXT("ads"),50,2000},
+    {TEXT("kick"),0,10},{TEXT("aimKick"),0,10},{TEXT("yaw"),0,5},
+    {TEXT("speed"),100,650},{TEXT("aimSpeed"),50,500},
+    {TEXT("aiInterval"),50,3000},{TEXT("spread"),0,20}
+};
+using FObject=TSharedPtr<FJsonObject>;
+struct FPart { FString Slot; FObject Mods; };
+
+bool Identity(const FObject& Obj,FString& Id,FString& Name){
+    if(!Obj || !Obj->TryGetStringField(TEXT("id"),Id) || Id.IsEmpty() || Id.Len()>48 ||
+       !Obj->TryGetStringField(TEXT("name"),Name) || Name.TrimStartAndEnd().IsEmpty() || Name.Len()>24) return false;
+    for(auto C:Id) if(!(FChar::IsAlnum(C) || C=='_' || C=='-') || C>127) return false;
+    return true;
+}
+
+bool Parse(const FObject& Root,FDepotBalance& Out){
+    const TArray<TSharedPtr<FJsonValue>> *Parts,*Guns,*Slots;
+    double Version;
+    if(!Root || !Root->TryGetNumberField(TEXT("version"),Version) || Version!=1 ||
+       !Root->TryGetArrayField(TEXT("parts"),Parts) || Parts->Num()>256 ||
+       !Root->TryGetArrayField(TEXT("weapons"),Guns) || Guns->Num()>128 ||
+       !Root->TryGetArrayField(TEXT("range"),Slots) || Slots->Num()!=3 ||
+       !Root->TryGetStringField(TEXT("match"),Out.Match) || !Root->TryGetStringField(TEXT("bot"),Out.Bot)) return false;
+    TMap<FString,FPart> Catalog;
+    for(auto& Value:*Parts){
+        if(Value->Type!=EJson::Object) return false;
+        auto Part=Value->AsObject();
+        FString Id,Name,Slot;
+        const FObject* Mods;
+        if(!Identity(Part,Id,Name) || Catalog.Contains(Id) || !Part->TryGetStringField(TEXT("slot"),Slot) ||
+           !(Slot=="muzzle" || Slot=="barrel" || Slot=="grip" || Slot=="stock" || Slot=="mag" || Slot=="optic") ||
+           !Part->TryGetObjectField(TEXT("mods"),Mods)) return false;
+        for(auto& Pair:(*Mods)->Values){
+            bool Known=false;
+            for(auto& Field:Fields) if(Pair.Key==Field.Id) Known=true;
+            if(!Known || Pair.Value->Type!=EJson::Number) return false;
+            const double P=Pair.Value->AsNumber();
+            if(!FMath::IsFinite(P) || P< -95 || P>300) return false;
+        }
+        Catalog.Add(Id,FPart{Slot,*Mods});
+    }
+    for(auto& Value:*Guns){
+        if(Value->Type!=EJson::Object) return false;
+        auto Gun=Value->AsObject();
+        FDepotStats S;
+        FString Id;
+        const FObject* Base;
+        const TArray<TSharedPtr<FJsonValue>>* Equipped;
+        if(!Identity(Gun,Id,S.Name) || Out.Weapons.Contains(Id) || !Gun->TryGetObjectField(TEXT("base"),Base) ||
+           (*Base)->Values.Num()!=UE_ARRAY_COUNT(Fields) || !Gun->TryGetArrayField(TEXT("equipped"),Equipped)) return false;
+        TSet<FString> Used;
+        TArray<FObject> Mods;
+        for(auto& Item:*Equipped){
+            FString Key;
+            if(!Item->TryGetString(Key)) return false;
+            const auto Part=Catalog.Find(Key);
+            if(!Part || Used.Contains(Part->Slot)) return false;
+            Used.Add(Part->Slot);
+            Mods.Add(Part->Mods);
+        }
+        double V[UE_ARRAY_COUNT(Fields)];
+        int32 I=0;
+        for(auto& Field:Fields){
+            double Raw,Sum=0;
+            if(!(*Base)->HasTypedField<EJson::Number>(Field.Id) || !(*Base)->TryGetNumberField(Field.Id,Raw) ||
+               !FMath::IsFinite(Raw) || Raw<Field.Min || Raw>Field.Max ||
+               (Field.Whole && FMath::RoundToDouble(Raw)!=Raw)) return false;
+            for(auto& M:Mods){
+                double Percent;
+                if(M->TryGetNumberField(Field.Id,Percent)) Sum+=Percent;
+            }
+            double Result=Raw*(1.+Sum*.01);
+            Result=FMath::FloorToDouble(Result*(Field.Whole?1.:1000.)+.500000001)/(Field.Whole?1.:1000.);
+            if(Result<Field.Min || Result>Field.Max) return false;
+            V[I++]=Result;
+        }
+        S.Damage=int32(V[0]); S.HeadDamage=int32(V[1]); S.Magazine=int32(V[2]);
+        S.Interval=V[3]*.001; S.ReloadTime=V[4]*.001; S.AdsTime=V[5]*.001;
+        S.Kick=V[6]; S.AimKick=V[7]; S.Yaw=V[8]; S.Speed=V[9]; S.AimSpeed=V[10];
+        S.AIInterval=V[11]*.001; S.Spread=V[12];
+        Out.Weapons.Add(Id,S);
+    }
+    for(auto& V:*Slots){
+        FString Id;
+        if(!V->TryGetString(Id) || !Out.Weapons.Contains(Id)) return false;
+        Out.Range.Add(Id);
+    }
+    return Out.Weapons.Contains(Out.Match) && Out.Weapons.Contains(Out.Bot);
+}
+}
+
+bool FDepotBalance::Read(const FString& Path){
+    FString Json;
+    FObject Root;
+    FDepotBalance Next;
+    if(IFileManager::Get().FileSize(*Path)>1024*1024 ||
+       !FFileHelper::LoadFileToString(Json,*Path) ||
+       !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Root) || !Parse(Root,Next)) return false;
+    *this=MoveTemp(Next);
+    return true;
+}
+
+const FDepotStats* FDepotBalance::Find(int32 Slot,bool AI) const {
+    return Weapons.Find(AI?Bot:Range.IsValidIndex(Slot)?Range[Slot]:Match);
+}
+
+void UDepotWeapon::Configure(const UDepotLoadout& Data,const FDepotBalance& Balance,bool AI){
+    Clock={};
+    if(auto Entry=Balance.Find(Slot,AI)){
+        Stats=*Entry;
+        return;
+    }
+    Stats={};
+    Stats.Name=Slot==1?TEXT("速射"):Slot==2?TEXT("重型"):TEXT("标准");
+    Stats.Damage=Data.Damage;
+    Stats.HeadDamage=Data.HeadDamage;
+    Stats.Magazine=Data.Magazine;
+    Stats.Interval=Data.Interval;
+    Stats.ReloadTime=Data.ReloadTime;
+    Stats.AdsTime=Data.RaiseToAimSeconds;
+}

@@ -66,7 +66,7 @@ void TickRangeTest(ADepotCharacter& Player,APlayerController& PC){
         ensureAlways(Range->Fighters.Num()==1);
         CheckSigns(true);
         for(auto Weapon:Range->Weapons)
-            ensureAlways(Weapon->Rifle && Weapon->Rifle->GetFName()==TEXT("SKM_DepotRifle"));
+            ensureAlways(Weapon && Weapon->Rifle);
     }
     if(Frame==20 || Frame==33 || Frame==65 || Frame==108 || Frame==350 || Frame==390 || Frame==377)
         FScreenshotRequest::RequestScreenshot(false);
@@ -85,8 +85,8 @@ void TickRangeTest(ADepotCharacter& Player,APlayerController& PC){
     if(Frame==123) ensureAlways(Red->GetVelocity().IsNearlyZero());
     if(Frame==142) ensureAlways(Range->Fighters.Num()==7 && FVector::Dist2D(Start,Red->GetActorLocation())<1);
     if(Frame==175) ensureAlways(Blue->GetVelocity().Size2D()>1 && Red->GetVelocity().IsNearlyZero());
-    if(Frame==215) ensureAlways(Blue->Ammo<Blue->Loadout->Magazine && Red->Ammo==Red->Loadout->Magazine);
-    if(Frame==260) ensureAlways(Red->Ammo<Red->Loadout->Magazine && Player.HP==100);
+    if(Frame==215) ensureAlways(Blue->Ammo<Blue->Weapon->Stats.Magazine && Red->Ammo==Red->Weapon->Stats.Magazine);
+    if(Frame==260) ensureAlways(Red->Ammo<Red->Weapon->Stats.Magazine && Player.HP==100);
     if(Frame==271) Bullets=Red->Ammo;
     if(Frame==285) ensureAlways(Red->Ammo==Bullets);
     if(Frame==297) AimAt(Blue->GetActorLocation()+FVector(0,0,10));

@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "range": [
+    "standard",
+    "rapid",
+    "heavy"
+  ],
+  "match": "standard",
+  "bot": "standard",
+  "weapons": [
+    {
+      "id": "standard",
+      "name": "标准步枪",
+      "base": {
+        "damage": 36,
+        "head": 110,
+        "mag": 30,
+        "interval": 95,
+        "reload": 1650,
+        "ads": 205,
+        "kick": 0.38,
+        "aimKick": 0.21,
+        "yaw": 0,
+        "speed": 380,
+        "aimSpeed": 225,
+        "aiInterval": 320,
+        "spread": 2.2
+      },
+      "equipped": []
+    },
+    {
+      "id": "rapid",
+      "name": "速射步枪",
+      "base": {
+        "damage": 23,
+        "head": 55,
+        "mag": 40,
+        "interval": 63,
+        "reload": 1350,
+        "ads": 155,
+        "kick": 0.38,
+        "aimKick": 0.21,
+        "yaw": 0,
+        "speed": 380,
+        "aimSpeed": 225,
+        "aiInterval": 320,
+        "spread": 2.2
+      },
+      "equipped": []
+    },
+    {
+      "id": "heavy",
+      "name": "重型步枪",
+      "base": {
+        "damage": 60,
+        "head": 105,
+        "mag": 15,
+        "interval": 240,
+        "reload": 2200,
+        "ads": 310,
+        "kick": 0.38,
+        "aimKick": 0.21,
+        "yaw": 0,
+        "speed": 380,
+        "aimSpeed": 225,
+        "aiInterval": 320,
+        "spread": 2.2
+      },
+      "equipped": []
+    }
+  ],
+  "parts": [
+    {
+      "id": "comp",
+      "name": "制退器",
+      "slot": "muzzle",
+      "mods": {
+        "kick": -15,
+        "aimKick": -15,
+        "ads": 5
+      }
+    },
+    {
+      "id": "stub",
+      "name": "短枪管",
+      "slot": "barrel",
+      "mods": {
+        "ads": -12,
+        "kick": 8,
+        "speed": 4
+      }
+    },
+    {
+      "id": "grip",
+      "name": "垂直握把",
+      "slot": "grip",
+      "mods": {
+        "kick": -12,
+        "aimKick": -10,
+        "aimSpeed": -5
+      }
+    },
+    {
+      "id": "light",
+      "name": "轻型枪托",
+      "slot": "stock",
+      "mods": {
+        "aimSpeed": 12,
+        "aimKick": 6
+      }
+    },
+    {
+      "id": "ext",
+      "name": "扩容弹匣",
+      "slot": "mag",
+      "mods": {
+        "mag": 30,
+        "reload": 12
+      }
+    },
+    {
+      "id": "scope",
+      "name": "轻量瞄具",
+      "slot": "optic",
+      "mods": {
+        "ads": -5
+      }
+    }
+  ]
+}

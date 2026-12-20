@@ -80,7 +80,7 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished
             double Lateral=FVector::CrossProduct(Impact.ImpactPoint-Impact.TraceStart,Ray).Size();
             UE_LOG(LogTemp,Display,TEXT("DepotTest wall hit %d distance %.2f off-axis %.4f ammo %d"),
                 Impact.bBlockingHit,Impact.Distance,Lateral,Player.Ammo);
-            ensureAlways(Impact.bBlockingHit && FMath::IsNearlyEqual(Impact.Distance,42.5f,.25f) && Ray.X>.9999 && Lateral<.1 && Player.Ammo<Player.Loadout->Magazine);
+            ensureAlways(Impact.bBlockingHit && FMath::IsNearlyEqual(Impact.Distance,42.5f,.25f) && Ray.X>.9999 && Lateral<.1 && Player.Ammo<Player.Weapon->Stats.Magazine);
             Key(EKeys::LeftMouseButton,false);Key(EKeys::R,true);break;
         }
         case 148:Key(EKeys::R,false);break;

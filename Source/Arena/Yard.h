@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/HUD.h"
+#include "DepotWeapon.h"
 #include "Yard.generated.h"
 
 class ADepotCharacter;
@@ -41,6 +42,9 @@ class AYardMode : public AGameModeBase {
     GENERATED_BODY()
 public:
     AYardMode();
+    FDepotBalance Balance;
+    bool ReadBalance();
+    virtual void InitGame(const FString& Map,const FString& Options,FString& Error) override;
     UPROPERTY(EditDefaultsOnly,Category="Rules",meta=(ClampMin=1,ClampMax=16)) int32 TeamSize=5;
     UPROPERTY(EditDefaultsOnly,Category="Rules",meta=(ClampMin=1)) int32 KillLimit=100;
     UPROPERTY(EditDefaultsOnly,Category="Rules",meta=(ClampMin=0.1)) float RespawnSeconds=2.5f;

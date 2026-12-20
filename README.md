@@ -15,6 +15,17 @@ $env:UE_ROOT = "$HOME\Epic Games\UE_5.9"
 
 WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时按住左 Ctrl 蹲伏。空格跳跃，左键开火，右键瞄准，R 换弹。比赛结束按 Enter 重开。
 
+## 武器数值工作台
+
+1. 双击 Studio.bat，浏览器会打开 http://127.0.0.1:47831/ 。只在本机运行。需要 Node.js 20 或更新版本，启动脚本优先使用本机 Codex 运行时，也可以使用 PATH 中的 node.exe，无需安装 npm 依赖。
+2. 在「武器配置」复制标准步枪，调节伤害、后坐力、开镜时间等参数。在「配件库」编辑共享配件，回到武器页装配并比较结果。修改配件会影响所有装有它的武器。
+3. 在「游戏分配」绑定测试场 1、2、3 键，分别指定正式对局玩家和 AI 的武器。点击「保存配置」或按 Ctrl+S。
+4. 双击 Training.bat，按对应数字键试枪。测试场已运行时按 F6 重读配置，会中止换弹并装满弹匣。正式对局在新一局加载。只改数值，武器模型、挂点和动画仍由 UE 资产决定。
+
+例如给腰射垂直后坐力 0.38° 的武器安装降低 15% 的补偿器，最终为 0.323°。同一属性的百分比先相加再乘基础值。伤害、弹量取整数，其他值保留三位小数。射速等于 60000 除以射击间隔毫秒数。击杀时间按 100 点生命、首发立即命中、单弹匣连续命中身体估算。AI 开火间隔取武器间隔和 AI 最小间隔中较长者。
+
+首次保存前游戏使用原始数据资产。工作台的初始值来自 Studio/default.json。保存后，Saved/Balance/active.json 覆盖游戏数值，前一版备份到 Saved/Balance/history。可在「版本记录」载入旧版或初始值，确认后再保存。F6 读取失败时保留当前有效配置。个人配置和历史不进 Git，清理 Saved 前请先从网页导出 JSON。
+
 ## 独立测试场
 
 双击 Training.bat 进入 L_TrainingRange。Play.bat 仍进入正式对局。测试场不设击杀上限，初始只有玩家。站在出生点即可对准左右两组按钮或上方的中文浮标按 E，默认交互距离为 3.8 米。
@@ -35,7 +46,7 @@ WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时
 | 2 速射 | DA_Rapid | 40 | 23 | 63 毫秒 | 155 毫秒 |
 | 3 重型 | DA_Heavy | 15 | 60 | 240 毫秒 | 310 毫秒 |
 
-在 FPS/Blueprints/BP_TrainingRange 的 Weapons 中配置三个键位。若要单独调整标准配置，先复制 DA_Infantry，正式对局和 AI 也使用原资产。三档枪械可以使用不同的 Rifle，需兼容同一套手臂和握把挂点。
+未应用工作台配置时，在 FPS/Blueprints/BP_TrainingRange 的 Weapons 中配置三个键位。若要单独调整标准配置，先复制 DA_Infantry，正式对局和 AI 也使用原资产。三档枪械可以使用不同的 Rifle，需兼容同一套手臂和握把挂点。
 
 在 FPS/Maps/L_TrainingRange 中编辑 Range/Stations 下的 DepotStart，Team 0 是蓝队，1 是红队。Range/Console 下的 RangeButton 可调整 Team、Action 和 Use Distance（厘米）。保留 RangePlayer 出生点标签，黄线位于出生点正前方世界 X 轴 300 厘米处，横移沿世界 Y 轴。
 
@@ -83,6 +94,12 @@ WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时
 - 测试场自动验证使用固定 45 帧。日志需出现 RangeTest completed，且无断言失败。
 ```powershell
 & "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Arena.uproject" /Game/FPS/Maps/L_TrainingRange -game -unattended -windowed -ResX=1600 -ResY=900 -RangeTest -BENCHMARK -FPS=45 -seconds=21
+```
+- 工作台测试使用独立的 Saved/StudioTest 目录。编译后运行下列命令，在日志中检查 StudioTest passed 和断言结果。RangeTest 和 DepotTest 始终使用原资产数值。
+```powershell
+node --test Studio/tests/balance.test.mjs
+node Studio/tests/prepare.mjs
+& "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Arena.uproject" /Game/FPS/Maps/L_TrainingRange -game -unattended -windowed -ResX=1280 -ResY=720 -StudioTest -BENCHMARK -FPS=45 -seconds=2
 ```
 - 回退点为 pre-phase1。可用 git worktree add --detach ..\battlelegends-baseline pre-phase1 在另一目录查看基线，避免覆盖当前工作。
 - 参阅 [协作指南](AGENTS.md)、[任务](TODO.md) 和 [日志](CHANGELOG.md)。

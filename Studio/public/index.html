@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle Legends Studio · 武器数值工作台</title>
+<link rel="stylesheet" href="/style.css"><link rel="icon" href="/rifle.svg">
+</head>
+<body>
+<aside>
+  <div class="brand"><svg width="36" height="36" viewBox="0 0 36 36"><path fill="#ac9aff" d="M1 30 14 5h8L9 30zM13 30 26 5h8L21 30z"/><path fill="white" d="m25 30 5-10 5 10z"/></svg><div>BATTLE LEGENDS<small>S T U D I O</small></div></div>
+  <nav id="nav"></nav>
+  <div class="sideTitle">武器库 <button data-action="newGun" title="新增武器" aria-label="新增武器">＋</button></div>
+  <div id="guns"></div>
+  <div class="foot"><div id="transfer"></div><div class="local"><i></i> 本地工作台<span>V1.0</span></div></div>
+</aside>
+<main>
+<header>
+  <div id="crumb"></div><span id="dirty"></span>
+  <button data-action="undo" id="undo" title="撤销 Ctrl+Z" aria-label="撤销"></button>
+  <button data-action="redo" id="redo" title="重做 Ctrl+Y" aria-label="重做"></button>
+  <button class="primary" data-action="save" id="save">保存配置</button>
+</header>
+<div class="page">
+<div id="notice" role="alert" hidden></div>
+<div id="view">正在打开武器库…</div>
+</div>
+</main>
+<input id="upload" type="file" accept=".json,application/json" hidden>
+<dialog id="modal"><form id="form"><div id="dialogBody"></div><footer><button type="button" data-action="cancel">取消</button><button class="primary" id="confirm">确定</button></footer></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/app.mjs"></script>
+</body></html>

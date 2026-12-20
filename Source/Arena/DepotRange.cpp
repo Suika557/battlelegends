@@ -23,6 +23,7 @@ void ADepotRange::StartPlay(){
         if(It->Team==0 || It->Team==1)
             Stations.Add({It->GetActorTransform(),nullptr,It->Team});
     Fighters.Add(Human);
+    Human->Weapon->Slot=0;
     if(auto Home=ChoosePlayerStart(Human->GetController())) SafeLine=Home->GetActorLocation().X+300;
     Respawn(Human);
     if(!Weapons.IsEmpty() && Weapons[0]!=Human->Loadout) Human->EquipRifle(Weapons[0]);
@@ -39,7 +40,8 @@ void ADepotRange::Respawn(ADepotCharacter* Fighter){
 }
 
 void ADepotRange::Eliminate(ADepotCharacter* Victim,ADepotCharacter* Killer){
-    if(Victim->Team()==Killer->Team()) return;
+    if(!IsValid(Victim) || !IsValid(Killer) || !Victim->GetPlayerState<ADepotScore>() ||
+       !Killer->GetPlayerState<ADepotScore>() || Victim->Team()==Killer->Team()) return;
     ++Victim->GetPlayerState<ADepotScore>()->Deaths;
     ++Killer->GetPlayerState<ADepotScore>()->Kills;
     Killer->Frag=1;
@@ -59,7 +61,7 @@ int32 ADepotRange::Alive(int32 Team) const {
 }
 
 void ADepotRange::SetMotion(ADepotCharacter& Bot,bool Active){
-    Bot.GetController()->StopMovement();
+    if(Bot.GetController()) Bot.GetController()->StopMovement();
     Bot.ConsumeMovementInputVector();
     auto Movement=Bot.GetCharacterMovement();
     Movement->StopMovementImmediately();
@@ -75,11 +77,12 @@ void ADepotRange::ResetTeam(int32 Team){
             if(!Bot) continue;
             Slot.Bot=Bot;
         }else Bot->Deploy(Slot.Home);
-        Bot->GetController()->SetActorTickInterval(0);
+        auto Brain=Cast<ADepotAI>(Bot->GetController());
+        if(!Brain) continue;
         Slot.Direction=Team?-1:1;
         Bot->Shield=Bot->Frag=0;
         Bot->GetCharacterMovement()->MaxWalkSpeed=170;
-        CastChecked<ADepotAI>(Bot->GetController())->ClearFocus(EAIFocusPriority::Gameplay);
+        Brain->ClearFocus(EAIFocusPriority::Gameplay);
         SetMotion(*Bot,Move[Team]);
     }
 }
@@ -116,7 +119,7 @@ void ADepotRange::ControlBot(ADepotAI& Brain,ADepotCharacter& Bot,ADepotCharacte
     if(Fire[Team] && Target){
         Brain.SetFocus(Target);
         const FVector Eye=Bot.GetPawnViewLocation();
-        Bot.FireAI(Eye,(Target->GetActorLocation()+FVector(0,0,18)-Eye).GetSafeNormal(),2.2f);
+        Bot.FireAI(Eye,(Target->ChestPoint()-Eye).GetSafeNormal());
     }else Brain.ClearFocus(EAIFocusPriority::Gameplay);
     if(!Move[Team]) return;
     // Strafe within the marked lane independently of target visibility and firing.
@@ -132,10 +135,18 @@ void ADepotRange::ControlBot(ADepotAI& Brain,ADepotCharacter& Bot,ADepotCharacte
 void ADepotRange::Equip(ADepotCharacter& Player,int32 Index){
     if(Selected==Index || !Weapons.IsValidIndex(Index) || !Weapons[Index] || !Weapons[Index]->Rifle) return;
     Selected=Index;
+    Player.Weapon->Slot=Index;
     Player.EquipRifle(Weapons[Index]);
 }
 
 void ADepotRange::HandleInput(APlayerController& PC,ADepotCharacter& Player,const FHitResult& Hit){
+    if(PC.WasInputKeyJustPressed(EKeys::F6)){
+        if(ReadBalance()){
+            for(auto Fighter:Fighters) if(IsValid(Fighter)) Fighter->ConfigureWeapon();
+            Feedback=TEXT("数值已更新 · 弹匣已补满");
+        }else Feedback=TEXT("未读取到有效配置，保留原值");
+        FeedbackUntil=GetWorld()->GetTimeSeconds()+2;
+    }
     Inspected=Cast<ADepotCharacter>(Hit.GetActor());
     const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three};
     for(int32 I=0;I<3;I++) if(PC.WasInputKeyJustPressed(Keys[I])) Equip(Player,I);

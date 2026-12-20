@@ -9,7 +9,7 @@ void AYardHUD::DrawHUD(){
  Super::DrawHUD();
  auto A=Cast<ADepotCharacter>(GetOwningPawn());
  auto Match=GetWorld()->GetGameState<ADepotMatch>();
- if(!A||!Match||!A->Loadout)return;
+ if(!Canvas||!GEngine||!A||!Match||!A->Loadout)return;
  auto Stats=A->GetPlayerState<ADepotScore>();
  if(!Stats)return;
  int32 Points[]={Match->Blue,Match->Red};
@@ -36,7 +36,7 @@ void AYardHUD::DrawHUD(){
  Label(FString::Printf(TEXT("HP %03d    K %d   D %d"),A->HP,Stats->Kills,Stats->Deaths),142,2*Y-61,1.24f,White);
  DrawRect(A->Hurt>0?Red:Blue,38,2*Y-42,2*A->HP,7);
  DrawRect(Dark,2*X-202,2*Y-84,180,60);
- Label(A->Reload>0?FString(TEXT("RELOAD")):FString::Printf(TEXT("%02d / %d"),A->Ammo,A->Loadout->Magazine),2*X-112,2*Y-55,2,White);
+ Label(A->Reload>0?FString(TEXT("RELOAD")):FString::Printf(TEXT("%02d / %d"),A->Ammo,A->Weapon->Stats.Magazine),2*X-112,2*Y-55,2,White);
  if(A->Loadout->OpenSight && A->SightBlend()>.82f){
   float Radius=FMath::Max(1.05f,Canvas->SizeX*.0011f);
   DrawRect(FLinearColor(1,.015f,.001f,.28f),X-Radius-1,Y-Radius-1,Radius*2+2,Radius*2+2);
@@ -52,7 +52,7 @@ void AYardHUD::DrawHUD(){
  bool End=Points[0]>=Goal||Points[1]>=Goal;
  if(End||!A->HP){
   DrawRect(Dark,X-230,Y-64,460,128);
-  bool Win=Points[0]>=Goal;
+  bool Win=Points[Stats->Team==1?1:0]>=Goal;
   Label(End?(Win?TEXT("VICTORY"):TEXT("DEFEAT")):TEXT("ELIMINATED"),X,Y-20,2.5f,Win?Blue:Red);
   Label(End?FString(TEXT("ENTER   /   NEW MATCH")):FString::Printf(TEXT("RESPAWN   %.1f"),A->Wait),X,Y+28,1.35f,White);
  }
@@ -73,12 +73,12 @@ void AYardHUD::DrawRange(ADepotRange& Range,ADepotCharacter& Player){
         DrawRect(Ink,X-Width/2,Y-Height/2,Width,Height);
         DrawRect(Edge,X-Width/2,Y-Height/2,Width,2*S);
     };
-    Panel(213*S,55*S,378*S,66*S,Mint);
-    Text(TEXT("武器测试    [1] 标准    [2] 速射    [3] 重型"),213*S,41*S,21*S,Paper);
-    const TCHAR* Names[]={TEXT("标准"),TEXT("速射"),TEXT("重型")};
-    Text(FString::Printf(TEXT("%s   /   %d 发每分     伤害 %d     弹量 %d"),Names[Range.Selected],
-        FMath::RoundToInt(60.f/Player.Loadout->Interval),Player.Loadout->Damage,Player.Loadout->Magazine),
-        213*S,69*S,20*S,Mint);
+    const auto& Gun=Player.Weapon->Stats;
+    Panel(226*S,55*S,404*S,66*S,Mint);
+    Text(FString::Printf(TEXT("[1 / 2 / 3]   %s    F6 重载"),*Gun.Name.Left(12)),226*S,41*S,20*S,Paper);
+    Text(FString::Printf(TEXT("%d 发每分    伤害 %d    弹量 %d    开镜 %d ms"),
+        FMath::RoundToInt32(60./Gun.Interval),Gun.Damage,Gun.Magazine,FMath::RoundToInt32(1000.*Gun.AdsTime)),
+        226*S,69*S,18*S,Mint);
     Panel(W-179*S,55*S,310*S,66*S,Range.Safe(Player)?Mint:Team[1]);
     Text(FString::Printf(TEXT("友军  %d      /      敌军  %d"),Range.Alive(0),Range.Alive(1)),W-179*S,41*S,22*S,Paper);
     Text(Range.Safe(Player)?TEXT("安全区    越过黄线可受伤"):TEXT("交战区    返回黄线后方进入安全区"),W-179*S,69*S,18*S,Range.Safe(Player)?Mint:Team[1]);

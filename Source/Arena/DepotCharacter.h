@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Engine/DataAsset.h"
+#include "DepotWeapon.h"
 #include "DepotCharacter.generated.h"
 
 class UCameraComponent;
@@ -56,12 +57,16 @@ public:
     ADepotCharacter(const FObjectInitializer& ObjectInitializer);
     virtual void Tick(float Dt) override;
     void Deploy(const FTransform& Spawn);
-    void FireAI(FVector Start,FVector Direction,float Spread);
+    FVector ChestPoint() const;
+    void FireAI(FVector Start,FVector Direction);
+    void ConfigureWeapon();
+    UPROPERTY(VisibleAnywhere,Category="Depot") TObjectPtr<UDepotWeapon> Weapon;
+    UPROPERTY(EditDefaultsOnly,Category="Depot",meta=(ClampMin=1,ClampMax=50)) float HeadZone=29;
     void Fall();
     void Visuals(float Dt);
     void InputFrame(float Dt);
     void StartSlide();
-    void EquipRifle(UDepotLoadout* Weapon);
+    void EquipRifle(UDepotLoadout* NewGun);
     int32 Team() const;
     UPROPERTY(EditDefaultsOnly,BlueprintReadOnly,Category="Depot") TObjectPtr<UDepotLoadout> Loadout;
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Depot") TObjectPtr<UCameraComponent> Eyes;
@@ -84,16 +89,16 @@ public:
     float Wait=0,Shield=0,Hurt=0,Hit=0,Frag=0,Kick=0;
 private:
     FTimerHandle RespawnTimer;
-    float Cooldown=0,Zoom=0,Stride=0,SlideLock=0,CameraDrop=0;
+    float Zoom=0,Stride=0,SlideLock=0,CameraDrop=0;
     FVector SlideDir=FVector::ZeroVector;
-    int32 LastPose=-1;
+    int32 LastPose=-1,LastArmPose=-1;
     FHitResult TraceSight(FVector Start,FVector Direction,float Range) const;
     FHitResult CrosshairTrace(APlayerController& PC) const;
     void UpdateLowReady(const FHitResult& Sight,float Dt);
     void ResolveShot(const FHitResult& Sight);
     void SetupMeshes();
     void MountRifle(USkeletalMeshComponent* Gun,USkeletalMeshComponent* Body);
-    void MountSight(USkeletalMeshComponent* Weapon);
+    void MountSight(USkeletalMeshComponent* Gun);
     void AlignViewModel();
     FTransform SightPose=FTransform::Identity;
     FTransform ReloadPose=FTransform::Identity;

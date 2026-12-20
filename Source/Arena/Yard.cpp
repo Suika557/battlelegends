@@ -16,6 +16,28 @@ AYardMode::AYardMode(){
     HUDClass=AYardHUD::StaticClass();
 }
 
+void AYardMode::InitGame(const FString& Map,const FString& Options,FString& Error){
+    Super::InitGame(Map,Options,Error);
+    ReadBalance();
+}
+
+bool AYardMode::ReadBalance(){
+    const TCHAR* Cmd=FCommandLine::Get();
+    // Run the original smoke tests with their original data, independent of local tuning.
+    if(FParse::Param(Cmd,TEXT("RangeTest")) || FParse::Param(Cmd,TEXT("DepotTest"))) return false;
+    FString Path=FPaths::ProjectSavedDir()/TEXT("Balance/active.json");
+#if WITH_EDITOR
+    if(FParse::Param(Cmd,TEXT("StudioTest"))) Path=FPaths::ProjectSavedDir()/TEXT("StudioTest/active.json");
+#endif
+    if(!FPaths::FileExists(Path)) return false;
+    if(!Balance.Read(Path)){
+        UE_LOG(LogTemp,Warning,TEXT("Balance rejected %s, keeping previous configuration"),*Path);
+        return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Balance loaded %d weapons"),Balance.Weapons.Num());
+    return true;
+}
+
 ADepotStart* AYardMode::PickStart(int32 Team,bool Advance){
     TArray<ADepotStart*> Starts;
     for(TActorIterator<ADepotStart> It(GetWorld());It;++It)
@@ -29,7 +51,7 @@ ADepotStart* AYardMode::PickStart(int32 Team,bool Advance){
         int32 Index=(Next+I)%Starts.Num();
         auto Start=Starts[Index];
         bool Occupied=Fighters.ContainsByPredicate([Start](const auto& F){
-            return F && F->HP && FVector::Dist2D(Start->GetActorLocation(),F->GetActorLocation())<120;
+            return IsValid(F) && F->HP && FVector::Dist2D(Start->GetActorLocation(),F->GetActorLocation())<120;
         });
         if(!Occupied){
             if(Advance) Next=Index+1;
@@ -47,6 +69,7 @@ AActor* AYardMode::ChoosePlayerStart_Implementation(AController* Player){
 void AYardMode::StartPlay(){
     Super::StartPlay();
     auto Match=GetGameState<ADepotMatch>();
+    if(!ensure(Match)) return;
     Match->Goal=FMath::Max(1,KillLimit);
     auto Human=Cast<ADepotCharacter>(UGameplayStatics::GetPlayerPawn(this,0));
     if(!Human || !Human->Loadout || !PickStart(0,false) || !PickStart(1,false)){
@@ -63,7 +86,8 @@ void AYardMode::StartPlay(){
 }
 
 void AYardMode::Respawn(ADepotCharacter* Fighter){
-    if(GetGameState<ADepotMatch>()->Finished()) return;
+    auto State=GetGameState<ADepotMatch>();
+    if(!State || !IsValid(Fighter) || State->Finished()) return;
     if(auto Spawn=PickStart(Fighter->Team(),true)){
         Fighter->Deploy(Spawn->GetActorTransform());
         UE_LOG(LogTemp,Verbose,TEXT("Spawned %s"),*Fighter->GetName());
@@ -72,7 +96,9 @@ void AYardMode::Respawn(ADepotCharacter* Fighter){
 
 void AYardMode::Eliminate(ADepotCharacter* Victim,ADepotCharacter* Killer){
     auto Match=GetGameState<ADepotMatch>();
-    if(Match->Finished() || Victim->Team()==Killer->Team()) return;
+    if(!Match || Match->Finished() || !IsValid(Victim) || !IsValid(Killer) ||
+       !Victim->GetPlayerState<ADepotScore>() || !Killer->GetPlayerState<ADepotScore>() ||
+       Victim->Team()==Killer->Team()) return;
     ++Victim->GetPlayerState<ADepotScore>()->Deaths;
     ++Killer->GetPlayerState<ADepotScore>()->Kills;
     ++(Killer->Team()==0?Match->Blue:Match->Red);
@@ -91,9 +117,14 @@ ADepotCharacter* AYardMode::AddBot(int32 Team,const FTransform& Spawn){
     auto Bot=GetWorld()->SpawnActor<ADepotCharacter>(BotClass,Spawn,Params);
     if(!ensure(Bot)) return nullptr;
     auto Brain=GetWorld()->SpawnActor<ADepotAI>();
+    if(!ensure(Brain && Bot->Loadout)){
+        if(Brain) Brain->Destroy();
+        Bot->Destroy();
+        return nullptr;
+    }
     Brain->Possess(Bot);
     auto Stats=Bot->GetPlayerState<ADepotScore>();
-    if(!ensure(Stats && Bot->Loadout)) return nullptr;
+    if(!ensure(Stats)){Brain->Destroy(); Bot->Destroy(); return nullptr;}
     Stats->Team=Team;
     Fighters.Add(Bot);
     Bot->Deploy(Spawn);

@@ -20,6 +20,7 @@ ADepotCharacter::ADepotCharacter(const FObjectInitializer& ObjectInitializer)
     GetCharacterMovement()->MaxWalkSpeed=380;
     GetCharacterMovement()->MaxWalkSpeedCrouched=180;
     GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+    Weapon=CreateDefaultSubobject<UDepotWeapon>(TEXT("Weapon"));
     Eyes=CreateDefaultSubobject<UCameraComponent>(TEXT("Eyes"));
     Eyes->SetupAttachment(GetRootComponent());
     Eyes->SetRelativeLocation({0,0,65});
@@ -47,10 +48,12 @@ int32 ADepotCharacter::Team() const {
 }
 
 void ADepotCharacter::Deploy(const FTransform& Spawn){
-    if(!Loadout) return;
-    HP=100; Ammo=Loadout->Magazine;
-    LowReady=Wait=Reload=Slide=SlideLock=Kick=Cooldown=Hurt=Hit=AimTime=Zoom=CameraDrop=0;
-    Aim=false; Shield=1.2f; LastPose=-1;
+    if(!Loadout || !Controller) return;
+    GetWorldTimerManager().ClearTimer(RespawnTimer);
+    ConfigureWeapon();
+    HP=100;
+    LowReady=Wait=Reload=Slide=SlideLock=Kick=Hurt=Hit=AimTime=Zoom=CameraDrop=0;
+    Aim=false; Shield=1.2f; LastPose=LastArmPose=-1;
     SetActorLocationAndRotation(Spawn.GetLocation(),Spawn.Rotator(),false,nullptr,ETeleportType::TeleportPhysics);
     Controller->SetControlRotation(Spawn.Rotator());
     SetActorEnableCollision(true);
@@ -65,7 +68,7 @@ void ADepotCharacter::Deploy(const FTransform& Spawn){
 
 void ADepotCharacter::Fall(){
     ResumeWalking();
-    Controller->StopMovement();
+    if(Controller) Controller->StopMovement();
     GetCharacterMovement()->DisableMovement();
     SetActorHiddenInGame(true);
     SetActorEnableCollision(false);
@@ -75,8 +78,17 @@ void ADepotCharacter::Fall(){
     }),Wait,false);
 }
 
+void ADepotCharacter::ConfigureWeapon(){
+    auto Mode=GetWorld()->GetAuthGameMode<AYardMode>();
+    if(!Mode || !Loadout) return;
+    Weapon->Configure(*Loadout,Mode->Balance,!IsPlayerControlled());
+    Ammo=Weapon->Stats.Magazine;
+    Reload=ReloadBlend=Kick=0;
+    LastPose=LastArmPose=-1;
+}
+
 void ADepotCharacter::ReloadWeapon(){
-    if(Reload<=0 && Ammo<Loadout->Magazine) Reload=Loadout->ReloadTime;
+    if(Reload<=0 && Ammo<Weapon->Stats.Magazine) Reload=Weapon->Stats.ReloadTime;
 }
 
 FHitResult ADepotCharacter::TraceSight(FVector Start,FVector Direction,float Range) const {
@@ -110,22 +122,32 @@ void ADepotCharacter::UpdateLowReady(const FHitResult& Sight,float Dt){
     LowReady=FMath::FInterpConstantTo(LowReady,Target,Dt,1.f/FMath::Max(Duration,.02f));
 }
 
-void ADepotCharacter::FireAI(FVector Start,FVector Direction,float Spread){
-    if(IsPlayerControlled() || Cooldown>0 || Reload>0) return;
-    ResolveShot(TraceSight(Start,FMath::VRandCone(Direction,FMath::DegreesToRadians(Spread)),9000.f));
+FVector ADepotCharacter::ChestPoint() const {
+    const double Half=GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    return GetActorLocation()+FVector(0,0,FMath::Min(Half*.2,Half-HeadZone-8.));
+}
+
+void ADepotCharacter::FireAI(FVector Start,FVector Direction){
+    if(IsPlayerControlled() || !Weapon->Clock.Ready() || Reload>0 || !Controller) return;
+    const FVector Horizontal=Direction.GetSafeNormal2D();
+    if(GetActorForwardVector().Dot(Horizontal)<.966) return;
+    ResolveShot(TraceSight(Start,FMath::VRandCone(Direction,FMath::DegreesToRadians(Weapon->Stats.Spread)),9000.f));
 }
 
 void ADepotCharacter::ResolveShot(const FHitResult& H){
     auto Mode=GetWorld()->GetAuthGameMode<AYardMode>();
-    if(!Mode || !HP || Reload>0 || Cooldown>0 || Mode->GetGameState<ADepotMatch>()->Finished()) return;
+    auto State=Mode?Mode->GetGameState<ADepotMatch>():nullptr;
+    if(!State || State->Finished() || !Controller || !HP || Reload>0 || !Weapon->Clock.Ready()) return;
     if(Ammo<=0){ReloadWeapon();return;}
     --Ammo;
     Shield=0;
-    Cooldown=IsPlayerControlled()?Loadout->Interval:FMath::Max(.32f,Loadout->Interval);
+    const auto& Stats=Weapon->Stats;
+    Weapon->Clock.Fired(IsPlayerControlled()?Stats.Interval:FMath::Max(Stats.AIInterval,Stats.Interval));
     Kick=FMath::Min(3.f,Kick+.58f);
     if(IsPlayerControlled()){
         auto R=Controller->GetControlRotation();
-        R.Pitch=FMath::Min(85.,FRotator::NormalizeAxis(R.Pitch)+(Aim?.21:.38));
+        R.Pitch=FMath::Min(85.,FRotator::NormalizeAxis(R.Pitch)+(Aim?Stats.AimKick:Stats.Kick));
+        if(Stats.Yaw>0) R.Yaw+=FMath::FRandRange(-Stats.Yaw,Stats.Yaw);
         Controller->SetControlRotation(R);
     }
 #if WITH_EDITOR
@@ -138,8 +160,8 @@ void ADepotCharacter::ResolveShot(const FHitResult& H){
         if(Victim && !(Practice && Practice->Safe(*Victim)) && Victim->HP && Victim->Team()!=Team() && Victim->Shield<=0){
             // The capsule follows stairs and crouch. Use the target's local height, not world Z.
             float HalfHeight=Victim->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-            bool HeadHit=(End.Z-Victim->GetActorLocation().Z)>HalfHeight-29;
-            Victim->HP=FMath::Max(0,Victim->HP-(HeadHit?Loadout->HeadDamage:Loadout->Damage));
+            bool HeadHit=(End.Z-Victim->GetActorLocation().Z)>HalfHeight-Victim->HeadZone;
+            Victim->HP=FMath::Max(0,Victim->HP-(HeadHit?Stats.HeadDamage:Stats.Damage));
             Hit=.15f;
             Victim->Hurt=.26f;
             if(!Victim->HP) Mode->Eliminate(Victim,this);
@@ -161,11 +183,18 @@ void ADepotCharacter::Tick(float Dt){
     auto PC=Cast<APlayerController>(Controller);
     if(!Match || !Controller || !Loadout) return;
 #if WITH_EDITOR
-    if(PC && FParse::Param(FCommandLine::Get(),TEXT("RangeTest"))){
+    static const bool bRangeTest=FParse::Param(FCommandLine::Get(),TEXT("RangeTest"));
+    static const bool bDepotTest=FParse::Param(FCommandLine::Get(),TEXT("DepotTest"));
+    static const bool bStudioTest=FParse::Param(FCommandLine::Get(),TEXT("StudioTest"));
+    if(PC && bStudioTest){
+        extern void TickStudioTest(ADepotCharacter&,APlayerController&);
+        TickStudioTest(*this,*PC);
+    }
+    if(PC && bRangeTest){
         extern void TickRangeTest(ADepotCharacter&,APlayerController&);
         TickRangeTest(*this,*PC);
     }
-    if(PC && FParse::Param(FCommandLine::Get(),TEXT("DepotTest"))){
+    if(PC && bDepotTest){
         extern void TickDepotTest(ADepotCharacter&,APlayerController&,bool);
         TickDepotTest(*this,*PC,Match->Finished());
     }
@@ -176,10 +205,10 @@ void ADepotCharacter::Tick(float Dt){
         return;
     }
     if(!HP){Wait=FMath::Max(0.f,Wait-Dt);return;}
-    Shield-=Dt; Cooldown-=Dt; Hurt-=Dt; Hit-=Dt; Frag-=Dt; SlideLock-=Dt;
+    Shield-=Dt; Weapon->Clock.Advance(Dt); Hurt-=Dt; Hit-=Dt; Frag-=Dt; SlideLock-=Dt;
     Kick=FMath::Max(0.f,Kick-Dt*3);
-    if(Reload>0 && (Reload-=Dt)<=0){Ammo=Loadout->Magazine; Reload=0;}
-    if(!Ammo && Cooldown<=0) ReloadWeapon();
+    if(Reload>0 && (Reload-=Dt)<=0){Ammo=Weapon->Stats.Magazine; Reload=0;}
+    if(!Ammo && Weapon->Clock.Ready()) ReloadWeapon();
     if(PC) InputFrame(Dt);
     else UpdateLowReady(TraceSight(GetPawnViewLocation(),GetBaseAimRotation().Vector(),Loadout->LowerStart),Dt);
     Visuals(Dt);
@@ -220,7 +249,7 @@ void ADepotCharacter::InputFrame(float Dt){
     PC->SetControlRotation(R);
     bool Fire=PC->IsInputKeyDown(EKeys::LeftMouseButton);
     bool Sprint=PC->IsInputKeyDown(EKeys::LeftShift)&&!Aim&&!Fire;
-    Move->MaxWalkSpeed=Sprint?SprintSpeed:Aim?225:380;
+    Move->MaxWalkSpeed=Sprint?SprintSpeed:Aim?Weapon->Stats.AimSpeed:Weapon->Stats.Speed;
     if(PC->WasInputKeyJustPressed(EKeys::LeftControl)) StartSlide();
     if(Slide>0){
         Slide-=Dt;
@@ -239,5 +268,10 @@ void ADepotCharacter::InputFrame(float Dt){
     if(auto Practice=GetWorld()->GetAuthGameMode<ADepotRange>())
         Practice->HandleInput(*PC,*this,Sight);
     UpdateLowReady(Sight,Dt);
-    if(Fire) ResolveShot(Sight);
+    if(!Fire || Reload>0){
+        Weapon->Clock.Left=FMath::Max(0.,Weapon->Clock.Left);
+        return;
+    }
+    // Bound catch-up after hitches. Never accumulate credit while the trigger is up.
+    for(int32 I=0;I<4 && Weapon->Clock.Ready() && Ammo>0;++I) ResolveShot(Sight);
 }

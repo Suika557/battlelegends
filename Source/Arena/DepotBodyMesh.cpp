@@ -6,7 +6,7 @@ namespace {
     // Swivel the elbow about the shoulder-to-wrist line. The wrist and grip stay fixed.
     void SettleElbow(TArray<FTransform>& Pose,const FReferenceSkeleton& Skeleton,
                      int32 Shoulder,int32 Elbow,int32 Wrist,FVector Pole,float Weight){
-        if(!Pose.IsValidIndex(Elbow) || !Pose.IsValidIndex(Wrist)) return;
+        if(!Pose.IsValidIndex(Shoulder) || !Pose.IsValidIndex(Elbow) || !Pose.IsValidIndex(Wrist)) return;
         const FVector Origin=Pose[Shoulder].GetLocation();
         const FVector Axis=(Pose[Wrist].GetLocation()-Origin).GetSafeNormal();
         const FVector Arm=FVector::VectorPlaneProject(Pose[Elbow].GetLocation()-Origin,Axis);

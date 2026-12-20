@@ -7,6 +7,11 @@
 - 参考 COD 的快节奏手感，重点打磨快速移动、冲刺、开镜瞄准和滑铲。人物与枪械采用写实风格。
 - 后续考虑局域网多人对战。当前优先完成单机体验，先分清对局规则、角色状态和本地画面的职责。
 
+## 武器数值
+
+- Studio.bat 启动本机 HTML 工作台。默认配置在 Studio/default.json。个人配置与备份保存在 Saved/Balance，不提交、不用自动测试覆盖。测试场按 F6 应用，正式对局在新一局读取。
+- 变更字段、取值范围、配件叠加和舍入规则时，同步维护 Studio/public/model.mjs、Source/Arena/DepotWeapon.cpp 和测试数据。运行工作台测试及 StudioTest，对照网页与游戏最终数值。武器外形与挂点继续由 UE 资产控制。
+
 ## 独立测试场
 
 - Training.bat 使用 L_TrainingRange 和 BP_TrainingRange。保留正式 5v5 的默认启动方式，测试场独立验证武器、敌友互动及后续技能。
