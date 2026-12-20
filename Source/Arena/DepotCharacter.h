@@ -61,6 +61,7 @@ public:
     void Visuals(float Dt);
     void InputFrame(float Dt);
     void StartSlide();
+    void EquipRifle(UDepotLoadout* Weapon);
     int32 Team() const;
     UPROPERTY(EditDefaultsOnly,BlueprintReadOnly,Category="Depot") TObjectPtr<UDepotLoadout> Loadout;
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Depot") TObjectPtr<UCameraComponent> Eyes;
@@ -91,6 +92,7 @@ private:
     void UpdateLowReady(const FHitResult& Sight,float Dt);
     void ResolveShot(const FHitResult& Sight);
     void SetupMeshes();
+    void MountRifle(USkeletalMeshComponent* Gun,USkeletalMeshComponent* Body);
     void MountSight(USkeletalMeshComponent* Weapon);
     void AlignViewModel();
     FTransform SightPose=FTransform::Identity;

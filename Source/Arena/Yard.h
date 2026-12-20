@@ -48,8 +48,9 @@ public:
     UPROPERTY() TArray<TObjectPtr<ADepotCharacter>> Fighters;
     virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
     virtual void StartPlay() override;
-    void Eliminate(ADepotCharacter* Victim, ADepotCharacter* Killer);
-    void Respawn(ADepotCharacter* Fighter);
+    virtual void Eliminate(ADepotCharacter* Victim, ADepotCharacter* Killer);
+    virtual void Respawn(ADepotCharacter* Fighter);
+    ADepotCharacter* AddBot(int32 Team,const FTransform& Spawn);
     ADepotStart* PickStart(int32 Team, bool Advance);
 private:
     int32 NextStart[2]={0,0};
@@ -60,4 +61,5 @@ class AYardHUD : public AHUD {
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    void DrawRange(class ADepotRange& Range,ADepotCharacter& Player);
 };

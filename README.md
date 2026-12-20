@@ -15,6 +15,30 @@ $env:UE_ROOT = "$HOME\Epic Games\UE_5.9"
 
 WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时按住左 Ctrl 蹲伏。空格跳跃，左键开火，右键瞄准，R 换弹。比赛结束按 Enter 重开。
 
+## 独立测试场
+
+双击 Training.bat 进入 L_TrainingRange。Play.bat 仍进入正式对局。测试场不设击杀上限，初始只有玩家。站在出生点即可对准左右两组按钮或上方的中文浮标按 E，交互距离为 4.6 米。
+
+| 左侧蓝色 | 右侧红色 | 作用 |
+| --- | --- | --- |
+| 刷新友军 | 刷新敌军 | 对应阵营的 3 名角色回到固定位置，恢复生命和弹药。保留开火和移动设置。 |
+| 友军开火 | 敌军开火 | 独立切换该队对可见敌人的射击，初始关闭。 |
+| 友军移动 | 敌军移动 | 独立切换横向往返与原地停住，初始关闭。 |
+
+- 黄线后为玩家安全区，可向前试射。越过黄线后敌军可以攻击玩家。友军免伤，玩家阵亡会自动回到控制台，AI 阵亡后需手动刷新。
+- 准星指向角色时，顶部显示阵营、剩余生命和实际距离。墙上 10、20、30 米标记对应相对玩家出生点的纵深。开镜或查看角色时收起无关按钮说明。
+- 主键盘 1、2、3 可切换配置并装满新弹匣。当前共用现有步枪外形，未加入技能。关卡后墙的方靶用于瞄准练习，伤害测试请使用红队角色。
+
+| 按键 | 资产 | 弹量 | 身体伤害 | 射击间隔 | 举枪时间 |
+| --- | --- | --- | --- | --- | --- |
+| 1 标准 | DA_Infantry | 30 | 36 | 95 毫秒 | 205 毫秒 |
+| 2 速射 | DA_Rapid | 40 | 23 | 63 毫秒 | 155 毫秒 |
+| 3 重型 | DA_Heavy | 15 | 60 | 240 毫秒 | 310 毫秒 |
+
+在 FPS/Blueprints/BP_TrainingRange 的 Weapons 中配置三个键位。若要单独调整标准配置，先复制 DA_Infantry，正式对局和 AI 也使用原资产。三档枪械可以使用不同的 Rifle，需兼容同一套手臂和握把挂点。
+
+在 FPS/Maps/L_TrainingRange 中编辑 Range/Stations 下的 DepotStart，Team 0 是蓝队，1 是红队。Range/Console 下的 RangeButton 可调整 Team 和 Action。保留 RangePlayer 出生点标签，黄线位于出生点正前方世界 X 轴 300 厘米处，横移沿世界 Y 轴。
+
 ## 贴墙与瞄准
 
 玩家射击与低位收枪共用画面正中心的检测结果。贴墙时仍能开火、移动及按右键缩放。只有准星指向近处的场景障碍物才会压低枪口。靠近其他角色不触发收枪。枪身模型即使被矮墙挡住，也能射中准星看得到的墙后目标。连续射击时后坐力会改变下一发的准星方向。
@@ -53,6 +77,10 @@ WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时
 - 仅在独立编辑器测试进程使用下列命令。它会模拟按键、移动测试角色并加速比赛。在 Saved/Logs/Arena.log 查找 DepotTest、Final score 和重开后的 Depot ready。截图在 Saved/Screenshots/WindowsEditor。
 ```powershell
 & "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Arena.uproject" -game -unattended -windowed -ResX=960 -ResY=540 -DepotTest -BENCHMARK -FPS=45 -seconds=95
+```
+- 测试场自动验证使用固定 45 帧。日志需出现 RangeTest completed，且无断言失败。
+```powershell
+& "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Arena.uproject" /Game/FPS/Maps/L_TrainingRange -game -unattended -windowed -ResX=1600 -ResY=900 -RangeTest -BENCHMARK -FPS=45 -seconds=19
 ```
 - 回退点为 pre-phase1。可用 git worktree add --detach ..\battlelegends-baseline pre-phase1 在另一目录查看基线，避免覆盖当前工作。
 - 参阅 [协作指南](AGENTS.md)、[任务](TODO.md) 和 [日志](CHANGELOG.md)。

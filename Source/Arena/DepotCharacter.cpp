@@ -1,5 +1,6 @@
 #include "DepotCharacter.h"
 #include "Yard.h"
+#include "DepotRange.h"
 #include "DepotBodyMesh.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -68,6 +69,7 @@ void ADepotCharacter::Fall(){
     GetCharacterMovement()->DisableMovement();
     SetActorHiddenInGame(true);
     SetActorEnableCollision(false);
+    if(Wait<=0) return;
     GetWorldTimerManager().SetTimer(RespawnTimer,FTimerDelegate::CreateWeakLambda(this,[this](){
         if(auto Mode=GetWorld()->GetAuthGameMode<AYardMode>()) Mode->Respawn(this);
     }),Wait,false);
@@ -132,7 +134,8 @@ void ADepotCharacter::ResolveShot(const FHitResult& H){
     const FVector End=H.bBlockingHit?H.ImpactPoint:H.TraceEnd;
     if(H.bBlockingHit){
         auto Victim=Cast<ADepotCharacter>(H.GetActor());
-        if(Victim && Victim->HP && Victim->Team()!=Team() && Victim->Shield<=0){
+        auto Practice=Cast<ADepotRange>(Mode);
+        if(Victim && !(Practice && Practice->Safe(*Victim)) && Victim->HP && Victim->Team()!=Team() && Victim->Shield<=0){
             // The capsule follows stairs and crouch. Use the target's local height, not world Z.
             float HalfHeight=Victim->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
             bool HeadHit=(End.Z-Victim->GetActorLocation().Z)>HalfHeight-29;
@@ -158,6 +161,10 @@ void ADepotCharacter::Tick(float Dt){
     auto PC=Cast<APlayerController>(Controller);
     if(!Match || !Controller || !Loadout) return;
 #if WITH_EDITOR
+    if(PC && FParse::Param(FCommandLine::Get(),TEXT("RangeTest"))){
+        extern void TickRangeTest(ADepotCharacter&,APlayerController&);
+        TickRangeTest(*this,*PC);
+    }
     if(PC && FParse::Param(FCommandLine::Get(),TEXT("DepotTest"))){
         extern void TickDepotTest(ADepotCharacter&,APlayerController&,bool);
         TickDepotTest(*this,*PC,Match->Finished());
@@ -229,6 +236,8 @@ void ADepotCharacter::InputFrame(float Dt){
     if(PC->WasInputKeyJustPressed(EKeys::R)) ReloadWeapon();
     // The visible reticle selects a single hit before recoil. Pose never feeds back into aiming.
     const FHitResult Sight=CrosshairTrace(*PC);
+    if(auto Practice=GetWorld()->GetAuthGameMode<ADepotRange>())
+        Practice->HandleInput(*PC,*this,Sight);
     UpdateLowReady(Sight,Dt);
     if(Fire) ResolveShot(Sight);
 }

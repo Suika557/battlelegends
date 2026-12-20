@@ -57,18 +57,7 @@ void AYardMode::StartPlay(){
     Respawn(Human);
     for(int32 I=1;I<TeamSize*2;I++){
         int32 Team=I/TeamSize;
-        FActorSpawnParameters Params;
-        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-        auto Spawn=PickStart(Team,true)->GetActorTransform();
-        auto Bot=GetWorld()->SpawnActor<ADepotCharacter>(BotClass,Spawn,Params);
-        if(!ensure(Bot)) continue;
-        auto Brain=GetWorld()->SpawnActor<ADepotAI>();
-        Brain->Possess(Bot);
-        auto Stats=Bot->GetPlayerState<ADepotScore>();
-        if(!ensure(Stats && Bot->Loadout)) continue;
-        Stats->Team=Team;
-        Fighters.Add(Bot);
-        Bot->Deploy(Spawn);
+        AddBot(Team,PickStart(Team,true)->GetActorTransform());
     }
     UE_LOG(LogTemp,Display,TEXT("Depot ready: %d fighters, target %d"),Fighters.Num(),Match->Goal);
 }
@@ -94,4 +83,19 @@ void AYardMode::Eliminate(ADepotCharacter* Victim,ADepotCharacter* Killer){
         for(auto F:Fighters) F->GetCharacterMovement()->DisableMovement();
         UE_LOG(LogTemp,Display,TEXT("Final score %d : %d"),Match->Blue,Match->Red);
     }
+}
+
+ADepotCharacter* AYardMode::AddBot(int32 Team,const FTransform& Spawn){
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    auto Bot=GetWorld()->SpawnActor<ADepotCharacter>(BotClass,Spawn,Params);
+    if(!ensure(Bot)) return nullptr;
+    auto Brain=GetWorld()->SpawnActor<ADepotAI>();
+    Brain->Possess(Bot);
+    auto Stats=Bot->GetPlayerState<ADepotScore>();
+    if(!ensure(Stats && Bot->Loadout)) return nullptr;
+    Stats->Team=Team;
+    Fighters.Add(Bot);
+    Bot->Deploy(Spawn);
+    return Bot;
 }

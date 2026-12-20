@@ -39,6 +39,7 @@ namespace {
 void ADepotCharacter::MountSight(USkeletalMeshComponent* Weapon){
     if(!Loadout->OpenSight) return;
     auto Sight=NewObject<UProceduralMeshComponent>(this);
+    Sight->ComponentTags.Add(TEXT("DepotOptic"));
     Sight->SetupAttachment(Weapon);
     Sight->SetRelativeLocation(Loadout->SightCenter);
     Sight->SetCollisionEnabled(ECollisionEnabled::NoCollision);

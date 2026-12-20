@@ -5,18 +5,36 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
+void ADepotCharacter::MountRifle(USkeletalMeshComponent* Gun,USkeletalMeshComponent* Body){
+    TArray<USceneComponent*> Parts;
+    Gun->GetChildrenComponents(false,Parts);
+    for(auto Part:Parts)
+        if(Part->ComponentHasTag(TEXT("DepotOptic"))) Part->DestroyComponent();
+    Gun->SetSkeletalMesh(Loadout->Rifle);
+    Gun->SetMaterial(0,Loadout->RifleFinish);
+    Gun->AttachToComponent(Body,FAttachmentTransformRules::SnapToTargetNotIncludingScale,Loadout->Grip);
+    Gun->SetRelativeTransform(Loadout->GripOffset);
+    if(Gun==FirstGun && Loadout->OpenSight)
+        Gun->SetRelativeRotation(Loadout->GripOffset.GetRotation()*Loadout->SupportAdjustment.Quaternion());
+    MountSight(Gun);
+}
+
+// Training loadouts share the player's arm skeleton. Keep the same pawn and health.
+void ADepotCharacter::EquipRifle(UDepotLoadout* Weapon){
+    if(!Weapon || !Weapon->Rifle || !IsPlayerControlled()) return;
+    Loadout=Weapon;
+    MountRifle(FirstGun,Arms);
+    MountRifle(WorldGun,GetMesh());
+    Ammo=Weapon->Magazine;
+    Reload=Cooldown=Kick=AimTime=Zoom=0;
+    LastPose=-1;
+}
+
 void ADepotCharacter::SetupMeshes(){
     if(GetMesh()->GetSkeletalMeshAsset()) return;
     GetMesh()->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
     GetMesh()->SetSkeletalMesh(Team()?Loadout->RedBody:Loadout->BlueBody);
-    auto Attach=[this](USkeletalMeshComponent* Gun, USkeletalMeshComponent* Body){
-        Gun->SetSkeletalMesh(Loadout->Rifle);
-        Gun->AttachToComponent(Body,FAttachmentTransformRules::SnapToTargetNotIncludingScale,Loadout->Grip);
-        Gun->SetRelativeTransform(Loadout->GripOffset);
-        MountSight(Gun);
-        if(Loadout->RifleFinish) Gun->SetMaterial(0,Loadout->RifleFinish);
-    };
-    Attach(WorldGun,GetMesh());
+    MountRifle(WorldGun,GetMesh());
     if(IsPlayerControlled()){
         Arms->SetSkeletalMesh(Loadout->FirstPerson);
         Arms->SetForcedLOD(1);
@@ -25,9 +43,7 @@ void ADepotCharacter::SetupMeshes(){
             if(auto Dye=Arms->CreateDynamicMaterialInstance(I))
                 Dye->SetVectorParameterValue(TEXT("Paint Tint"),FLinearColor(.026f,.035f,.04f));
 
-        Attach(FirstGun,Arms);
-        if(Loadout->OpenSight)
-            FirstGun->SetRelativeRotation(Loadout->GripOffset.GetRotation()*Loadout->SupportAdjustment.Quaternion());
+        MountRifle(FirstGun,Arms);
         Arms->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
         Arms->RegisterOnBoneTransformsFinalizedDelegate(
             FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this,&ADepotCharacter::AlignViewModel));
