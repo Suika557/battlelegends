@@ -20,11 +20,19 @@ WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时
 1. 双击 Studio.bat，浏览器会打开 http://127.0.0.1:47831/ 。只在本机运行。需要 Node.js 20 或更新版本，启动脚本优先使用本机 Codex 运行时，也可以使用 PATH 中的 node.exe，无需安装 npm 依赖。
 2. 在「武器配置」复制标准步枪，调节伤害、后坐力、开镜时间等参数。在「配件库」编辑共享配件，回到武器页装配并比较结果。修改配件会影响所有装有它的武器。
 3. 在「游戏分配」绑定测试场 1、2、3 键，分别指定正式对局玩家和 AI 的武器。点击「保存配置」或按 Ctrl+S。
-4. 双击 Training.bat，按对应数字键试枪。测试场已运行时按 F6 重读配置，会中止换弹并装满弹匣。正式对局在新一局加载。只改数值，武器模型、挂点和动画仍由 UE 资产决定。
+4. 双击 Training.bat，按对应数字键试枪。测试场已运行时按 F6 重读配置，会中止换弹并装满弹匣。正式对局在新一局加载。枪型、带模型的配件和数值都会跟随分配。
 
 例如给腰射垂直后坐力 0.38° 的武器安装降低 15% 的补偿器，最终为 0.323°。同一属性的百分比先相加再乘基础值。伤害、弹量取整数，其他值保留三位小数。射速等于 60000 除以射击间隔毫秒数。击杀时间按 100 点生命、首发立即命中、单弹匣连续命中身体估算。AI 开火间隔取武器间隔和 AI 最小间隔中较长者。
 
 首次保存前游戏使用原始数据资产。工作台的初始值来自 Studio/default.json。保存后，Saved/Balance/active.json 覆盖游戏数值，前一版备份到 Saved/Balance/history。可在「版本记录」载入旧版或初始值，确认后再保存。F6 读取失败时保留当前有效配置。个人配置和历史不进 Git，清理 Saved 前请先从网页导出 JSON。
+
+## SKS 射手步枪与配件
+
+- 测试场按 2 取出 SKS，每次按下左键击发一发。默认装有 3–7 倍光学瞄准镜，按住右键后用鼠标滚轮以 1 倍为步长调节。镜内分划线对准画面中心，倍率通过相机视场角实现。卸下倍率镜时恢复开放式红点。
+- 在工作台进入「武器配置 → 配件装配」。SKS 先进枪身、SKS 长枪管只能装到 SKS。卸下时分别恢复深色基础枪身和普通枪管。倍率镜、垂直握把、战术枪托、消焰器共用同一套模型，可装到标准、重型或 SKS 上。没有绑定模型的旧配件只调整数值。
+- 复制 SKS 可保留当前配装。直接切换「枪型」保留基础数值和通用配件，卸下专属件前会提示。配件库可以给新增和复制的配件指定同槽位模型。旧版 JSON 仍可导入，未指定枪型时沿用原全自动步枪。需要新预设时在「版本记录」载入初始配置，可先导出原配置。
+- 在 UE 的 FPS/Kit/DA_Kit 中替换部件。Action 是机匣和弹匣，Advanced、Basic 是两种枪身，Long、Barrel 是两种枪管，Tactical、Butt 是两种枪托，Vertical 是握把，Flash 是消焰器。Zoom37 和 Ocular 组成同一套倍率镜，分别负责镜体与目镜。替换时保留原部件的枢轴和朝向。标准和重型步枪安装战术枪托时使用 SKM_Stockless 副本。
+- 工程已包含生成的 UE 资产。Tools/BuildKit.py 是原始建模脚本，运行游戏和更换美术资源无需执行。它会重建同名网格和默认配置，手工修改过的资产请先另存。需重建时使用编译过的 ArenaEditor 和 UE PythonScriptPlugin，启用命令行渲染以创建材质。
 
 ## 独立测试场
 
@@ -38,15 +46,15 @@ WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时
 
 - 黄线后为玩家安全区，可向前试射。越过黄线后敌军可以攻击玩家。友军免伤，玩家阵亡会自动回到控制台，AI 阵亡后需手动刷新。
 - 准星指向角色时，顶部显示阵营、剩余生命和实际距离。墙上 10、20、30 米标记对应相对玩家出生点的纵深。按钮标牌位于场景中，靠近时朝向镜头，受枪械和场景遮挡。远离、开镜或准星指向角色时隐藏。标牌无碰撞，不参与命中和收枪判定。
-- 主键盘 1、2、3 可切换配置并装满新弹匣。当前共用现有步枪外形，未加入技能。关卡后墙的方靶用于瞄准练习，伤害测试请使用红队角色。
+- 主键盘 1、2、3 可切换配置并装满新弹匣。标准、重型共用步枪外形，SKS 使用独立模型。尚未加入技能。关卡后墙的方靶用于瞄准练习，伤害测试请使用红队角色。
 
 | 按键 | 资产 | 弹量 | 身体伤害 | 射击间隔 | 举枪时间 |
 | --- | --- | --- | --- | --- | --- |
 | 1 标准 | DA_Infantry | 30 | 36 | 95 毫秒 | 205 毫秒 |
-| 2 速射 | DA_Rapid | 40 | 23 | 63 毫秒 | 155 毫秒 |
+| 2 SKS 半自动 | DA_SKS | 20 | 54 | 200 毫秒 | 346.5 毫秒 |
 | 3 重型 | DA_Heavy | 15 | 60 | 240 毫秒 | 310 毫秒 |
 
-未应用工作台配置时，在 FPS/Blueprints/BP_TrainingRange 的 Weapons 中配置三个键位。若要单独调整标准配置，先复制 DA_Infantry，正式对局和 AI 也使用原资产。三档枪械可以使用不同的 Rifle，需兼容同一套手臂和握把挂点。
+未应用工作台配置时，在 FPS/Blueprints/BP_TrainingRange 的 Weapons 中配置三个键位。若要单独调整标准配置，先复制 DA_Infantry，正式对局和 AI 也使用原资产。原来的 DA_Rapid 仍保留。更换模型时需兼容同一套手臂和握把挂点。
 
 在 FPS/Maps/L_TrainingRange 中编辑 Range/Stations 下的 DepotStart，Team 0 是蓝队，1 是红队。Range/Console 下的 RangeButton 可调整 Team、Action 和 Use Distance（厘米）。保留 RangePlayer 出生点标签，黄线位于出生点正前方世界 X 轴 300 厘米处，横移沿世界 Y 轴。
 
@@ -72,7 +80,7 @@ WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时
 
 ### 第一人称持枪调校
 
-当前三档配置使用 FPS/Models/SKM_DepotRifle，枪上只安装开放式红点。原始 Weapons/Rifle/Meshes/SKM_Rifle 保留不变。原照门和前准星另存为 FPS/Models/SKM_OriginalSights，共用步枪坐标，可供后续改装使用。尚未提供游戏内改装菜单。
+标准与重型步枪默认使用 FPS/Models/SKM_DepotRifle，枪上只安装开放式红点。原始 Weapons/Rifle/Meshes/SKM_Rifle 保留不变。原照门和前准星另存为 FPS/Models/SKM_OriginalSights，共用步枪坐标，可供后续改装使用。尚未提供游戏内改装菜单。
 
 在 DA_Infantry 的 Sight 分类里，Open Sight 启用开放式瞄具，关闭时改用 Hip Offset、Aim Offset。以下参数以厘米和角度为单位。
 
@@ -99,7 +107,7 @@ WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时
 ```powershell
 node --test Studio/tests/balance.test.mjs
 node Studio/tests/prepare.mjs
-& "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Arena.uproject" /Game/FPS/Maps/L_TrainingRange -game -unattended -windowed -ResX=1280 -ResY=720 -StudioTest -BENCHMARK -FPS=45 -seconds=2
+& "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Arena.uproject" /Game/FPS/Maps/L_TrainingRange -game -unattended -windowed -ResX=1280 -ResY=720 -StudioTest -BENCHMARK -FPS=45 -seconds=8
 ```
 - 回退点为 pre-phase1。可用 git worktree add --detach ..\battlelegends-baseline pre-phase1 在另一目录查看基线，避免覆盖当前工作。
 - 参阅 [协作指南](AGENTS.md)、[任务](TODO.md) 和 [日志](CHANGELOG.md)。

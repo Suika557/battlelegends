@@ -21,6 +21,46 @@ void AYardHUD::DrawHUD(){
   GetTextSize(T,Width,Height,nullptr,Scale);
   DrawText(T,C,CX-Width/2,CY-Height/2,nullptr,Scale);
  };
+ const bool Scope=A->Weapon->Stats.Scoped() && A->SightBlend()>.91f;
+ if(Scope){
+  const FLinearColor Ink(.002f,.003f,.005f,.95f);
+  // Vignette the periphery of the full-camera zoom, leaving the physical
+  // eyepiece and centre sight picture clear. Scale with the current aspect.
+  TArray<FCanvasUVTri> Rim;
+  constexpr int Segments=96;
+  Rim.Reserve(Segments*2);
+  const FVector2D Centre(X,Y);
+  const float Fade=FMath::SmoothStep(.91f,.99f,A->SightBlend());
+  const FLinearColor Inner(0,0,0,.48f*Fade),Outer(0,0,0,.98f*Fade);
+  FVector2D Last(1,0);
+  for(int I=1;I<=Segments;I++){
+   const float Angle=2*PI*I/Segments;
+   const FVector2D Next(FMath::Cos(Angle),FMath::Sin(Angle));
+   FCanvasUVTri T;
+   T.V0_Pos=Centre+Last*(X*.466); T.V0_Color=Inner;
+   T.V1_Pos=Centre+Last*(X+Y); T.V1_Color=Outer;
+   T.V2_Pos=Centre+Next*(X+Y); T.V2_Color=Outer;
+   Rim.Add(T);
+   T.V1_Pos=Centre+Next*(X*.466); T.V1_Color=Inner;
+   Swap(T.V0_Pos,T.V1_Pos);
+   Rim.Add(T);
+   Last=Next;
+  }
+  Canvas->K2_DrawTriangle(nullptr,MoveTemp(Rim));
+  const float R=X*.409f/(1.f+5.65f*FMath::Tan(FMath::DegreesToRadians(47.f))/(5.6f*A->ScopePower));
+  for(int Sign:{-1,1}){
+   DrawLine(X+Sign*6,Y,X+Sign*R,Y,Ink,1);
+   DrawLine(X,Y+Sign*6,X,Y+Sign*R,Ink,1);
+   DrawLine(X+Sign*R*.56f,Y,X+Sign*R,Y,Ink,4);
+   for(int I=1;I<=6;I++){
+    const float D=Sign*R*.078f*I, T=(I%2?.015f:.029f)*R;
+    DrawLine(X+D,Y-T,X+D,Y+T,Ink,1);
+    DrawLine(X-T,Y+D,X+T,Y+D,Ink,1);
+   }
+  }
+  DrawLine(X,Y+R*.56f,X,Y+R,Ink,4);
+  Label(FString::Printf(TEXT("%dX"),A->ScopePower),X+R*.47f,Y+R*.5f,1.24f,Ink);
+ }
  if(auto Range=GetWorld()->GetAuthGameMode<ADepotRange>()) DrawRange(*Range,*A);
  else {
  DrawRect(Dark,X-176,15,352,62);
@@ -37,7 +77,7 @@ void AYardHUD::DrawHUD(){
  DrawRect(A->Hurt>0?Red:Blue,38,2*Y-42,2*A->HP,7);
  DrawRect(Dark,2*X-202,2*Y-84,180,60);
  Label(A->Reload>0?FString(TEXT("RELOAD")):FString::Printf(TEXT("%02d / %d"),A->Ammo,A->Weapon->Stats.Magazine),2*X-112,2*Y-55,2,White);
- if(A->Loadout->OpenSight && A->SightBlend()>.82f){
+ if(Scope || (A->Loadout->OpenSight && A->SightBlend()>.82f)){
   float Radius=FMath::Max(1.05f,Canvas->SizeX*.0011f);
   DrawRect(FLinearColor(1,.015f,.001f,.28f),X-Radius-1,Y-Radius-1,Radius*2+2,Radius*2+2);
   DrawRect(A->Hit>0?White:FLinearColor(1,.03f,.008f),X-Radius,Y-Radius,Radius*2,Radius*2);

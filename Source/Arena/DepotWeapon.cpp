@@ -15,7 +15,12 @@ constexpr FField Fields[]={
     {TEXT("aiInterval"),50,3000},{TEXT("spread"),0,20}
 };
 using FObject=TSharedPtr<FJsonObject>;
-struct FPart { FString Slot; FObject Mods; };
+struct FPart { FString Slot; FObject Mods; FString Visual; };
+const TMap<FString,FString> Fit={
+    {TEXT("Advanced"),TEXT("body")},{TEXT("Long"),TEXT("barrel")},
+    {TEXT("Vertical"),TEXT("grip")},{TEXT("Flash"),TEXT("muzzle")},
+    {TEXT("Tactical"),TEXT("stock")},{TEXT("Zoom37"),TEXT("optic")}
+};
 
 bool Identity(const FObject& Obj,FString& Id,FString& Name){
     if(!Obj || !Obj->TryGetStringField(TEXT("id"),Id) || Id.IsEmpty() || Id.Len()>48 ||
@@ -39,7 +44,7 @@ bool Parse(const FObject& Root,FDepotBalance& Out){
         FString Id,Name,Slot;
         const FObject* Mods;
         if(!Identity(Part,Id,Name) || Catalog.Contains(Id) || !Part->TryGetStringField(TEXT("slot"),Slot) ||
-           !(Slot=="muzzle" || Slot=="barrel" || Slot=="grip" || Slot=="stock" || Slot=="mag" || Slot=="optic") ||
+           !(Slot=="body" || Slot=="muzzle" || Slot=="barrel" || Slot=="grip" || Slot=="stock" || Slot=="mag" || Slot=="optic") ||
            !Part->TryGetObjectField(TEXT("mods"),Mods)) return false;
         for(auto& Pair:(*Mods)->Values){
             bool Known=false;
@@ -48,7 +53,10 @@ bool Parse(const FObject& Root,FDepotBalance& Out){
             const double P=Pair.Value->AsNumber();
             if(!FMath::IsFinite(P) || P< -95 || P>300) return false;
         }
-        Catalog.Add(Id,FPart{Slot,*Mods});
+        FString Visual;
+        if(Part->HasField(TEXT("visual")) && !Part->TryGetStringField(TEXT("visual"),Visual)) return false;
+        if(!Visual.IsEmpty() && Fit.FindRef(Visual)!=Slot) return false;
+        Catalog.Add(Id,FPart{Slot,*Mods,Visual});
     }
     for(auto& Value:*Guns){
         if(Value->Type!=EJson::Object) return false;
@@ -59,6 +67,10 @@ bool Parse(const FObject& Root,FDepotBalance& Out){
         const TArray<TSharedPtr<FJsonValue>>* Equipped;
         if(!Identity(Gun,Id,S.Name) || Out.Weapons.Contains(Id) || !Gun->TryGetObjectField(TEXT("base"),Base) ||
            (*Base)->Values.Num()!=UE_ARRAY_COUNT(Fields) || !Gun->TryGetArrayField(TEXT("equipped"),Equipped)) return false;
+        FString Model;
+        if(Gun->HasField(TEXT("model")) && (!Gun->TryGetStringField(TEXT("model"),Model) ||
+           (Model!="sks" && Model!="rifle"))) return false;
+        S.Marksman=Model=="sks";
         TSet<FString> Used;
         TArray<FObject> Mods;
         for(auto& Item:*Equipped){
@@ -66,6 +78,8 @@ bool Parse(const FObject& Root,FDepotBalance& Out){
             if(!Item->TryGetString(Key)) return false;
             const auto Part=Catalog.Find(Key);
             if(!Part || Used.Contains(Part->Slot)) return false;
+            if(!S.Marksman && (Part->Slot=="body" || Part->Visual=="Long")) return false;
+            if(!Part->Visual.IsEmpty()) S.Parts.Add(FName(*Part->Visual));
             Used.Add(Part->Slot);
             Mods.Add(Part->Mods);
         }
@@ -122,7 +136,13 @@ void UDepotWeapon::Configure(const UDepotLoadout& Data,const FDepotBalance& Bala
         return;
     }
     Stats={};
-    Stats.Name=Slot==1?TEXT("速射"):Slot==2?TEXT("重型"):TEXT("标准");
+    Stats.Marksman=Data.Marksman;
+    Stats.Name=Data.Marksman?TEXT("SKS 射手步枪"):Slot==2?TEXT("重型"):TEXT("标准");
+    if(Data.Marksman){
+        Stats.Parts={TEXT("Advanced"),TEXT("Long"),TEXT("Vertical"),TEXT("Tactical"),TEXT("Flash"),TEXT("Zoom37")};
+        Stats.Kick=.86; Stats.AimKick=.48; Stats.Yaw=.14;
+        Stats.Speed=360; Stats.AimSpeed=190; Stats.AIInterval=.4; Stats.Spread=1.421;
+    }
     Stats.Damage=Data.Damage;
     Stats.HeadDamage=Data.HeadDamage;
     Stats.Magazine=Data.Magazine;

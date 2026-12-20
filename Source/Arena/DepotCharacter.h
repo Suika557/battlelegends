@@ -9,6 +9,16 @@ class UCameraComponent;
 class UAnimSequence;
 class USkeletalMesh;
 
+// Shared art library. Mesh pivots are in the hand socket's rifle space (+Y forward).
+UCLASS(BlueprintType)
+class UDepotArsenal : public UDataAsset {
+    GENERATED_BODY()
+public:
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> Original;
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> WithoutStock;
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TMap<FName,TObjectPtr<UStaticMesh>> Parts;
+};
+
 UCLASS(BlueprintType)
 class UDepotLoadout : public UDataAsset {
     GENERATED_BODY()
@@ -18,6 +28,8 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> RedBody;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> Rifle;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<UMaterialInterface> RifleFinish;
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<UDepotArsenal> Arsenal;
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") bool Marksman=false;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FName Grip="HandGrip_R";
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FName HideBone="neck_01";
 
@@ -85,6 +97,8 @@ public:
 #if WITH_EDITOR
     FHitResult LastPlayerShot;
 #endif
+    int32 ScopePower=3;
+    FVector SightPoint() const;
     float SightBlend() const { return Zoom*(1-LowReady); }
     float Wait=0,Shield=0,Hurt=0,Hit=0,Frag=0,Kick=0;
 private:
@@ -98,6 +112,7 @@ private:
     void ResolveShot(const FHitResult& Sight);
     void SetupMeshes();
     void MountRifle(USkeletalMeshComponent* Gun,USkeletalMeshComponent* Body);
+    TWeakObjectPtr<UStaticMeshComponent> ScopeFront;
     void MountSight(USkeletalMeshComponent* Gun);
     void AlignViewModel();
     FTransform SightPose=FTransform::Identity;

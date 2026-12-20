@@ -5,7 +5,10 @@ export const fields={
     speed:['常规移速','cm/s',100,650,5],aimSpeed:['开镜移速','cm/s',50,500,5],
     aiInterval:['AI 最小射击间隔','ms',50,3000,5],spread:['AI 散布半角','°',0,20,.1]
 };
-export const slots={muzzle:'枪口',barrel:'枪管',grip:'握把',stock:'枪托',mag:'弹匣',optic:'瞄具'};
+export const slots={body:'枪身',muzzle:'枪口',barrel:'枪管',grip:'握把',stock:'枪托',mag:'弹匣',optic:'瞄具'};
+export const visuals={Advanced:['body','SKS 先进枪身'],Long:['barrel','SKS 长枪管'],Vertical:['grip','垂直握把'],Zoom37:['optic','3–7 倍光学瞄准镜'],Tactical:['stock','战术枪托'],Flash:['muzzle','消焰器']};
+export const exclusive=p=>p.slot==='body'||p.visual==='Long';
+export const fits=(w,p)=>!exclusive(p)||w.model==='sks';
 export const keys=Object.keys(fields);
 const integer=['damage','head','mag'];
 export const find=(xs,id)=>xs.find(x=>x.id===id);
@@ -41,15 +44,18 @@ export function validate(d){
     require(d.weapons.length>0,'请保留至少一把武器');
     for(const p of d.parts){
         require(typeof p.slot==='string'&&has(slots,p.slot)&&obj(p.mods),'配件类型或属性无效');
+        if(p.visual!==undefined&&p.visual!=='')require(typeof p.visual==='string'&&visuals[p.visual]?.[0]===p.slot,'外观与安装槽位不匹配');
         for(const [k,n] of Object.entries(p.mods))
             require(has(fields,k)&&Number.isFinite(n)&&n>=-95&&n<=300,p.name+' 的修正须在 -95% 至 +300% 之间');
     }
     for(const w of d.weapons){
+        require(w.model===undefined||['sks','rifle'].includes(w.model),'未知枪型');
         const used=new Set();
         require(obj(w.base)&&Object.keys(w.base).length===keys.length&&Array.isArray(w.equipped),'武器数据不完整');
         for(const id of w.equipped){
             const p=find(d.parts,id);
             require(p&&!used.has(p.slot),w.name+' 存在无效或重复槽位');
+            require(fits(w,p),p.name+' 仅适用于 SKS');
             used.add(p.slot);
         }
         for(const [stage,s] of [['基础',w.base],['配装后',resolve(d,w)]]){

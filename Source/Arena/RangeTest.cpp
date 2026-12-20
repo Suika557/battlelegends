@@ -95,7 +95,7 @@ void TickRangeTest(ADepotCharacter& Player,APlayerController& PC){
     if(Frame==308) ensureAlways(Player.LastPlayerShot.GetActor()==Blue && Blue->HP==100);
     if(Frame==332) Key(EKeys::Two,true);
     if(Frame==333) Key(EKeys::Two,false);
-    if(Frame==339) ensureAlways(Player.Ammo==40 && Range->Selected==1);
+    if(Frame==339) ensureAlways(Player.Ammo==20 && Range->Selected==1 && Player.Weapon->Stats.Marksman);
     if(Frame==342) Key(EKeys::Three,true);
     if(Frame==343) Key(EKeys::Three,false);
     if(Frame==360){

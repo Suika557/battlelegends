@@ -50,3 +50,19 @@ test('save, reload, rollback, stale writes and preservation on validation error'
     assert.deepEqual(await get('history/'+next.history[0]),first.data);
     assert.deepEqual((await get('data')).data,updated);
 });
+
+test('SKS factory preset, family and universal attachments',()=>{
+    const d=base(),sks=d.weapons[1],rifle=d.weapons[0];
+    assert.equal(sks.id,d.range[1]);
+    assert.equal(sks.model,'sks');
+    assert.deepEqual(resolve(validate(d),sks),{damage:54,head:112,mag:20,interval:200,reload:2350,ads:346.5,kick:.86,aimKick:.48,yaw:.14,speed:360,aimSpeed:190,aiInterval:400,spread:1.421});
+    rifle.equipped=['flash','tactical','optic37','grip'];
+    validate(d);
+    for(const id of ['sks-frame','sks-long']){
+        rifle.equipped=[id];
+        assert.throws(()=>validate(d),/仅适用于/);
+    }
+    rifle.equipped=[];
+    d.parts.find(p=>p.id==='flash').visual='Zoom37';
+    assert.throws(()=>validate(d),/槽位/);
+});

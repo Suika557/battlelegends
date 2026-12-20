@@ -55,11 +55,46 @@ static void PositionSleeve(TArray<FTransform>& Pose,const FReferenceSkeleton& Sk
     }
 }
 
+// Convert the existing cupped fore-end pose to a grip around a vertical handle.
+// Work in rifle space so the same correction follows the first and third person
+// animation. The reload clip must be free to reach for the magazine.
+static void HoldVertical(UDepotBodyMesh& Body,ADepotCharacter& Owner,TArray<FTransform>& Pose,const FReferenceSkeleton& Skel){
+    if(!Owner.Weapon || Owner.Reload>0 || !Owner.Weapon->Stats.Parts.Contains(TEXT("Vertical"))) return;
+    auto Gun=Owner.Arms==&Body?Owner.FirstGun.Get():Owner.WorldGun.Get();
+    const FName Socket=Owner.Loadout->Grip;
+    const int32 Right=Body.GetBoneIndex(Body.GetSocketBoneName(Socket));
+    const int32 Left=Body.GetBoneIndex(TEXT("hand_l")),Elbow=Body.GetBoneIndex(TEXT("lowerarm_l"));
+    if(!Gun || !Pose.IsValidIndex(Right) || !Pose.IsValidIndex(Left) || !Pose.IsValidIndex(Elbow)) return;
+    const FTransform Rifle=Gun->GetRelativeTransform()*Body.GetSocketTransform(Socket,RTS_ParentBoneSpace)*Pose[Right];
+    const FVector Palm=Rifle.TransformPosition({0,36,2});
+    const FVector Target=Rifle.TransformPosition({.45,31.6,Owner.Weapon->Stats.Marksman?-.7:-2.49});
+    const FQuat Rotate(Rifle.GetUnitAxis(EAxis::X),FMath::DegreesToRadians(38.));
+    const FVector OldWrist=Pose[Left].GetLocation();
+    const FVector NewWrist=Target+Rotate.RotateVector(OldWrist-Palm);
+    const FVector Hinge=Pose[Elbow].GetLocation();
+    const FQuat Bend=FQuat::FindBetweenVectors(OldWrist-Hinge,NewWrist-Hinge);
+    const double Stretch=(NewWrist-Hinge).Size()/FMath::Max(1.,(OldWrist-Hinge).Size());
+    TArray<uint8,TInlineAllocator<256>> Branch;
+    Branch.SetNumZeroed(Pose.Num());
+    for(int32 I=Elbow;I<Pose.Num();I++){
+        const int32 Parent=Skel.GetParentIndex(I);
+        Branch[I]=I==Elbow?1:I==Left?2:Parent>=0?Branch[Parent]:0;
+        if(!Branch[I]) continue;
+        auto& Bone=Pose[I];
+        const bool Hand=Branch[I]==2;
+        Bone.SetLocation(Hand?Target+Rotate.RotateVector(Bone.GetLocation()-Palm):
+                              Hinge+Stretch*Bend.RotateVector(Bone.GetLocation()-Hinge));
+        Bone.SetRotation(((Hand?Rotate:Bend)*Bone.GetRotation()).GetNormalized());
+    }
+}
+
 void UDepotBodyMesh::FinalizeBoneTransform(){
     auto Character=Cast<ADepotCharacter>(GetOwner());
     auto Asset=GetSkeletalMeshAsset();
     // Only touch freshly evaluated poses. Socket children update after the buffer swap.
     const bool View=Character && Character->Arms==this;
+    if(bNeedToFlipSpaceBaseBuffers && Character && Asset && Character->Loadout)
+        HoldVertical(*this,*Character,GetEditableComponentSpaceTransforms(),Asset->GetRefSkeleton());
     if(bNeedToFlipSpaceBaseBuffers && View && Asset && Character->Loadout){
         auto ToMesh=GetRelativeRotation().Quaternion().Inverse();
         auto& Pose=GetEditableComponentSpaceTransforms();

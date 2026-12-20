@@ -82,6 +82,11 @@ void ADepotCharacter::ConfigureWeapon(){
     auto Mode=GetWorld()->GetAuthGameMode<AYardMode>();
     if(!Mode || !Loadout) return;
     Weapon->Configure(*Loadout,Mode->Balance,!IsPlayerControlled());
+    ScopePower=3;
+    if(GetMesh()->GetSkeletalMeshAsset()){
+        MountRifle(WorldGun,GetMesh());
+        if(IsPlayerControlled()) MountRifle(FirstGun,Arms);
+    }
     Ammo=Weapon->Stats.Magazine;
     Reload=ReloadBlend=Kick=0;
     LastPose=LastArmPose=-1;
@@ -242,7 +247,12 @@ void ADepotCharacter::InputFrame(float Dt){
     float X,Y;
     PC->GetInputMouseDelta(X,Y);
     Aim=PC->IsInputKeyDown(EKeys::RightMouseButton) && Reload<=0;
-    float Sens=Aim?.105f:.16f;
+    const bool Scoped=Aim && Weapon->Stats.Scoped();
+    if(Scoped){
+        const int Steps=int(PC->WasInputKeyJustPressed(EKeys::MouseScrollUp))-int(PC->WasInputKeyJustPressed(EKeys::MouseScrollDown));
+        ScopePower=FMath::Clamp(ScopePower+Steps,3,7);
+    }
+    float Sens=Scoped?.16f/ScopePower:Aim?.105f:.16f;
     auto R=PC->GetControlRotation();
     R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+Y*Sens,-85.,85.);
     R.Yaw+=X*Sens;
@@ -268,10 +278,12 @@ void ADepotCharacter::InputFrame(float Dt){
     if(auto Practice=GetWorld()->GetAuthGameMode<ADepotRange>())
         Practice->HandleInput(*PC,*this,Sight);
     UpdateLowReady(Sight,Dt);
-    if(!Fire || Reload>0){
+    // The marksman action requires a fresh press, including after a reload.
+    const bool Trigger=Weapon->Stats.Marksman?PC->WasInputKeyJustPressed(EKeys::LeftMouseButton):Fire;
+    if(!Trigger || Reload>0){
         Weapon->Clock.Left=FMath::Max(0.,Weapon->Clock.Left);
         return;
     }
     // Bound catch-up after hitches. Never accumulate credit while the trigger is up.
-    for(int32 I=0;I<4 && Weapon->Clock.Ready() && Ammo>0;++I) ResolveShot(Sight);
+    for(int32 I=0;I<(Weapon->Stats.Marksman?1:4) && Weapon->Clock.Ready() && Ammo>0;++I) ResolveShot(Sight);
 }

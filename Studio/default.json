@@ -2,7 +2,7 @@
   "version": 1,
   "range": [
     "standard",
-    "rapid",
+    "sks",
     "heavy"
   ],
   "match": "standard",
@@ -29,24 +29,32 @@
       "equipped": []
     },
     {
-      "id": "rapid",
-      "name": "速射步枪",
+      "id": "sks",
+      "model": "sks",
+      "name": "SKS 射手步枪",
       "base": {
-        "damage": 23,
-        "head": 55,
-        "mag": 40,
-        "interval": 63,
-        "reload": 1350,
-        "ads": 155,
-        "kick": 0.38,
-        "aimKick": 0.21,
-        "yaw": 0,
-        "speed": 380,
-        "aimSpeed": 225,
-        "aiInterval": 320,
-        "spread": 2.2
+        "damage": 54,
+        "head": 112,
+        "mag": 20,
+        "interval": 200,
+        "reload": 2350,
+        "ads": 315,
+        "kick": 1,
+        "aimKick": 0.6,
+        "yaw": 0.14,
+        "speed": 360,
+        "aimSpeed": 200,
+        "aiInterval": 400,
+        "spread": 1.45
       },
-      "equipped": []
+      "equipped": [
+        "sks-frame",
+        "sks-long",
+        "optic37",
+        "grip",
+        "tactical",
+        "flash"
+      ]
     },
     {
       "id": "heavy",
@@ -98,7 +106,8 @@
         "kick": -12,
         "aimKick": -10,
         "aimSpeed": -5
-      }
+      },
+      "visual": "Vertical"
     },
     {
       "id": "light",
@@ -124,6 +133,54 @@
       "slot": "optic",
       "mods": {
         "ads": -5
+      }
+    },
+    {
+      "id": "sks-frame",
+      "name": "SKS 先进枪身",
+      "slot": "body",
+      "visual": "Advanced",
+      "mods": {
+        "ads": -6,
+        "kick": -2
+      }
+    },
+    {
+      "id": "sks-long",
+      "name": "SKS 长枪管",
+      "slot": "barrel",
+      "visual": "Long",
+      "mods": {
+        "ads": 6,
+        "aimKick": -4
+      }
+    },
+    {
+      "id": "optic37",
+      "name": "3–7 倍光学瞄准镜",
+      "slot": "optic",
+      "visual": "Zoom37",
+      "mods": {
+        "ads": 12
+      }
+    },
+    {
+      "id": "tactical",
+      "name": "战术枪托",
+      "slot": "stock",
+      "visual": "Tactical",
+      "mods": {
+        "aimKick": -6,
+        "ads": -2
+      }
+    },
+    {
+      "id": "flash",
+      "name": "消焰器",
+      "slot": "muzzle",
+      "visual": "Flash",
+      "mods": {
+        "spread": -2
       }
     }
   ]
