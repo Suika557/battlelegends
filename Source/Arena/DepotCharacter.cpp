@@ -23,18 +23,14 @@ ADepotCharacter::ADepotCharacter(const FObjectInitializer& ObjectInitializer)
     Eyes->SetupAttachment(GetRootComponent());
     Eyes->SetRelativeLocation({0,0,65});
     Eyes->bUsePawnControlRotation=true;
-    Eyes->SetEnableFirstPersonScale(true);
-    Eyes->SetFirstPersonScale(.23f);
-    Eyes->SetEnableFirstPersonFieldOfView(true);
-    Eyes->SetFirstPersonFieldOfView(90);
-    Arms=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Arms"));
+    Arms=CreateDefaultSubobject<UDepotBodyMesh>(TEXT("Arms"));
     Arms->SetupAttachment(Eyes);
     FirstGun=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("FirstGun"));
     FirstGun->SetupAttachment(Arms);
     WorldGun=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("WorldGun"));
     WorldGun->SetupAttachment(GetMesh());
     for(auto Part:{Arms.Get(),FirstGun.Get()}){
-        Part->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+        Part->SetCastShadow(false);
         Part->SetOnlyOwnerSee(true);
     }
     GetMesh()->SetOwnerNoSee(true);
@@ -52,7 +48,7 @@ int32 ADepotCharacter::Team() const {
 void ADepotCharacter::Deploy(const FTransform& Spawn){
     if(!Loadout) return;
     HP=100; Ammo=Loadout->Magazine;
-    LowReady=Wait=Reload=Slide=SlideLock=Kick=Cooldown=Hurt=Hit=Zoom=CameraDrop=0;
+    LowReady=Wait=Reload=Slide=SlideLock=Kick=Cooldown=Hurt=Hit=AimTime=Zoom=CameraDrop=0;
     Aim=false; Shield=1.2f; LastPose=-1;
     SetActorLocationAndRotation(Spawn.GetLocation(),Spawn.Rotator(),false,nullptr,ETeleportType::TeleportPhysics);
     Controller->SetControlRotation(Spawn.Rotator());

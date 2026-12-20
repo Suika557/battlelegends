@@ -32,7 +32,11 @@ void AYardHUD::DrawHUD(){
  DrawRect(A->Hurt>0?Red:Blue,38,2*Y-42,2*A->HP,7);
  DrawRect(Dark,2*X-202,2*Y-84,180,60);
  Label(A->Reload>0?FString(TEXT("RELOAD")):FString::Printf(TEXT("%02d / %d"),A->Ammo,A->Loadout->Magazine),2*X-112,2*Y-55,2,White);
- for(int S:{-1,1}){
+ if(A->Loadout->OpenSight && A->SightBlend()>.82f){
+  float Radius=FMath::Max(1.05f,Canvas->SizeX*.0011f);
+  DrawRect(FLinearColor(1,.015f,.001f,.28f),X-Radius-1,Y-Radius-1,Radius*2+2,Radius*2+2);
+  DrawRect(A->Hit>0?White:FLinearColor(1,.03f,.008f),X-Radius,Y-Radius,Radius*2,Radius*2);
+ }else for(int S:{-1,1}){
   float Gap=4+A->Kick*3;
   DrawLine(X+Gap*S,Y,X+(Gap+8)*S,Y,A->Hit>0?Red:White,2);
   DrawLine(X,Y+Gap*S,X,Y+(Gap+8)*S,A->Hit>0?Red:White,2);

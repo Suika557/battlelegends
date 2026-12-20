@@ -16,12 +16,21 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> BlueBody;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> RedBody;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> Rifle;
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<UMaterialInterface> RifleFinish;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FName Grip="HandGrip_R";
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FName HideBone="neck_01";
 
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FTransform GripOffset=FTransform(FRotator(-5,-6,0));
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FVector HipOffset={1,-4,-166};
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FVector AimOffset={1,-13,-162};
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight") FRotator SupportAdjustment={0,-7,9};
+    // Position of the window in rifle space (+Y bore) and in camera space (+X forward).
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight") bool OpenSight=true;
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight") FVector SightCenter={0,6,20.8};
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight") FVector HipWindow={32,9.6,.9};
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight") FRotator HipAngles={-1,-6,-3};
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight",meta=(ClampMin=12)) float SightDistance=20.f;
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight",meta=(ClampMin=.05)) float RaiseToAimSeconds=.205f;
     // Distances are measured along the unmodified centre of the camera view, in cm.
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Low Ready",meta=(ClampMin=1)) float LowerStart=105.f;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Low Ready",meta=(ClampMin=0)) float LowerFull=52.f;
@@ -70,6 +79,7 @@ public:
 #if WITH_EDITOR
     FHitResult LastPlayerShot;
 #endif
+    float SightBlend() const { return Zoom*(1-LowReady); }
     float Wait=0,Shield=0,Hurt=0,Hit=0,Frag=0,Kick=0;
 private:
     FTimerHandle RespawnTimer;
@@ -81,6 +91,11 @@ private:
     void UpdateLowReady(const FHitResult& Sight,float Dt);
     void ResolveShot(const FHitResult& Sight);
     void SetupMeshes();
+    void MountSight(USkeletalMeshComponent* Weapon);
+    void AlignViewModel();
+    FTransform SightPose=FTransform::Identity;
+    FTransform ReloadPose=FTransform::Identity;
+    float AimTime=0,ReloadBlend=0;
     void ReloadWeapon();
     void ResumeWalking();
 };

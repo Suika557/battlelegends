@@ -27,11 +27,50 @@ namespace {
     }
 }
 
+// The view mesh contains only the arms. Pose from the grip towards the shoulder,
+// preserving animated fingers, wrist positions and the hand socket used for ADS.
+static void PositionSleeve(TArray<FTransform>& Pose,const FReferenceSkeleton& Skeleton,
+                           int32 Upper,int32 Elbow,int32 Wrist,FVector Back,FVector Down){
+    if(!Pose.IsValidIndex(Upper) || !Pose.IsValidIndex(Elbow) || !Pose.IsValidIndex(Wrist)) return;
+    const FVector Hand=Pose[Wrist].GetLocation();
+    const FVector OldElbow=Pose[Elbow].GetLocation();
+    const FVector Forearm=OldElbow-Hand;
+    const FVector Arm=Pose[Upper].GetLocation()-OldElbow;
+    const FQuat Bend=FQuat::FindBetweenNormals(Forearm.GetSafeNormal(),Down.GetSafeNormal());
+    const FQuat Fold=FQuat::FindBetweenNormals(Arm.GetSafeNormal(),Back.GetSafeNormal());
+    const FVector NewElbow=Hand+Bend.RotateVector(Forearm);
+    TArray<uint8,TInlineAllocator<256>> Segment;
+    Segment.SetNumZeroed(Pose.Num());
+    for(int32 I=Upper;I<Pose.Num();++I){
+        if(I==Wrist) continue;
+        int Parent=Skeleton.GetParentIndex(I);
+        Segment[I]=I==Upper?1:I==Elbow?2:Parent>=0?Segment[Parent]:0;
+        if(!Segment[I]) continue;
+        bool Lower=Segment[I]==2;
+        auto& Bone=Pose[I];
+        FQuat Turn=Lower?Bend:Fold;
+        Bone.SetLocation(Lower?Hand+Turn.RotateVector(Bone.GetLocation()-Hand):
+                               NewElbow+Turn.RotateVector(Bone.GetLocation()-OldElbow));
+        Bone.SetRotation((Turn*Bone.GetRotation()).GetNormalized());
+    }
+}
+
 void UDepotBodyMesh::FinalizeBoneTransform(){
     auto Character=Cast<ADepotCharacter>(GetOwner());
     auto Asset=GetSkeletalMeshAsset();
     // Only touch freshly evaluated poses. Socket children update after the buffer swap.
-    if(bNeedToFlipSpaceBaseBuffers && Character && Asset && Character->Loadout && Character->LowReady>0){
+    const bool View=Character && Character->Arms==this;
+    if(bNeedToFlipSpaceBaseBuffers && View && Asset && Character->Loadout){
+        auto ToMesh=GetRelativeRotation().Quaternion().Inverse();
+        auto& Pose=GetEditableComponentSpaceTransforms();
+        const auto& Skel=Asset->GetRefSkeleton();
+        const FVector Support=FMath::Lerp(FVector(-.68,-.37,-.64),FVector(-.62,-.04,-.82),Character->SightBlend());
+        PositionSleeve(Pose,Skel,GetBoneIndex(TEXT("upperarm_l")),GetBoneIndex(TEXT("lowerarm_l")),
+            GetBoneIndex(TEXT("hand_l")),ToMesh.RotateVector({-1,-.1,-.45}),ToMesh.RotateVector(Support));
+        PositionSleeve(Pose,Skel,GetBoneIndex(TEXT("upperarm_r")),GetBoneIndex(TEXT("lowerarm_r")),
+            GetBoneIndex(TEXT("hand_r")),ToMesh.RotateVector({-1,.25,-.5}),ToMesh.RotateVector({-.74,.37,-.55}));
+    }
+    if(!View && bNeedToFlipSpaceBaseBuffers && Character && Asset && Character->Loadout && Character->LowReady>0){
         const auto& Skeleton=Asset->GetRefSkeleton();
         const int32 Left=GetBoneIndex(TEXT("upperarm_l"));
         const int32 Right=GetBoneIndex(TEXT("upperarm_r"));

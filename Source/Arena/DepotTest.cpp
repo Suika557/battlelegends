@@ -7,6 +7,7 @@
 #include "Yard.h"
 #include "UnrealClient.h"
 #include "DepotBodyMesh.h"
+#include "Camera/CameraComponent.h"
 
 // Standalone editor smoke test. No synthetic input during normal play.
 void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished){
@@ -23,16 +24,33 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished
         return;
     }
     ++Frame;
-    if(Frame<330) Player.Shield=2;
-    switch(Frame){
-        case 24: FScreenshotRequest::RequestScreenshot(false); break;
+    // Hold the same view for matching hip and sight screenshots.
+    if(Frame==72){
+        int32 Moving=0;
+        for(auto Bot:Player.GetWorld()->GetAuthGameMode<AYardMode>()->Fighters)
+            if(!Bot->IsPlayerControlled() && Bot->GetVelocity().Size2D()>1) ++Moving;
+        UE_LOG(LogTemp,Display,TEXT("DepotTest moving bots %d"),Moving);
+    }
+    if(Frame==25) Key(EKeys::RightMouseButton,true);
+    if(Frame==24 || Frame==40){
+        auto InCamera=Player.FirstGun->GetComponentTransform().GetRelativeTransform(Player.Eyes->GetComponentTransform());
+        FVector Center=InCamera.TransformPosition(Player.Loadout->SightCenter);
+        UE_LOG(LogTemp,Display,TEXT("DepotTest %s window %s"),Frame==24?TEXT("hip"):TEXT("ADS"),*Center.ToString());
+        if(Player.Loadout->OpenSight && Frame==40){
+            const FVector Bore=InCamera.TransformVectorNoScale(FVector::RightVector);
+            ensureAlways(Player.SightBlend()>.99f && Center.X>0 && FMath::Abs(Center.Y)<.05 && FMath::Abs(Center.Z)<.05);
+            ensureAlways(Bore.X>.9999);
+        }
+        FScreenshotRequest::RequestScreenshot(false);
+    }
+    if(Frame==45) Key(EKeys::RightMouseButton,false);
+    if(Frame>=25 && Frame<55) return;
+    const int32 Step=Frame>=55?Frame-30:Frame;
+    if(Step<330) Player.Shield=2;
+    switch(Step){
         case 30: Key(EKeys::W,true);Key(EKeys::LeftShift,true);break;
         case 65: Key(EKeys::LeftControl,true);break;
         case 72:{
-            int32 Moving=0;
-            for(auto Bot:Player.GetWorld()->GetAuthGameMode<AYardMode>()->Fighters)
-                if(!Bot->IsPlayerControlled() && Bot->GetVelocity().Size2D()>1) ++Moving;
-            UE_LOG(LogTemp,Display,TEXT("DepotTest moving bots %d"),Moving);
             UE_LOG(LogTemp,Display,TEXT("DepotTest speed %.2f slide %.2f"),Player.GetVelocity().Size2D(),Player.Slide);
             FScreenshotRequest::RequestScreenshot(false);
             break;

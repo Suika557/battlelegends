@@ -27,13 +27,22 @@ WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时
 
 | 资产 | 编辑方式 |
 | --- | --- |
-| FPS/Data/DA_Infantry | First Person 为第一人称模型，Blue Body 和 Red Body 为两队体模。Rifle 选择骨骼网格体。Grip 和 Grip Offset 调整握持，Hip Offset 和 Aim Offset 调整第一人称位置。 |
+| FPS/Data/DA_Infantry | First Person 为第一人称模型，Blue Body 和 Red Body 为两队体模。Rifle 选择骨骼网格体。Grip 和 Grip Offset 调整握持，Sight 分类调整开放式瞄具。更换自带材质的步枪时清空 Rifle Finish。 |
 | FPS/Blueprints/BP_Player | 类默认值中修改 Loadout、Sprint Speed、Slide Speed 和 Slide Duration。 |
 | FPS/Blueprints/BP_Bot | 默认和玩家共用 DA_Infantry。如需单独调整 AI 武器，复制配置并在此指定。 |
 | FPS/Blueprints/BP_TeamDeathmatch | 调整 Team Size、Kill Limit 和 Respawn Seconds。 |
 | FPS/Maps/L_Deathmatch | 在场景大纲中展开 Depot，编辑掩体、灯光、导航范围和出生点。 |
 
-目前使用 UE Manny 人形与步枪占位。第一人称和第三人称组件独立，默认共用同一套骨架和动画资源。新模型应兼容现有动画或先做重定向。检查右手 HandGrip_R 插槽、隐藏骨骼 neck_01 和材质向量参数 Paint Tint。专用手臂可把 Hide Bone 设为 None。现阶段全身动作使用动画序列，第一人称使用持枪和换弹序列加程序化摆动。
+第一人称使用由 UE Manny 副本提取的 SKM_DepotArms，第三人称使用完整人形。两者共用骨架和动画资源。新模型应兼容现有动画或先做重定向。检查右手 HandGrip_R 插槽、隐藏骨骼 neck_01 和材质向量参数 Paint Tint。专用手臂可把 Hide Bone 设为 None。现阶段全身动作使用动画序列，第一人称使用持枪和换弹序列加程序化摆动。
+
+### 第一人称持枪调校
+
+在 DA_Infantry 的 Sight 分类里，Open Sight 启用开放式瞄具，关闭时改用 Hip Offset、Aim Offset。以下参数以厘米和角度为单位。
+
+- Sight Center 是枪械局部空间中的瞄窗中心，默认枪管沿本地 +Y。更换枪械后先对齐挂点和瞄具，再调整姿势。
+- Hip Window 是腰射瞄窗相对镜头的位置，X 向前、Y 向右、Z 向上。Hip Angles 控制枪身角度，Support Adjustment 校准双手相对枪身的握姿。
+- Sight Distance 控制开镜后瞄窗的视觉距离，系统会按视场角和第一人称模型缩放进行补偿，缩短会放大瞄具。Raise To Aim Seconds 控制举枪时间。瞄准完成后，红点与画面中心一致。近墙时保留原有低位收枪。
+- 运行 -DepotTest 对比同一站位的前两张截图。日志中的 ADS window 表示瞄窗中心相对摄像机的位置，开镜后 Y 和 Z 应接近零。
 
 ## 搭建地图
 
