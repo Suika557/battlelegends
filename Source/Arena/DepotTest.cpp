@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Yard.h"
 #include "UnrealClient.h"
+#include "DepotBodyMesh.h"
 
 // Standalone editor smoke test. No synthetic input during normal play.
 void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished){
@@ -22,7 +23,7 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished
         return;
     }
     ++Frame;
-    if(Frame<220) Player.Shield=2;
+    if(Frame<330) Player.Shield=2;
     switch(Frame){
         case 24: FScreenshotRequest::RequestScreenshot(false); break;
         case 30: Key(EKeys::W,true);Key(EKeys::LeftShift,true);break;
@@ -49,11 +50,21 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished
             Key(EKeys::RightMouseButton,true);
             break;
         case 135:
-            UE_LOG(LogTemp,Display,TEXT("DepotTest ADS %d"),Player.Aim);
+            UE_LOG(LogTemp,Display,TEXT("DepotTest ADS %d wall %.2f"),Player.Aim,Player.LowReady);
+            ensureAlways(Player.Aim && Player.LowReady>.98f);
             FScreenshotRequest::RequestScreenshot(false);
             break;
         case 138:Key(EKeys::RightMouseButton,false);Key(EKeys::LeftMouseButton,true);break;
-        case 144:Key(EKeys::LeftMouseButton,false);Key(EKeys::R,true);break;
+        case 144:{
+            const auto& Impact=Player.LastPlayerShot;
+            // A level aim at this fixture should hit the crate centre line.
+            const FVector Ray=(Impact.TraceEnd-Impact.TraceStart).GetSafeNormal();
+            double Lateral=FVector::CrossProduct(Impact.ImpactPoint-Impact.TraceStart,Ray).Size();
+            UE_LOG(LogTemp,Display,TEXT("DepotTest wall hit %d distance %.2f off-axis %.4f ammo %d"),
+                Impact.bBlockingHit,Impact.Distance,Lateral,Player.Ammo);
+            ensureAlways(Impact.bBlockingHit && FMath::IsNearlyEqual(Impact.Distance,42.5f,.25f) && Ray.X>.9999 && Lateral<.1 && Player.Ammo<Player.Loadout->Magazine);
+            Key(EKeys::LeftMouseButton,false);Key(EKeys::R,true);break;
+        }
         case 148:Key(EKeys::R,false);break;
         case 180:
             UE_LOG(LogTemp,Display,TEXT("DepotTest magazine %d reload %.2f"),Player.Ammo,Player.Reload);
@@ -61,6 +72,39 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished
             break;
         case 240:
             UE_LOG(LogTemp,Display,TEXT("DepotTest reloaded %d"),Player.Ammo);
+            PC.SetControlRotation(FRotator(45,0,0));
+            break;
+        case 260:
+            UE_LOG(LogTemp,Display,TEXT("DepotTest over cover %.2f"),Player.LowReady);
+            ensureAlways(Player.LowReady<.01f);
+            FScreenshotRequest::RequestScreenshot(false);
+            Key(EKeys::LeftMouseButton,true);
+            break;
+        case 262:Key(EKeys::LeftMouseButton,false);break;
+        case 265:{
+            auto& Impact=Player.LastPlayerShot;
+            const FVector Ray=(Impact.TraceEnd-Impact.TraceStart).GetSafeNormal();
+            UE_LOG(LogTemp,Display,TEXT("DepotTest over cover ray %.3f blocked near %d"),Ray.Z,Impact.bBlockingHit && Impact.Distance<100);
+            ensureAlways(Ray.Z>.65 && (!Impact.bBlockingHit || Impact.Distance>100));
+            auto TestBot=Player.GetWorld()->GetAuthGameMode<AYardMode>()->Fighters[1];
+            TestBot->Shield=5;
+            TestBot->GetController()->StopMovement();
+            TestBot->GetController()->SetActorTickEnabled(false);
+            TestBot->GetController()->SetControlRotation(FRotator::ZeroRotator);
+            TestBot->SetActorLocationAndRotation({-1990,320,96},FRotator::ZeroRotator);
+            Player.SetActorLocation({-1998,28,96});
+            PC.SetControlRotation(FRotator(-10,90,0));
+            break;
+        }
+        case 285:{
+            auto TestBot=Player.GetWorld()->GetAuthGameMode<AYardMode>()->Fighters[1];
+            ensureAlways(TestBot->LowReady>.99f && TestBot->GetMesh()->IsA<UDepotBodyMesh>());
+            UE_LOG(LogTemp,Display,TEXT("DepotTest third person %.2f mesh %d"),TestBot->LowReady,TestBot->GetMesh()->IsA<UDepotBodyMesh>());
+            FScreenshotRequest::RequestScreenshot(false);
+            break;
+        }
+        case 290:
+            Player.GetWorld()->GetAuthGameMode<AYardMode>()->Fighters[1]->GetController()->SetActorTickEnabled(true);
             Player.GetWorld()->GetWorldSettings()->SetTimeDilation(4);
             break;
     }

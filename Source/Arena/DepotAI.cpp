@@ -35,7 +35,7 @@ void ADepotAI::Tick(float Dt){
         StopMovement();
         SetFocus(Visible);
         FVector Dir=(Visible->GetActorLocation()+FVector(0,0,18)-Eye).GetSafeNormal();
-        Me->FireAt(Eye,Dir,2.2f);
+        Me->FireAI(Eye,Dir,2.2f);
     }else{
         ClearFocus(EAIFocusPriority::Gameplay);
         if(Nearest && MoveTimer<=0){

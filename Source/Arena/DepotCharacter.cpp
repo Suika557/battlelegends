@@ -1,5 +1,6 @@
 #include "DepotCharacter.h"
 #include "Yard.h"
+#include "DepotBodyMesh.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -9,7 +10,8 @@
 #include "TimerManager.h"
 #include "DrawDebugHelpers.h"
 
-ADepotCharacter::ADepotCharacter(){
+ADepotCharacter::ADepotCharacter(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer.SetDefaultSubobjectClass<UDepotBodyMesh>(ACharacter::MeshComponentName)){
     PrimaryActorTick.bCanEverTick=true;
     AutoPossessAI=EAutoPossessAI::Disabled;
     bUseControllerRotationYaw=true;
@@ -50,7 +52,7 @@ int32 ADepotCharacter::Team() const {
 void ADepotCharacter::Deploy(const FTransform& Spawn){
     if(!Loadout) return;
     HP=100; Ammo=Loadout->Magazine;
-    Wait=Reload=Slide=SlideLock=Kick=Cooldown=Hurt=Hit=Zoom=CameraDrop=0;
+    LowReady=Wait=Reload=Slide=SlideLock=Kick=Cooldown=Hurt=Hit=Zoom=CameraDrop=0;
     Aim=false; Shield=1.2f; LastPose=-1;
     SetActorLocationAndRotation(Spawn.GetLocation(),Spawn.Rotator(),false,nullptr,ETeleportType::TeleportPhysics);
     Controller->SetControlRotation(Spawn.Rotator());
@@ -79,7 +81,43 @@ void ADepotCharacter::ReloadWeapon(){
     if(Reload<=0 && Ammo<Loadout->Magazine) Reload=Loadout->ReloadTime;
 }
 
-void ADepotCharacter::FireAt(FVector Start,FVector Direction,float Spread){
+FHitResult ADepotCharacter::TraceSight(FVector Start,FVector Direction,float Range) const {
+    FHitResult Result;
+    GetWorld()->LineTraceSingleByChannel(Result,Start,Start+Direction*Range,ECC_Visibility,
+        FCollisionQueryParams(SCENE_QUERY_STAT(DepotSight),false,this));
+    return Result;
+}
+
+FHitResult ADepotCharacter::CrosshairTrace(APlayerController& PC) const {
+    int32 Width=0,Height=0;
+    PC.GetViewportSize(Width,Height);
+    FVector Origin,NearPoint,Direction;
+    FRotator View;
+    PC.GetPlayerViewPoint(Origin,View);
+    if(Width<=0 || Height<=0 ||
+        !PC.DeprojectScreenPositionToWorld(Width*.5f,Height*.5f,NearPoint,Direction)){
+        Direction=View.Vector();
+    }
+    // Start at the camera, even for surfaces closer than the projection near plane.
+    return TraceSight(Origin,Direction,9000.f);
+}
+
+void ADepotCharacter::UpdateLowReady(const FHitResult& Sight,float Dt){
+    float Target=0;
+    if(Sight.bBlockingHit && !Cast<APawn>(Sight.GetActor())){
+        const float Near=FMath::Min(Loadout->LowerFull,Loadout->LowerStart-1.f);
+        Target=1.f-FMath::SmoothStep(Near,Loadout->LowerStart,Sight.Distance);
+    }
+    float Duration=Target>LowReady?Loadout->LowerSeconds:Loadout->RaiseSeconds;
+    LowReady=FMath::FInterpConstantTo(LowReady,Target,Dt,1.f/FMath::Max(Duration,.02f));
+}
+
+void ADepotCharacter::FireAI(FVector Start,FVector Direction,float Spread){
+    if(IsPlayerControlled() || Cooldown>0 || Reload>0) return;
+    ResolveShot(TraceSight(Start,FMath::VRandCone(Direction,FMath::DegreesToRadians(Spread)),9000.f));
+}
+
+void ADepotCharacter::ResolveShot(const FHitResult& H){
     auto Mode=GetWorld()->GetAuthGameMode<AYardMode>();
     if(!Mode || !HP || Reload>0 || Cooldown>0 || Mode->GetGameState<ADepotMatch>()->Finished()) return;
     if(Ammo<=0){ReloadWeapon();return;}
@@ -92,10 +130,11 @@ void ADepotCharacter::FireAt(FVector Start,FVector Direction,float Spread){
         R.Pitch=FMath::Min(85.,FRotator::NormalizeAxis(R.Pitch)+(Aim?.21:.38));
         Controller->SetControlRotation(R);
     }
-    FVector End=Start+FMath::VRandCone(Direction,FMath::DegreesToRadians(Spread))*9000;
-    FHitResult H;
-    if(GetWorld()->LineTraceSingleByChannel(H,Start,End,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))){
-        End=H.ImpactPoint;
+#if WITH_EDITOR
+    if(IsPlayerControlled()) LastPlayerShot=H;
+#endif
+    const FVector End=H.bBlockingHit?H.ImpactPoint:H.TraceEnd;
+    if(H.bBlockingHit){
         auto Victim=Cast<ADepotCharacter>(H.GetActor());
         if(Victim && Victim->HP && Victim->Team()!=Team() && Victim->Shield<=0){
             // The capsule follows stairs and crouch. Use the target's local height, not world Z.
@@ -107,8 +146,14 @@ void ADepotCharacter::FireAt(FVector Start,FVector Direction,float Spread){
             if(!Victim->HP) Mode->Eliminate(Victim,this);
         }
     }
-    DrawDebugLine(GetWorld(),Start+Direction*65+GetActorRightVector()*12-FVector(0,0,10),
-        End,Team()?FColor::Orange:FColor::Cyan,false,.04f,0,1);
+    // Cosmetic only. Don't start a tracer behind the wall on very close hits.
+    const FVector Direction=(H.TraceEnd-H.TraceStart).GetSafeNormal();
+    if(FVector::DistSquared(H.TraceStart,End)>FMath::Square(90.)){
+        DrawDebugLine(GetWorld(),H.TraceStart+Direction*65+GetActorRightVector()*12-FVector(0,0,10),
+            End,Team()?FColor::Orange:FColor::Cyan,false,.04f,0,1);
+    }else if(H.bBlockingHit){
+        DrawDebugPoint(GetWorld(),End+H.ImpactNormal*.5f,5.f,FColor::Orange,false,.09f);
+    }
 }
 
 void ADepotCharacter::Tick(float Dt){
@@ -133,6 +178,7 @@ void ADepotCharacter::Tick(float Dt){
     if(Reload>0 && (Reload-=Dt)<=0){Ammo=Loadout->Magazine; Reload=0;}
     if(!Ammo && Cooldown<=0) ReloadWeapon();
     if(PC) InputFrame(Dt);
+    else UpdateLowReady(TraceSight(GetPawnViewLocation(),GetBaseAimRotation().Vector(),Loadout->LowerStart),Dt);
     Visuals(Dt);
 }
 
@@ -185,5 +231,8 @@ void ADepotCharacter::InputFrame(float Dt){
         if(PC->WasInputKeyJustPressed(EKeys::SpaceBar)) Jump();
     }
     if(PC->WasInputKeyJustPressed(EKeys::R)) ReloadWeapon();
-    if(Fire) FireAt(Eyes->GetComponentLocation(),R.Vector(),(Aim?.06f:.22f)+Kick*.36f+GetVelocity().Size2D()*.0018f);
+    // The visible reticle selects a single hit before recoil. Pose never feeds back into aiming.
+    const FHitResult Sight=CrosshairTrace(*PC);
+    UpdateLowReady(Sight,Dt);
+    if(Fire) ResolveShot(Sight);
 }

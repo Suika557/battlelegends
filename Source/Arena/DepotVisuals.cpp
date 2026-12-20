@@ -58,5 +58,8 @@ void ADepotCharacter::Visuals(float Dt){
     Offset+=FVector(-Punch*3+Swap*12,-Swap*21+Bob*sin(Stride),Bob*cos(Stride*2));
     float Lower=FMath::Clamp((Speed-400.f)/250.f,0.f,1.f)*(1-Zoom);
     Offset.Z-=Lower*3;
-    Arms->SetRelativeLocationAndRotation(Offset,FRotator(Punch*2,-90+Zoom*2,Bob*sin(Stride)*2+Lower*3));
+    const FQuat Hold=FRotator(Punch*2,-90+Zoom*2,Bob*sin(Stride)*2+Lower*3).Quaternion();
+    // Rotate both hands and their attached rifle around the camera, not the mesh root at the feet.
+    const FQuat Drop=FRotator(-Loadout->ViewDropDegrees*LowReady,0,0).Quaternion();
+    Arms->SetRelativeLocationAndRotation(Drop.RotateVector(Offset),Drop*Hold);
 }

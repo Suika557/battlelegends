@@ -15,6 +15,12 @@ $env:UE_ROOT = "$HOME\Epic Games\UE_5.9"
 
 WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时按住左 Ctrl 蹲伏。空格跳跃，左键开火，右键瞄准，R 换弹。比赛结束按 Enter 重开。
 
+## 贴墙与瞄准
+
+玩家射击与低位收枪共用画面正中心的检测结果。贴墙时仍能开火、移动及按右键缩放。只有准星指向近处的场景障碍物才会压低枪口。靠近其他角色不触发收枪。枪身模型即使被矮墙挡住，也能射中准星看得到的墙后目标。连续射击时后坐力会改变下一发的准星方向。
+
+在 DA_Infantry 的 Low Ready 分类调整参数。Lower Start 默认 105 厘米，Lower Full 默认 52 厘米。Lower Seconds 和 Raise Seconds 分别为 0.15 和 0.18 秒。View Drop Degrees 和 Body Drop Degrees 分别控制第一人称和第三人称的下压角度。第三人称使用 Manny 的 upperarm_l 和 upperarm_r 骨骼，替换其他骨架后需验证姿势。
+
 ## 更换模型与配置
 
 以下路径均从内容浏览器的 Content 开始。先把资源导入自己的目录，保留原始素材，修改后保存并重新开始对局。
