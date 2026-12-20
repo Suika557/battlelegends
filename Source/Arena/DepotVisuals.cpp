@@ -14,7 +14,7 @@ void ADepotCharacter::MountRifle(USkeletalMeshComponent* Gun,USkeletalMeshCompon
     Gun->SetMaterial(0,Loadout->RifleFinish);
     Gun->AttachToComponent(Body,FAttachmentTransformRules::SnapToTargetNotIncludingScale,Loadout->Grip);
     Gun->SetRelativeTransform(Loadout->GripOffset);
-    if(Gun==FirstGun && Loadout->OpenSight)
+    if(Loadout->OpenSight)
         Gun->SetRelativeRotation(Loadout->GripOffset.GetRotation()*Loadout->SupportAdjustment.Quaternion());
     MountSight(Gun);
 }

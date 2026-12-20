@@ -17,7 +17,15 @@ public:
     int32 Team=0;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Range")
     ERangeAction Action=ERangeAction::Refresh;
-    FVector LabelPoint() const { return GetActorLocation()+FVector(0,0,28); }
+    UPROPERTY(EditAnywhere,Category="Range",meta=(ClampMin=50))
+    float UseDistance=380.f;
+    FVector LabelPoint() const { return GetActorLocation()+FVector(0,0,29); }
+    bool Nearby(FVector Eye) const;
+    double CaptionHit(FVector Eye,FVector Forward) const;
+    void UpdateCaption(FVector Eye,bool Visible,bool Active,bool Enabled);
+private:
+    UPROPERTY(Transient) TObjectPtr<class UWidgetComponent> Caption;
+    int32 LastStyle=INDEX_NONE;
 };
 
 UCLASS()

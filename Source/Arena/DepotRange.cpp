@@ -45,6 +45,10 @@ void ADepotRange::Eliminate(ADepotCharacter* Victim,ADepotCharacter* Killer){
     Killer->Frag=1;
     Victim->Wait=Victim->IsPlayerControlled()?RespawnSeconds:0;
     Victim->Fall();
+    if(Victim->IsPlayerControlled()){
+        Focus=nullptr;
+        for(auto Button:Buttons) Button->UpdateCaption(FVector::ZeroVector,false,false,false);
+    }
 }
 
 int32 ADepotRange::Alive(int32 Team) const {
@@ -138,19 +142,20 @@ void ADepotRange::HandleInput(APlayerController& PC,ADepotCharacter& Player,cons
     Focus=nullptr;
     const FVector Eye=Hit.TraceStart;
     const FVector Forward=(Hit.TraceEnd-Eye).GetSafeNormal();
-    double Best=26;
+    double Best=Hit.bBlockingHit?Hit.Distance:DBL_MAX;
     for(auto Button:Buttons){
-        const FVector Delta=Button->GetActorLocation()-Eye;
-        if(Delta.SizeSquared()>FMath::Square(460.) || Delta.Dot(Forward)<=0) continue;
-        if(Inspected.IsValid()) break;
+        if(!Button->Nearby(Eye)) continue;
         if(Hit.GetActor()==Button){ Focus=Button; break; }
-        // Allow aiming at the floating caption as well as the physical key.
-        const FVector Label=Button->LabelPoint();
-        const FVector Aim=Eye+Forward*(Label-Eye).Dot(Forward);
-        double Dist=FVector::Distance(Aim,Label);
-        if(Dist>=Best || (Hit.bBlockingHit && Hit.Distance<(Aim-Eye).Size()-5)) continue;
-        Best=Dist;
-        Focus=Button;
+        if(Player.Aim || Inspected.IsValid()) continue;
+        const double Distance=Button->CaptionHit(Eye,Forward);
+        if(Distance<Best){
+            Best=Distance;
+            Focus=Button;
+        }
     }
     if(Focus && PC.WasInputKeyJustPressed(EKeys::E)) Activate(Focus);
+    for(auto Button:Buttons){
+        const bool Show=Button->Nearby(Eye) && !Player.Aim && !Inspected.IsValid();
+        Button->UpdateCaption(Eye,Show,Button==Focus,Enabled(*Button));
+    }
 }

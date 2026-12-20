@@ -17,7 +17,7 @@ WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时
 
 ## 独立测试场
 
-双击 Training.bat 进入 L_TrainingRange。Play.bat 仍进入正式对局。测试场不设击杀上限，初始只有玩家。站在出生点即可对准左右两组按钮或上方的中文浮标按 E，交互距离为 4.6 米。
+双击 Training.bat 进入 L_TrainingRange。Play.bat 仍进入正式对局。测试场不设击杀上限，初始只有玩家。站在出生点即可对准左右两组按钮或上方的中文浮标按 E，默认交互距离为 3.8 米。
 
 | 左侧蓝色 | 右侧红色 | 作用 |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时
 | 友军移动 | 敌军移动 | 独立切换横向往返与原地停住，初始关闭。 |
 
 - 黄线后为玩家安全区，可向前试射。越过黄线后敌军可以攻击玩家。友军免伤，玩家阵亡会自动回到控制台，AI 阵亡后需手动刷新。
-- 准星指向角色时，顶部显示阵营、剩余生命和实际距离。墙上 10、20、30 米标记对应相对玩家出生点的纵深。开镜或查看角色时收起无关按钮说明。
+- 准星指向角色时，顶部显示阵营、剩余生命和实际距离。墙上 10、20、30 米标记对应相对玩家出生点的纵深。按钮标牌位于场景中，靠近时朝向镜头，受枪械和场景遮挡。远离、开镜或准星指向角色时隐藏。标牌无碰撞，不参与命中和收枪判定。
 - 主键盘 1、2、3 可切换配置并装满新弹匣。当前共用现有步枪外形，未加入技能。关卡后墙的方靶用于瞄准练习，伤害测试请使用红队角色。
 
 | 按键 | 资产 | 弹量 | 身体伤害 | 射击间隔 | 举枪时间 |
@@ -37,7 +37,7 @@ WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时
 
 在 FPS/Blueprints/BP_TrainingRange 的 Weapons 中配置三个键位。若要单独调整标准配置，先复制 DA_Infantry，正式对局和 AI 也使用原资产。三档枪械可以使用不同的 Rifle，需兼容同一套手臂和握把挂点。
 
-在 FPS/Maps/L_TrainingRange 中编辑 Range/Stations 下的 DepotStart，Team 0 是蓝队，1 是红队。Range/Console 下的 RangeButton 可调整 Team 和 Action。保留 RangePlayer 出生点标签，黄线位于出生点正前方世界 X 轴 300 厘米处，横移沿世界 Y 轴。
+在 FPS/Maps/L_TrainingRange 中编辑 Range/Stations 下的 DepotStart，Team 0 是蓝队，1 是红队。Range/Console 下的 RangeButton 可调整 Team、Action 和 Use Distance（厘米）。保留 RangePlayer 出生点标签，黄线位于出生点正前方世界 X 轴 300 厘米处，横移沿世界 Y 轴。
 
 ## 贴墙与瞄准
 
@@ -61,6 +61,8 @@ WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时
 
 ### 第一人称持枪调校
 
+当前三档配置使用 FPS/Models/SKM_DepotRifle，枪上只安装开放式红点。原始 Weapons/Rifle/Meshes/SKM_Rifle 保留不变。原照门和前准星另存为 FPS/Models/SKM_OriginalSights，共用步枪坐标，可供后续改装使用。尚未提供游戏内改装菜单。
+
 在 DA_Infantry 的 Sight 分类里，Open Sight 启用开放式瞄具，关闭时改用 Hip Offset、Aim Offset。以下参数以厘米和角度为单位。
 
 - Sight Center 是枪械局部空间中的瞄窗中心，默认枪管沿本地 +Y。更换枪械后先对齐挂点和瞄具，再调整姿势。
@@ -80,7 +82,7 @@ WASD 移动，Shift 冲刺，移动速度足够时按左 Ctrl 滑铲，低速时
 ```
 - 测试场自动验证使用固定 45 帧。日志需出现 RangeTest completed，且无断言失败。
 ```powershell
-& "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Arena.uproject" /Game/FPS/Maps/L_TrainingRange -game -unattended -windowed -ResX=1600 -ResY=900 -RangeTest -BENCHMARK -FPS=45 -seconds=19
+& "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Arena.uproject" /Game/FPS/Maps/L_TrainingRange -game -unattended -windowed -ResX=1600 -ResY=900 -RangeTest -BENCHMARK -FPS=45 -seconds=21
 ```
 - 回退点为 pre-phase1。可用 git worktree add --detach ..\battlelegends-baseline pre-phase1 在另一目录查看基线，避免覆盖当前工作。
 - 参阅 [协作指南](AGENTS.md)、[任务](TODO.md) 和 [日志](CHANGELOG.md)。

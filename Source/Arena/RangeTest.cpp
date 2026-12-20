@@ -5,6 +5,9 @@
 #include "InputKeyEventArgs.h"
 #include "UnrealClient.h"
 #include "Engine/World.h"
+#include "Components/WidgetComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 
 void TickRangeTest(ADepotCharacter& Player,APlayerController& PC){
     auto Range=Player.GetWorld()->GetAuthGameMode<ADepotRange>();
@@ -42,7 +45,29 @@ void TickRangeTest(ADepotCharacter& Player,APlayerController& PC){
         }
         if(Frame==Step.At+1) Key(EKeys::E,false);
     }
-    if(Frame==19) ensureAlways(Range->Fighters.Num()==1);
+    auto CheckSigns=[&](bool Near){
+        FVector Eye;
+        FRotator View;
+        PC.GetPlayerViewPoint(Eye,View);
+        int32 Visible=0;
+        for(auto Button:Range->Buttons){
+            auto Sign=Button->FindComponentByClass<UWidgetComponent>();
+            if(!ensureAlways(Sign && Sign->GetWidgetSpace()==EWidgetSpace::World)) continue;
+            ensureAlways(!Sign->IsCollisionEnabled());
+            if(!Sign->IsVisible()) continue;
+            ++Visible;
+            const FVector Toward=(Eye-Sign->GetComponentLocation()).GetSafeNormal();
+            ensureAlways(Sign->GetForwardVector().Dot(Toward)>.999);
+        }
+        UE_LOG(LogTemp,Display,TEXT("RangeTest visible signs %d"),Visible);
+        ensureAlways(Near?Visible>0:Visible==0);
+    };
+    if(Frame==19){
+        ensureAlways(Range->Fighters.Num()==1);
+        CheckSigns(true);
+        for(auto Weapon:Range->Weapons)
+            ensureAlways(Weapon->Rifle && Weapon->Rifle->GetFName()==TEXT("SKM_DepotRifle"));
+    }
     if(Frame==20 || Frame==33 || Frame==65 || Frame==108 || Frame==350 || Frame==390 || Frame==377)
         FScreenshotRequest::RequestScreenshot(false);
     if(Frame==57 || Frame==91 || Frame==350 || Frame==550) PC.SetControlRotation(FRotator::ZeroRotator);
@@ -81,6 +106,7 @@ void TickRangeTest(ADepotCharacter& Player,APlayerController& PC){
     if(Frame==380) Key(EKeys::RightMouseButton,false);
     if(Frame==366 || Frame==397) Key(EKeys::LeftMouseButton,true);
     if(Frame==367 || Frame==398) Key(EKeys::LeftMouseButton,false);
+    if(Frame==377) CheckSigns(false);
     if(Frame==382) ensureAlways(Red->HP==40);
     if(Frame==406) ensureAlways(Red->HP==0);
     if(Frame==530) ensureAlways(Range->Alive(1)==2 && Red->HP==0);
@@ -95,6 +121,37 @@ void TickRangeTest(ADepotCharacter& Player,APlayerController& PC){
     if(Frame==650) ensureAlways(Player.HP==0);
     if(Frame==780){
         ensureAlways(Player.HP==100 && Range->Safe(Player));
+        // Move out of reach while looking at the console, then approach its other side.
+        Player.SetActorLocation(FVector(-275,0,96));
+        PC.SetControlRotation(FRotator::ZeroRotator);
+    }
+    if(Frame==795){
+        CheckSigns(false);
+        ensureAlways(!Range->Focus);
+        FScreenshotRequest::RequestScreenshot(false);
+    }
+    if(Frame==800){
+        Player.Shield=5;
+        Player.SetActorLocation(FVector(525,105,96));
+        PC.SetControlRotation(FRotator(-9,180,0));
+    }
+    if(Frame==818){
+        CheckSigns(true);
+        FScreenshotRequest::RequestScreenshot(false);
+    }
+    if(Frame==825){
+        Player.SetActorLocation(FVector(800,400,96));
+        PC.SetControlRotation(FRotator(-9,58,0));
+    }
+    if(Frame==839){
+        FScreenshotRequest::RequestScreenshot(false);
+    }
+    if(Frame==844){
+        Player.SetActorLocation(FVector(833,782,96));
+        PC.SetControlRotation(FRotator(-2,-28,0));
+    }
+    if(Frame==863){
+        FScreenshotRequest::RequestScreenshot(false);
         UE_LOG(LogTemp,Display,TEXT("RangeTest completed with %d fighters"),Range->Fighters.Num());
     }
 }

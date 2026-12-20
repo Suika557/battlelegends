@@ -1,7 +1,6 @@
 #include "Yard.h"
 #include "DepotRange.h"
 #include "Engine/Engine.h"
-#include "GameFramework/PlayerController.h"
 #include "DepotCharacter.h"
 #include "Engine/World.h"
 #include "Engine/Canvas.h"
@@ -84,46 +83,6 @@ void AYardHUD::DrawRange(ADepotRange& Range,ADepotCharacter& Player){
     Text(FString::Printf(TEXT("友军  %d      /      敌军  %d"),Range.Alive(0),Range.Alive(1)),W-179*S,41*S,22*S,Paper);
     Text(Range.Safe(Player)?TEXT("安全区    越过黄线可受伤"):TEXT("交战区    返回黄线后方进入安全区"),W-179*S,69*S,18*S,Range.Safe(Player)?Mint:Team[1]);
     if(!Player.HP) return;
-    auto PC=GetOwningPlayerController();
-    FVector Eye;
-    FRotator View;
-    PC->GetPlayerViewPoint(Eye,View);
-    TArray<FBox2D> Occupied;
-    bool Near=false;
-    auto Caption=[&](ARangeButton* Button){
-        const FVector Anchor=Button->LabelPoint();
-        const double Dist=(Anchor-Eye).Size();
-        FVector2D Pos;
-        if(Dist>460 || !PC->ProjectWorldLocationToScreen(Anchor,Pos,true)) return;
-        bool Active=Button==Range.Focus;
-        const float X=Pos.X,Y=Pos.Y;
-        const float Size=S*FMath::Clamp(255./Dist,.8,1.18);
-        const FVector2D Extent(69*Size,32*Size);
-        FBox2D Box(Pos-Extent,Pos+Extent);
-        if(!Active && (X<0 || X>W || Y<0 || Y>H ||
-            Occupied.ContainsByPredicate([&](const FBox2D& Other){return Other.Intersect(Box);}))) return;
-        Occupied.Add(Box);
-        Near=true;
-        const int32 T=Button->Team;
-        const bool Refresh=Button->Action==ERangeAction::Refresh;
-        FString Name=T?TEXT("敌军"):TEXT("友军");
-        FString Title=Refresh?TEXT("刷新")+Name:Name+(Button->Action==ERangeAction::Fire?TEXT("开火"):TEXT("移动"));
-        FString State=Refresh?TEXT("全员归位"):Range.Enabled(*Button)?TEXT("已开启"):TEXT("已关闭");
-        Panel(X,Y,134*Size,59*Size,Active?Mint:Team[T]);
-        Text(Title,X,Y-11*Size,24*Size,Team[T]);
-        if(Active && !Refresh) State=Range.Enabled(*Button)?TEXT("关闭"):TEXT("开启");
-        Text((Active?FString(TEXT("[E] ")):FString())+State,X,Y+14*Size,18*Size,Active?Mint:Paper);
-        FVector2D Key;
-        if(PC->ProjectWorldLocationToScreen(Button->GetActorLocation(),Key,true))
-            DrawLine(X,Y+29*Size,Key.X,Key.Y,Active?Mint:Team[T],2*S);
-    };
-    if(Range.Focus) Caption(Range.Focus);
-    if(!Player.Aim && !Range.Inspected.IsValid())
-        for(auto Button:Range.Buttons) if(Button!=Range.Focus) Caption(Button);
-    if(Near){
-        Panel(W*.5f,H-119*S,360*S,38*S,Mint);
-        Text(TEXT("对准按钮或浮标    按 E 操作"),W*.5f,H-119*S,21*S,Paper);
-    }
     if(Range.FeedbackUntil>GetWorld()->GetTimeSeconds() && !Range.Inspected.IsValid()){
         Panel(W*.5f,58*S,270*S,40*S,Mint);
         Text(Range.Feedback,W*.5f,58*S,21*S,Paper);
