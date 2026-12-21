@@ -46,6 +46,8 @@ public:
     int32 Selected=0;
     FString Feedback;
     double FeedbackUntil=0;
+    FString HitSummary;
+    double HitUntil=0, InspectedMeters=0;
     UPROPERTY() TArray<TObjectPtr<ARangeButton>> Buttons;
     UPROPERTY() TObjectPtr<ARangeButton> Focus;
     TWeakObjectPtr<ADepotCharacter> Inspected;

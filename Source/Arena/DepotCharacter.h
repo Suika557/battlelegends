@@ -88,6 +88,7 @@ public:
     UPROPERTY(EditDefaultsOnly,Category="Movement",meta=(ClampMin=100)) float SprintSpeed=650;
     UPROPERTY(EditDefaultsOnly,Category="Movement",meta=(ClampMin=0.1)) float SlideDuration=.58f;
     UPROPERTY(EditDefaultsOnly,Category="Movement",meta=(ClampMin=100)) float SlideSpeed=850;
+    UPROPERTY(BlueprintReadOnly,Category="Depot") int32 MaxHealth=100;
     UPROPERTY(BlueprintReadOnly,Category="Depot") int32 HP=0;
     UPROPERTY(BlueprintReadOnly,Category="Depot") int32 Ammo=0;
     UPROPERTY(BlueprintReadOnly,Category="Depot") float Reload=0;

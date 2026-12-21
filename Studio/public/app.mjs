@@ -1,5 +1,6 @@
+import {chart,sightLine} from './curves.mjs';
 import {profile} from './kit.mjs';
-import {fields,slots,keys,find,resolve,metrics,validate,visuals,exclusive,fits} from './model.mjs';
+import {fields,slots,keys,find,resolve,damageAt,metrics,validate,visuals,exclusive,fits} from './model.mjs';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icons={
@@ -22,8 +23,10 @@ const btn=(action,title,i='',cls='',id='')=>`<button type="button" class="${cls}
 const options=(obj,current)=>Object.entries(obj).map(([k,v])=>`<option value="${esc(k)}" ${current===k?'selected':''}>${esc(v)}</option>`).join('');
 const pages={gun:'武器配置',parts:'配件库',settings:'游戏分配',history:'版本记录'};
 const tabs={base:'基础属性',kit:'配件装配',compare:'数值对比'};
-const groups=[['target','火力参数',['damage','head','interval','mag']],['settings','操控与后坐力',['ads','reload','kick','aimKick','yaw']],['move','移动速度',['speed','aimSpeed']],['bot','AI 开火',['aiInterval','spread']]];
+const groups=[['target','火力参数',['damage','head','interval','mag']],['chart','射程与伤害衰减',['falloffStart','falloffEnd','retention']],['settings','操控与后坐力',['ads','reload','kick','aimKick','yaw']],['move','移动速度',['speed','aimSpeed']],['bot','AI 开火',['aiInterval','spread']]];
 let data,revision,historyList,saved,selected,page='gun',tab='base',past=[],future=[],timer,callback,working=false,defaultData;
+const range={meters:20,head:false};
+let compareId='';
 const gun=()=>find(data.weapons,selected)??data.weapons[0];
 const clone=structuredClone;
 const digits=v=>+(v.toFixed(3));
@@ -69,6 +72,7 @@ function render(){
     $('guns').innerHTML=data.weapons.map((w,i)=>`<button data-action="select" data-id="${w.id}" class="${w===g&&page==='gun'?'active':''}"><b>${String(i+1).padStart(2,'0')}</b><span>${esc(w.name)}</span></button>`).join('');
     $('view').innerHTML=({gun:weaponPage,parts:partsPage,settings:settingsPage,history:versions})[page]();
     status();
+    if($('plot')||$('preview'))redraw();
 }
 function weaponPage(){
     const w=gun();
@@ -77,33 +81,35 @@ function weaponPage(){
     const nav=`<div class="tabs">${Object.entries(tabs).map(([k,t])=>btn('tab',t,k==='base'?'settings':k==='compare'?'chart':'parts',k===tab?'active':'',k)).join('')}</div>`;
     const content=tab==='compare'?compare():tab==='kit'?kit(w):params(w);
     const editor=`<div class="panel">${nav}${content}</div>`;
-    return head(title,'武器 ID　'+esc(w.id),actions)+(tab==='compare'?editor:`<div class="layout">${editor}<div id="preview" class="panel preview">${preview()}</div></div>`);
+    return head(title,'武器 ID　'+esc(w.id),actions)+(tab==='compare'?editor:`<div class="layout">${editor}<div id="preview" class="panel preview"></div></div>`);
 }
 function params(w){
     return groups.map(([i,title,items])=>`<section class="group"><h3>${icon(i)}${title}</h3>${items.map(k=>{
         const [label,unit,lo,hi,step]=fields[k],val=w.base[k];
         return `<div class="param"><label for="num-${k}">${label}</label><input type="range" aria-label="${label}滑块" id="bar-${k}" data-key="${k}" min="${lo}" max="${hi}" step="${step}" value="${val}" style="--pct:${100*(val-lo)/(hi-lo)}%"><input type="number" id="num-${k}" data-key="${k}" min="${lo}" max="${hi}" step="${['damage','head','mag'].includes(k)?1:'any'}" value="${val}"><span class="unit">${unit}</span></div>`;
-    }).join('')}</section>`).join('')+`<div class="help">射击间隔越短，射速越快。AI 使用武器间隔与 AI 最小间隔中的较大值。水平后坐力只转动镜头，命中始终按画面中心判定。</div>`;
+    }).join('')}${i==='chart'?'<small>起点前伤害不变，之后线性降低。保留 100% 时全程不衰减。</small>':''}</section>`).join('')+`<div class="help">射击间隔越短，射速越快。AI 使用武器间隔与 AI 最小间隔中的较大值。水平后坐力只转动镜头，命中始终按画面中心判定。</div>`;
 }
 function delta(k,diff){
     if(!diff)return '';
-    const good=['damage','head','mag','speed','aimSpeed'].includes(k)?diff>0:diff<0;
+    const good=['damage','head','mag','speed','aimSpeed','falloffStart','falloffEnd','retention'].includes(k)?diff>0:diff<0;
     return `<span class="${good?'pos':'neg'}">${diff>0?'+':''}${digits(diff)}</span>`;
 }
 function preview(){
-    const w=gun(),s=resolve(data,w),m=metrics(s);
+    const w=gun(),s=resolve(data,w),m=metrics(s,data.maxHealth,range.meters,range.head);
     const equipment=data.parts.filter(p=>w.equipped.includes(p.id));
     const sks=w.model==='sks';
-    const numbers=[['理论射速',m.rpm,'RPM'],['理论秒伤',m.dps,'DPS'],['身体击杀时间',m.ttk,'ms'],['击杀所需',m.shots,'发']];
+    const numbers=[['理论射速',m.rpm,'RPM'],['理论秒伤',m.dps,'DPS'],['理论击杀时间',m.ttk,'ms'],['击杀所需',m.shots,'发']];
     const shown=[...new Set([...keys.filter(k=>w.base[k]!==s[k]),'damage','ads','kick','aimKick','mag'])];
     return `<div class="panelTop"><h2>配装预览</h2><span class="pill">${w.equipped.length} / ${sks?7:6} 个配件</span></div>
     <div class="figure"><span>${sks?'SKS　/　半自动':'RIFLE　/　全自动'}${equipment.some(p=>p.visual==='Zoom37')?'　·　3–7×':''}</span>${sks||equipment.some(p=>p.visual)?profile(w,equipment):'<img src="/rifle.svg" alt="步枪示意图">'}</div>
+    ${sightLine(range)}
+    <div class="line damageNow"><span>单发伤害 <b>${damageAt(s,range.meters,range.head)}</b></span><span>目标生命 ${data.maxHealth}</span></div>
     <div class="metrics">${numbers.map(([label,val,u])=>`<div><small>${label}</small><b>${val}</b><span class="unit">${u}</span></div>`).join('')}</div>
     <div class="detail"><h3>最终属性</h3>${shown.map(k=>{
         const [label,unit,,hi]=fields[k];
         const max=({damage:100,ads:500,kick:1,aimKick:1,mag:60})[k]||hi;
         return `<div class="line"><span>${label}</span><strong>${delta(k,s[k]-w.base[k])}　${s[k]} ${unit}</strong></div><div class="bar"><i style="width:${Math.max(0,Math.min(100,100*s[k]/max))}%"></i></div>`;
-    }).join('')}</div><div class="help">按 100 生命、身体全中估算，不计换弹。首发记为 0 ms。单匣不足击杀时显示 —。</div>`;
+    }).join('')}</div><div class="help">按所选距离和部位连续命中估算，不计换弹。首发记为 0 ms。单匣不足击杀时显示 —。</div>`;
 }
 function mods(p){
     return Object.entries(p.mods).map(([k,n])=>`<span class="chip">${fields[k][0]} ${delta(k,n)||0}%</span>`).join('');
@@ -117,9 +123,45 @@ function kit(w){
     }).join('')}</div><div class="help">同一属性的百分比先相加，再乘以基础值。零基础值保持为零。带模型的配件会同步改变游戏外观。倍率镜开镜后用滚轮调节。</div>`;
 }
 function compare(){
-    const rows=data.weapons.map(w=>{const s=resolve(data,w);return {...s,...metrics(s)}});
-    const stats={rpm:['射速','RPM'],dps:['理论秒伤',''],ttk:['身体击杀时间','ms'],...fields};
-    return `<div class="tables"><table><thead><tr><th>配装后</th>${data.weapons.map(w=>`<th class="${w===gun()?'selected':''}">${esc(w.name)}</th>`).join('')}</tr></thead><tbody>
+    const others=data.weapons.filter(w=>w!==gun());
+    if(!find(others,compareId))compareId=others[0]?.id||'';
+    const choices=Object.fromEntries(others.map(w=>[w.id,w.name]));
+    return `<div class="review">
+        <div class="line"><h2>单发伤害随距离变化</h2>
+        ${others.length?`<label>对比 <select id="compareTo">${options(choices,compareId)}</select></label>`:''}</div>
+        <div id="plot"></div>${sightLine(range)}
+        <small>目标生命 ${data.maxHealth} · 在「游戏分配」调整生命上限。曲线展示衰减趋势，单发伤害取整。</small>
+    </div><div id="results"></div>`;
+}
+function redraw(){
+    if(!$('notice').hidden){
+        const warning='<div class="box">请先修正上方提示的参数，预览将自动恢复。</div>';
+        if($('preview'))$('preview').innerHTML=warning;
+        if($('plot')){$('plot').innerHTML=warning;$('results').innerHTML=''}
+        return;
+    }
+    if($('preview')){
+        const tmp=document.createElement('div');tmp.innerHTML=preview();
+        // Keep the distance slider mounted during pointer gestures.
+        if(!$('preview').querySelector('.distance')){$('preview').innerHTML=tmp.innerHTML;return}
+        for(const selector of ['.damageNow','.metrics','.detail'])
+            $('preview').querySelector(selector).replaceWith(tmp.querySelector(selector));
+        return;
+    }
+    if(!$('plot'))return;
+    const rows=data.weapons.map(w=>{
+        const s=resolve(data,w);
+        return {...s,hit:damageAt(s,range.meters,range.head),...metrics(s,data.maxHealth,range.meters,range.head)};
+    });
+    const indices=[data.weapons.indexOf(gun()),data.weapons.findIndex(w=>w.id===compareId)].filter(i=>i>=0);
+    const legend=indices.map((index,i)=>{
+        const s=rows[index];
+        return `<div class="series" style="--color:var(--series${i})"><strong>${esc(data.weapons[index].name)}</strong>
+        <span><b>${s.hit}</b> 点</span><span>${s.shots} 发</span><span>${s.ttk} ms</span></div>`;
+    }).join('');
+    $('plot').innerHTML=`<div class="legend">${legend}</div>`+chart(indices.map(i=>rows[i]),range);
+    const stats={hit:['当前距离伤害','点'],shots:['击杀所需','发'],ttk:['理论击杀时间','ms'],rpm:['射速','RPM'],dps:['理论秒伤',''],...fields};
+    $('results').innerHTML=`<div class="tables"><table><thead><tr><th>配装后</th>${data.weapons.map(w=>`<th class="${w===gun()?'selected':''}">${esc(w.name)}</th>`).join('')}</tr></thead><tbody>
     ${Object.entries(stats).map(([k,[label,u]])=>`<tr><td>${label} <small>${u}</small></td>${rows.map((s,i)=>`<td class="${data.weapons[i]===gun()?'selected':''}">${s[k]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function partsPage(){
@@ -133,7 +175,10 @@ function partsPage(){
 function settingsPage(){
     const choices=Object.fromEntries(data.weapons.map(w=>[w.id,w.name+' · '+w.id]));
     return head('游戏分配','将武器配置分配给测试场快捷键、正式对局玩家和 AI。')+
-    `<div class="panel box">${[...data.range,data.match,data.bot].map((k,i)=>`<div class="slot"><label for="bind${i}">${['按键 1','按键 2','按键 3','5v5 玩家','全部 AI'][i]}</label><select data-bind="${i}" id="bind${i}">${options(choices,k)}</select></div>`).join('')}</div>
+    `<div class="panel box"><h2>角色生命值</h2>
+    <div class="health"><label for="maxHealth">玩家与 AI 共同上限</label><input type="number" min="1" max="1000" step="1" id="maxHealth" value="${data.maxHealth??''}"><span>HP</span></div>
+    <small>默认 100，范围 1 至 1000。上限变化时，测试场中存活的角色恢复满血。击杀目标仍为 100。</small></div>
+    <br><div class="panel box">${[...data.range,data.match,data.bot].map((k,i)=>`<div class="slot"><label for="bind${i}">${['按键 1','按键 2','按键 3','5v5 玩家','全部 AI'][i]}</label><select data-bind="${i}" id="bind${i}">${options(choices,k)}</select></div>`).join('')}</div>
     <br><div class="panel box"><h2>如何应用</h2><p>保存配置后，在测试场按 F6 立即读取并补满弹匣。正式对局在下一局读取。枪型、配件和数值跟随武器分配。SKS 为半自动，开镜后滚轮调节倍率。</p><br><p class="muted">本机配置文件　Saved / Balance / active.json</p></div>`;
 }
 function versions(){
@@ -288,19 +333,32 @@ $('upload').onchange=async e=>{
 };
 $('view').oninput=e=>{
     const el=e.target,k=el.dataset.key;
-    if(!k)return;
+    if(el.id==='distance'||el.id==='meters'){
+        if(!Number.isFinite(el.valueAsNumber)||!el.validity.valid)return;
+        range.meters=el.valueAsNumber;
+        $('distance').style.setProperty('--pct',range.meters/90*100+'%');
+        if(el.id==='distance')$('meters').value=range.meters.toFixed(1);
+        else $('distance').value=range.meters;
+        redraw();return;
+    }
+    if(!k&&el.id!=='maxHealth')return;
     if(!el.dataset.changed){checkpoint();el.dataset.changed='1'}
     const v=el.valueAsNumber;
+    if(el.id==='maxHealth'){data.maxHealth=Number.isFinite(v)?v:null;status();return}
     gun().base[k]=Number.isFinite(v)?v:null;
     const bar=$('bar-'+k);
     if(el===bar)$('num-'+k).value=v;
     else if(Number.isFinite(v))bar.value=v;
     bar.style.setProperty('--pct',100*(bar.value-fields[k][2])/(fields[k][3]-fields[k][2])+'%');
     status();
-    $('preview').innerHTML=$('notice').hidden?preview():'<div class="box">请先修正上方提示的参数，预览将自动恢复。</div>';
+    redraw();
 };
 $('view').onchange=e=>{
     const el=e.target,{key,slot,bind}=el.dataset;
+    if(el.id==='meters'){el.value=range.meters.toFixed(1);return}
+    if(el.id==='maxHealth'){delete el.dataset.changed;return}
+    if(el.id==='zone'){range.head=el.selectedIndex===1;redraw();return}
+    if(el.id==='compareTo'){compareId=el.value;redraw();return}
     if(el.id==='family'){
         const w=gun(),model=el.value;
         const keep=w.equipped.filter(id=>fits({model},find(data.parts,id)));

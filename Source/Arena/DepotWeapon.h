@@ -12,6 +12,8 @@ struct FDepotStats {
     TSet<FName> Parts;
     bool Scoped() const { return Parts.Contains(TEXT("Zoom37")); }
     int32 Damage=36, HeadDamage=110, Magazine=30;
+    double FalloffStart=15, FalloffEnd=45, Retention=100;
+    int32 DamageAt(double Meters,bool Head) const;
     double Interval=.095, ReloadTime=1.65, AdsTime=.205;
     double Kick=.38, AimKick=.21, Yaw=0, Speed=380, AimSpeed=225;
     double AIInterval=.32, Spread=2.2;
@@ -21,6 +23,7 @@ struct FDepotBalance {
     TMap<FString,FDepotStats> Weapons;
     TArray<FString> Range;
     FString Match, Bot;
+    int32 MaxHealth=100;
     bool Read(const FString& Path);
     const FDepotStats* Find(int32 Slot,bool AI) const;
 };

@@ -74,7 +74,7 @@ void AYardHUD::DrawHUD(){
  }
  DrawRect(Dark,22,2*Y-84,240,60);
  Label(FString::Printf(TEXT("HP %03d    K %d   D %d"),A->HP,Stats->Kills,Stats->Deaths),142,2*Y-61,1.24f,White);
- DrawRect(A->Hurt>0?Red:Blue,38,2*Y-42,2*A->HP,7);
+ DrawRect(A->Hurt>0?Red:Blue,38,2*Y-42,200.f*A->HP/A->MaxHealth,7);
  DrawRect(Dark,2*X-202,2*Y-84,180,60);
  Label(A->Reload>0?FString(TEXT("RELOAD")):FString::Printf(TEXT("%02d / %d"),A->Ammo,A->Weapon->Stats.Magazine),2*X-112,2*Y-55,2,White);
  if(Scope || (A->Loadout->OpenSight && A->SightBlend()>.82f)){
@@ -123,13 +123,17 @@ void AYardHUD::DrawRange(ADepotRange& Range,ADepotCharacter& Player){
     Text(FString::Printf(TEXT("友军  %d      /      敌军  %d"),Range.Alive(0),Range.Alive(1)),W-179*S,41*S,22*S,Paper);
     Text(Range.Safe(Player)?TEXT("安全区    越过黄线可受伤"):TEXT("交战区    返回黄线后方进入安全区"),W-179*S,69*S,18*S,Range.Safe(Player)?Mint:Team[1]);
     if(!Player.HP) return;
+    if(Range.HitUntil>GetWorld()->GetTimeSeconds()){
+        Panel(226*S,114*S,404*S,36*S,Mint);
+        Text(Range.HitSummary,226*S,114*S,18*S,Paper);
+    }
     if(Range.FeedbackUntil>GetWorld()->GetTimeSeconds() && !Range.Inspected.IsValid()){
         Panel(W*.5f,58*S,270*S,40*S,Mint);
         Text(Range.Feedback,W*.5f,58*S,21*S,Paper);
     }
     if(auto Target=Range.Inspected.Get();Target && Target->HP){
-        Panel(W*.5f,58*S,226*S,34*S,Team[Target->Team()]);
-        Text(FString::Printf(TEXT("%s    HP %d    %.1f m"),Target->Team()?TEXT("敌军"):TEXT("友军"),
-            Target->HP,Player.GetDistanceTo(Target)*.01),W*.5f,58*S,20*S,Paper);
+        Panel(W*.5f,58*S,314*S,34*S,Team[Target->Team()]);
+        Text(FString::Printf(TEXT("%s    HP %d / %d    %.1f m"),Target->Team()?TEXT("敌军"):TEXT("友军"),
+            Target->HP,Target->MaxHealth,Range.InspectedMeters),W*.5f,58*S,20*S,Paper);
     }
 }

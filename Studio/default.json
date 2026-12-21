@@ -24,7 +24,10 @@
         "speed": 380,
         "aimSpeed": 225,
         "aiInterval": 320,
-        "spread": 2.2
+        "spread": 2.2,
+        "falloffStart": 15,
+        "falloffEnd": 45,
+        "retention": 100
       },
       "equipped": []
     },
@@ -45,7 +48,10 @@
         "speed": 360,
         "aimSpeed": 200,
         "aiInterval": 400,
-        "spread": 1.45
+        "spread": 1.45,
+        "falloffStart": 15,
+        "falloffEnd": 45,
+        "retention": 100
       },
       "equipped": [
         "sks-frame",
@@ -72,7 +78,10 @@
         "speed": 380,
         "aimSpeed": 225,
         "aiInterval": 320,
-        "spread": 2.2
+        "spread": 2.2,
+        "falloffStart": 15,
+        "falloffEnd": 45,
+        "retention": 100
       },
       "equipped": []
     }
@@ -183,5 +192,6 @@
         "spread": -2
       }
     }
-  ]
+  ],
+  "maxHealth": 100
 }

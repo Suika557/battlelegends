@@ -12,6 +12,7 @@
 - Studio.bat 启动本机 HTML 工作台。默认配置在 Studio/default.json。个人配置与备份保存在 Saved/Balance，不提交、不用自动测试覆盖。测试场按 F6 应用，正式对局在新一局读取。
 - 变更字段、取值范围、配件叠加和舍入规则时，同步维护 Studio/public/model.mjs、Source/Arena/DepotWeapon.cpp 和测试数据。运行工作台测试及 StudioTest，对照网页与游戏最终数值。武器外形与挂点继续由 UE 资产控制。
 - SKS 先进枪身与 SKS 长枪管按枪型限制。垂直握把、消焰器、战术枪托和倍率镜共用 DA_Kit，测试第一人称、第三人称及 F6 换装。保留原 DA_Rapid、SKM_DepotRifle 和用户另存的美术资源。Tools/BuildKit.py 仅用于重建原型资产，常规改数值无需运行。
+- 工作台和 UE 共用 maxHealth、falloffStart、falloffEnd、retention。保证旧配置默认 100 生命、全程满伤害。命中距离按 0.1 米计，按部位和距离计算的单发伤害与目标实际扣血分开显示。保留 F6 切换上限时的阵亡状态，换枪不回血。
 
 ## 独立测试场
 

@@ -12,7 +12,8 @@ constexpr FField Fields[]={
     {TEXT("interval"),35,2000},{TEXT("reload"),100,10000},{TEXT("ads"),50,2000},
     {TEXT("kick"),0,10},{TEXT("aimKick"),0,10},{TEXT("yaw"),0,5},
     {TEXT("speed"),100,650},{TEXT("aimSpeed"),50,500},
-    {TEXT("aiInterval"),50,3000},{TEXT("spread"),0,20}
+    {TEXT("aiInterval"),50,3000},{TEXT("spread"),0,20},
+    {TEXT("falloffStart"),0,89.9},{TEXT("falloffEnd"),.1,90},{TEXT("retention"),1,100}
 };
 using FObject=TSharedPtr<FJsonObject>;
 struct FPart { FString Slot; FObject Mods; FString Visual; };
@@ -37,6 +38,13 @@ bool Parse(const FObject& Root,FDepotBalance& Out){
        !Root->TryGetArrayField(TEXT("weapons"),Guns) || Guns->Num()>128 ||
        !Root->TryGetArrayField(TEXT("range"),Slots) || Slots->Num()!=3 ||
        !Root->TryGetStringField(TEXT("match"),Out.Match) || !Root->TryGetStringField(TEXT("bot"),Out.Bot)) return false;
+    if(Root->HasField(TEXT("maxHealth"))){
+        double HP;
+        if(!Root->HasTypedField<EJson::Number>(TEXT("maxHealth")) ||
+           !Root->TryGetNumberField(TEXT("maxHealth"),HP) || !FMath::IsFinite(HP) ||
+           HP<1 || HP>1000 || FMath::RoundToDouble(HP)!=HP) return false;
+        Out.MaxHealth=int32(HP);
+    }
     TMap<FString,FPart> Catalog;
     for(auto& Value:*Parts){
         if(Value->Type!=EJson::Object) return false;
@@ -66,7 +74,15 @@ bool Parse(const FObject& Root,FDepotBalance& Out){
         const FObject* Base;
         const TArray<TSharedPtr<FJsonValue>>* Equipped;
         if(!Identity(Gun,Id,S.Name) || Out.Weapons.Contains(Id) || !Gun->TryGetObjectField(TEXT("base"),Base) ||
-           (*Base)->Values.Num()!=UE_ARRAY_COUNT(Fields) || !Gun->TryGetArrayField(TEXT("equipped"),Equipped)) return false;
+           !Gun->TryGetArrayField(TEXT("equipped"),Equipped)) return false;
+        // Version 1 profiles predating distance tuning omit the entire trio.
+        if((*Base)->Values.Num()==UE_ARRAY_COUNT(Fields)-3 && !(*Base)->HasField(TEXT("falloffStart")) &&
+           !(*Base)->HasField(TEXT("falloffEnd")) && !(*Base)->HasField(TEXT("retention"))){
+            (*Base)->SetNumberField(TEXT("falloffStart"),S.FalloffStart);
+            (*Base)->SetNumberField(TEXT("falloffEnd"),S.FalloffEnd);
+            (*Base)->SetNumberField(TEXT("retention"),S.Retention);
+        }
+        if((*Base)->Values.Num()!=UE_ARRAY_COUNT(Fields)) return false;
         FString Model;
         if(Gun->HasField(TEXT("model")) && (!Gun->TryGetStringField(TEXT("model"),Model) ||
            (Model!="sks" && Model!="rifle"))) return false;
@@ -103,6 +119,9 @@ bool Parse(const FObject& Root,FDepotBalance& Out){
         S.Interval=V[3]*.001; S.ReloadTime=V[4]*.001; S.AdsTime=V[5]*.001;
         S.Kick=V[6]; S.AimKick=V[7]; S.Yaw=V[8]; S.Speed=V[9]; S.AimSpeed=V[10];
         S.AIInterval=V[11]*.001; S.Spread=V[12];
+        S.FalloffStart=V[13]; S.FalloffEnd=V[14]; S.Retention=V[15];
+        if(S.FalloffStart>=S.FalloffEnd ||
+           (*Base)->GetNumberField(TEXT("falloffStart"))>=(*Base)->GetNumberField(TEXT("falloffEnd"))) return false;
         Out.Weapons.Add(Id,S);
     }
     for(auto& V:*Slots){
@@ -112,6 +131,14 @@ bool Parse(const FObject& Root,FDepotBalance& Out){
     }
     return Out.Weapons.Contains(Out.Match) && Out.Weapons.Contains(Out.Bot);
 }
+}
+
+int32 FDepotStats::DamageAt(double Meters,bool Head) const {
+    // Match the decimetres shown on the range HUD and selected in Studio.
+    Meters=FMath::FloorToDouble(Meters*10.+.500000001)*.1;
+    const double T=FMath::Clamp((Meters-FalloffStart)/(FalloffEnd-FalloffStart),0.,1.);
+    const double Scale=1.-T*(1.-Retention*.01);
+    return FMath::Max(1,FMath::FloorToInt32((Head?HeadDamage:Damage)*Scale+.500000001));
 }
 
 bool FDepotBalance::Read(const FString& Path){

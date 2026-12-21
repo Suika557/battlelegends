@@ -51,7 +51,7 @@ void ADepotCharacter::Deploy(const FTransform& Spawn){
     if(!Loadout || !Controller) return;
     GetWorldTimerManager().ClearTimer(RespawnTimer);
     ConfigureWeapon();
-    HP=100;
+    HP=MaxHealth;
     LowReady=Wait=Reload=Slide=SlideLock=Kick=Hurt=Hit=AimTime=Zoom=CameraDrop=0;
     Aim=false; Shield=1.2f; LastPose=LastArmPose=-1;
     SetActorLocationAndRotation(Spawn.GetLocation(),Spawn.Rotator(),false,nullptr,ETeleportType::TeleportPhysics);
@@ -81,6 +81,10 @@ void ADepotCharacter::Fall(){
 void ADepotCharacter::ConfigureWeapon(){
     auto Mode=GetWorld()->GetAuthGameMode<AYardMode>();
     if(!Mode || !Loadout) return;
+    if(MaxHealth!=Mode->Balance.MaxHealth){
+        MaxHealth=Mode->Balance.MaxHealth;
+        if(HP>0) HP=MaxHealth;
+    }
     Weapon->Configure(*Loadout,Mode->Balance,!IsPlayerControlled());
     ScopePower=3;
     if(GetMesh()->GetSkeletalMeshAsset()){
@@ -166,7 +170,14 @@ void ADepotCharacter::ResolveShot(const FHitResult& H){
             // The capsule follows stairs and crouch. Use the target's local height, not world Z.
             float HalfHeight=Victim->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
             bool HeadHit=(End.Z-Victim->GetActorLocation().Z)>HalfHeight-Victim->HeadZone;
-            Victim->HP=FMath::Max(0,Victim->HP-(HeadHit?Stats.HeadDamage:Stats.Damage));
+            const int32 Damage=Stats.DamageAt(H.Distance*.01,HeadHit);
+            const int32 Loss=FMath::Min(Victim->HP,Damage);
+            Victim->HP-=Loss;
+            if(Practice && IsPlayerControlled()){
+                Practice->HitSummary=FString::Printf(TEXT("%s  %.1f m    伤害 %d    扣血 %d"),
+                    HeadHit?TEXT("头部"):TEXT("身体"),H.Distance*.01,Damage,Loss);
+                Practice->HitUntil=GetWorld()->GetTimeSeconds()+2.5;
+            }
             Hit=.15f;
             Victim->Hurt=.26f;
             if(!Victim->HP) Mode->Eliminate(Victim,this);

@@ -8,7 +8,7 @@ import {validate} from './public/model.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
 const defaults=validate(read(path.join(here,'default.json')));
-const publicFiles={'/':'index.html','/style.css':'style.css','/app.mjs':'app.mjs','/model.mjs':'model.mjs','/rifle.svg':'rifle.svg','/kit.mjs':'kit.mjs'};
+const publicFiles={'/':'index.html','/style.css':'style.css','/app.mjs':'app.mjs','/model.mjs':'model.mjs','/rifle.svg':'rifle.svg','/kit.mjs':'kit.mjs','/curves.mjs':'curves.mjs'};
 const types={'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.svg':'image/svg+xml'};
 
 export function service(dir){

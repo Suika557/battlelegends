@@ -39,6 +39,15 @@ void TickStudioTest(ADepotCharacter& Player,APlayerController& PC){
         }
         ensureAlways(Gun.Damage==45 && Gun.Magazine==35 && FMath::IsNearlyEqual(Gun.Kick,.323,1.e-6));
         ensureAlways(FMath::IsNearlyEqual(Gun.AdsTime,.21525,1.e-6));
+        ensureAlways(Player.HP==150 && Player.MaxHealth==150);
+        ensureAlways(Gun.DamageAt(10,false)==45 && Gun.DamageAt(20,false)==34 &&
+            Gun.DamageAt(20,true)==83 && Gun.DamageAt(30,false)==23 && Gun.DamageAt(90,false)==23);
+        const FString Dir=FPaths::ProjectSavedDir()/TEXT("StudioTest");
+        FDepotBalance Test;
+        ensureAlways(Test.Read(Dir/TEXT("legacy.json")) && Test.MaxHealth==100 &&
+            Test.Find(0,false) && Test.Find(0,false)->DamageAt(90,false)==45);
+        ensureAlways(!Mode->Balance.Read(Dir/TEXT("bad-range.json")) &&
+            !Mode->Balance.Read(Dir/TEXT("bad-hp.json")) && Mode->Balance.MaxHealth==150);
         const FString BadPath=FPaths::ProjectSavedDir()/TEXT("StudioTest/rejected.json");
         ensureAlways(FFileHelper::SaveStringToFile(TEXT("{\"version\":2}"),*BadPath));
         ensureAlways(!Mode->Balance.Read(BadPath) && Mode->Balance.Find(0,false) &&
@@ -67,11 +76,12 @@ void TickStudioTest(ADepotCharacter& Player,APlayerController& PC){
     if(Frame==43){
         Key(EKeys::LeftMouseButton,false);
         ensureAlways(Player.Ammo==34);
+        Player.HP=117;
         Key(EKeys::F6,true);
     }
     if(Frame==46){
         Key(EKeys::F6,false);
-        ensureAlways(Player.Ammo==35);
+        ensureAlways(Player.Ammo==35 && Player.HP==117);
         ensureAlways(!Gun.Marksman && !Gun.Scoped());
     }
     auto Capture=[](FString Name){
@@ -187,8 +197,51 @@ void TickStudioTest(ADepotCharacter& Player,APlayerController& PC){
         PC.SetControlRotation(FRotator(-7,17,0));
         Mode->FeedbackUntil=0;
     }
-    if(Frame==342){
-        Capture(TEXT("Universal-Bot"));
+    if(Frame==342) Capture(TEXT("Universal-Bot"));
+    static TWeakObjectPtr<ADepotCharacter> Target;
+    if(Frame==344){
+        Key(EKeys::One,true);
+        for(auto Button:Mode->Buttons)
+            if(Button->Team==1 && Button->Action==ERangeAction::Refresh) Mode->Activate(Button);
+        Player.SetActorLocation(Player.GetActorLocation()+FVector(420,0,0));
+        PC.SetControlRotation(FRotator(-1.5,0,0));
+        for(auto Bot:Mode->Fighters) if(Bot->Team()==1){
+            Target=Bot;
+            const double Radius=Bot->GetCapsuleComponent()->GetScaledCapsuleRadius();
+            Bot->SetActorLocation(Player.GetActorLocation()+FVector(2000+Radius,0,0));
+            break;
+        }
+        ensureAlways(Target.IsValid() && Target->HP==150);
+    }
+    if(Frame==345) Key(EKeys::One,false);
+    if(Frame==350) Key(EKeys::LeftMouseButton,true);
+    if(Frame==351) Key(EKeys::LeftMouseButton,false);
+    if(Frame==353){
+        const auto& Hit=Player.LastPlayerShot;
+        ensureAlways(Target.IsValid() && Hit.GetActor()==Target.Get() &&
+            FMath::Abs(Hit.Distance-2000)<2 && Target->HP==116);
+        UE_LOG(LogTemp,Display,TEXT("StudioTest shot %.2f m, %s"),Hit.Distance*.01,*Mode->HitSummary);
+    }
+    if(Frame==355) Capture(TEXT("Range-Damage"));
+    // A second press at the same range, this time above the capsule's head threshold.
+    if(Frame==358) PC.SetControlRotation(FRotator(.14,0,0));
+    if(Frame==362 || Frame==374) Key(EKeys::LeftMouseButton,true);
+    if(Frame==363 || Frame==375) Key(EKeys::LeftMouseButton,false);
+    if(Frame==366 || Frame==378){
+        const auto& Hit=Player.LastPlayerShot;
+        ensureAlways(Target.IsValid() && Hit.GetActor()==Target.Get() &&
+            Target->HP==(Frame==366?33:0));
+        UE_LOG(LogTemp,Display,TEXT("StudioTest shot %.2f m, %s"),Hit.Distance*.01,*Mode->HitSummary);
+    }
+    if(Frame==382){
+        // Simulate a different previous health cap and reload the verified fixture.
+        Player.MaxHealth=100;
+        Player.HP=50;
+        Key(EKeys::F6,true);
+    }
+    if(Frame==383) Key(EKeys::F6,false);
+    if(Frame==388){
+        ensureAlways(Player.MaxHealth==150 && Player.HP==150 && Target.IsValid() && Target->HP==0);
         UE_LOG(LogTemp,Display,TEXT("StudioTest passed"));
     }
 }

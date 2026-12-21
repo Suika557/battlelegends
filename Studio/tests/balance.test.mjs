@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {service} from '../server.mjs';
-import {metrics,resolve,validate} from '../public/model.mjs';
+import {damageAt,metrics,resolve,validate} from '../public/model.mjs';
 const base=()=>JSON.parse(fs.readFileSync(new URL('../default.json',import.meta.url)));
 
 test('standard rifle and shared attachment arithmetic',()=>{
@@ -55,7 +55,7 @@ test('SKS factory preset, family and universal attachments',()=>{
     const d=base(),sks=d.weapons[1],rifle=d.weapons[0];
     assert.equal(sks.id,d.range[1]);
     assert.equal(sks.model,'sks');
-    assert.deepEqual(resolve(validate(d),sks),{damage:54,head:112,mag:20,interval:200,reload:2350,ads:346.5,kick:.86,aimKick:.48,yaw:.14,speed:360,aimSpeed:190,aiInterval:400,spread:1.421});
+    assert.deepEqual(resolve(validate(d),sks),{damage:54,head:112,mag:20,interval:200,reload:2350,ads:346.5,kick:.86,aimKick:.48,yaw:.14,speed:360,aimSpeed:190,aiInterval:400,spread:1.421,falloffStart:15,falloffEnd:45,retention:100});
     rifle.equipped=['flash','tactical','optic37','grip'];
     validate(d);
     for(const id of ['sks-frame','sks-long']){
@@ -65,4 +65,41 @@ test('SKS factory preset, family and universal attachments',()=>{
     rifle.equipped=[];
     d.parts.find(p=>p.id==='flash').visual='Zoom37';
     assert.throws(()=>validate(d),/槽位/);
+});
+
+test('legacy profiles retain full damage and original HP until edited',()=>{
+    const d=base();
+    delete d.maxHealth;
+    for(const {base:b} of d.weapons){
+        delete b.falloffStart;delete b.falloffEnd;delete b.retention;
+    }
+    assert.deepEqual(validate(d),base());
+    for(const w of d.weapons)assert.equal(damageAt(resolve(d,w),90),w.base.damage);
+});
+
+test('shared distance, attachment and HP rules match StudioTest',()=>{
+    const d=base(),w=d.weapons[0];
+    d.maxHealth=150;
+    Object.assign(w.base,{damage:45,falloffStart:8,falloffEnd:30,retention:50});
+    w.equipped=['comp'];
+    d.parts[0].mods.falloffStart=25;
+    const s=resolve(validate(d),w);
+    assert.equal(s.falloffStart,10);
+    assert.deepEqual([0,10,20,30,90].map(m=>damageAt(s,m)),[45,45,34,23,23]);
+    assert.equal(damageAt(s,20,true),83);
+    assert.equal(damageAt(s,20.01,true),83);
+    assert.equal(damageAt(s,20.06,true),82);
+    assert.deepEqual(metrics(s,d.maxHealth,20),{rpm:632,dps:358,ttk:380,shots:5});
+    assert.equal(metrics(s,d.maxHealth,20,true).shots,2);
+    assert.equal(metrics({...s,mag:4},150,20).ttk,'—');
+    assert.equal(damageAt({...s,damage:1,retention:1},90),1);
+});
+test('invalid HP and inconsistent falloff are rejected before and after attachments',()=>{
+    for(const hp of [0,-1,1.5,1001,'100',null])assert.throws(()=>validate({...base(),maxHealth:hp}));
+    for(const patch of [{falloffStart:45},{falloffEnd:91},{retention:null},{retention:101},{retention:0}]){
+        const d=base();Object.assign(d.weapons[0].base,patch);assert.throws(()=>validate(d));
+    }
+    const d=base();d.weapons[0].equipped=['comp'];d.parts[0].mods.falloffStart=200;
+    assert.throws(()=>validate(d),/配装后衰减/);
+    delete d.weapons[0].base.falloffEnd;assert.throws(()=>validate(d));
 });

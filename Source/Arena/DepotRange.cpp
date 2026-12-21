@@ -136,6 +136,7 @@ void ADepotRange::Equip(ADepotCharacter& Player,int32 Index){
     if(Selected==Index || !Weapons.IsValidIndex(Index) || !Weapons[Index] || !Weapons[Index]->Rifle) return;
     Selected=Index;
     Player.Weapon->Slot=Index;
+    HitUntil=0;
     Player.EquipRifle(Weapons[Index]);
 }
 
@@ -143,11 +144,13 @@ void ADepotRange::HandleInput(APlayerController& PC,ADepotCharacter& Player,cons
     if(PC.WasInputKeyJustPressed(EKeys::F6)){
         if(ReadBalance()){
             for(auto Fighter:Fighters) if(IsValid(Fighter)) Fighter->ConfigureWeapon();
+            HitUntil=0;
             Feedback=TEXT("数值已更新 · 弹匣已补满");
         }else Feedback=TEXT("未读取到有效配置，保留原值");
         FeedbackUntil=GetWorld()->GetTimeSeconds()+2;
     }
     Inspected=Cast<ADepotCharacter>(Hit.GetActor());
+    InspectedMeters=Hit.Distance*.01;
     const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three};
     for(int32 I=0;I<3;I++) if(PC.WasInputKeyJustPressed(Keys[I])) Equip(Player,I);
     Focus=nullptr;

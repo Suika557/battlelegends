@@ -67,3 +67,14 @@ footer{justify-content:flex-end;margin-top:20px}.changes{display:grid;grid-templ
 
 @media(max-width:520px){nav{justify-content:space-between}nav button{padding:6px;gap:5px;font-size:12px}nav .icon{width:14px}#guns button{padding:5px;gap:5px}.toolbar{gap:5px}.toolbar button{padding:6px 8px;font-size:12px}.toolbar .icon{width:14px}.head .row{flex-wrap:wrap}#toast{width:max-content;max-width:92vw}.tabs{gap:8px;padding:0 10px;justify-content:space-between}.tabs button{font-size:13px}#crumb b{white-space:nowrap}#dirty{font-size:11px}#save{padding:7px 9px}.param{grid-template-columns:105px minmax(32px,1fr) 65px 32px;gap:6px}}
 .figure svg{display:block;width:100%;max-height:180px;filter:drop-shadow(0 8px 5px #24274026)}
+.distance,.health{display:flex;align-items:center;gap:12px;margin:16px 22px 10px;font-size:13px;color:#555b74;white-space:nowrap}
+.distance input[type=range]{min-width:20px;flex:1}.distance #meters{width:65px;padding:4px}.distance span{margin-left:-6px}
+.distance select{padding:4px 6px;min-height:30px}.damageNow{margin:0 22px 4px;color:var(--muted);font-size:13px}
+.damageNow b{color:var(--violet);font-size:17px;margin-left:5px}.health{margin:14px 0}.health input{width:95px}
+.review{--series0:#6448de;--series1:#078679;padding:22px 26px;border-bottom:1px solid var(--line)}
+.review .line{flex-wrap:wrap}.review select{max-width:215px;margin-left:5px}.review svg{width:100%;max-height:274px;display:block;fill:#71778d;font-size:13px}
+.review .distance{margin:14px 0}.legend{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0 14px}
+.series{flex:1 1 290px;display:flex;align-items:center;gap:16px;background:#f7f8fb;border-radius:8px;padding:12px 16px;font-size:13px}
+.series strong{margin-right:auto;overflow-wrap:anywhere;color:var(--color)}.series strong:before{content:'';display:inline-block;background:currentColor;border-radius:50%;width:9px;height:9px;margin-right:8px}
+.series span{white-space:nowrap}.series b{font-size:18px;color:var(--color)}
+@media(max-width:620px){.review{padding:14px}.review svg{font-size:25px}.series{gap:9px;padding:9px}.distance{gap:7px}.health{gap:6px}.review .line{gap:7px}}
