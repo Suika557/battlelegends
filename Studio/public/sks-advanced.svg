@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 8 880 248" width="880" height="248" role="img" aria-label="SKS 精确射手步枪 · 先进枪身">
+<title>SKS 精确射手步枪 · 先进枪身</title>
+<defs>
+
+     <linearGradient id="blued" x2="0" y2="1"><stop stop-color="#171d25"/><stop offset=".28" stop-color="#5a6170"/><stop offset=".49" stop-color="#313745"/><stop offset="1" stop-color="#141a22"/></linearGradient>
+
+     <g id="bolt"><circle r="3.6" fill="#393637"/><path d="m-2 1 4-2" stroke="#c7c0b5" stroke-width="1.1"/></g>
+     <g id="slot"><rect width="13" height="5" rx="2" fill="#161e27"/></g>
+    <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#202834"/><stop offset=".35" stop-color="#7b8792"/><stop offset=".56" stop-color="#3b485c"/><stop offset="1" stop-color="#181f28"/></linearGradient>
+
+<linearGradient id="sand" x2="0" y2="1"><stop stop-color="#d6c4a5"/><stop offset=".3" stop-color="#b7a284"/><stop offset=".78" stop-color="#b09b7d"/><stop offset="1" stop-color="#786850"/></linearGradient>
+<linearGradient id="mold" x2="0.1" y2="1">
+ <stop stop-color="#c7b495"/><stop offset=".12" stop-color="#d1bd9c"/><stop offset=".37" stop-color="#b7a284"/><stop offset=".79" stop-color="#a48e71"/><stop offset="1" stop-color="#75624e"/>
+</linearGradient>
+<linearGradient id="grip" x1="0" y1=".12" x2=".89" y2=".57">
+ <stop stop-color="#826d55"/><stop offset=".22" stop-color="#b19a7e"/><stop offset=".69" stop-color="#bda98c"/><stop offset=".88" stop-color="#a89479"/><stop offset="1" stop-color="#766650"/>
+</linearGradient>
+<linearGradient id="magshade" x1="0" y1="0" x2=".96" y2=".24">
+ <stop stop-color="#1a2029"/><stop offset=".15" stop-color="#39424f"/><stop offset=".44" stop-color="#2c333f"/><stop offset=".8" stop-color="#444e5d"/><stop offset="1" stop-color="#1a2029"/>
+</linearGradient>
+<g id="chassis-pin">
+ <circle r="5" fill="#776952" stroke="#635743" stroke-width="1.2"/>
+ <circle r="3.25" stroke-width="1.2" stroke="#141921" fill="#262930"/>
+ <path d="M-1.8 1.1l3.6-2.2" stroke="#b9aea0" stroke-width="1.2"/>
+</g>
+<pattern id="stippling" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0l4 4M0 4l4-4" stroke="#3c352b" stroke-width=".45" opacity=".52"/></pattern>
+</defs>
+<g fill="url(#blued)" stroke="#1b2230" stroke-width="2.55" stroke-linejoin="round">
+<g id="sks-barrel">
+ <path d="M599 70h260v13H599z" fill="url(#metal)"/>
+ <path d="M620 58h83l14 9v5h-97z"/>
+ <path d="M632 61h66l10 6h-76z" fill="url(#metal)" stroke-width="1"/>
+ <path d="M626 92h167l25-6h9" stroke="#2f343a" fill="none" stroke-width="4"/>
+ <path d="M629 89h164l17-4" fill="none" stroke="#8a939c" stroke-width="1.3"/>
+ <path d="M703 67h12v18h-13zM783 69h12v26h-12zM798 70h9v16h-9z"/>
+ <path d="M850 70v13m5-13v13" stroke="#151b24" stroke-width="2"/>
+ <path d="M719 73h60" stroke="#b9c6d0" stroke-opacity=".6" stroke-width="1.4"/>
+</g>
+<g id="front-base">
+<path d="M807 70v-4h33v18h-16V70z"/>
+ <use xlink:href="#bolt" x="832" y="75"/>
+</g>
+<g id="front-sight">
+ <path d="M807 70v-5l12-3 5-11-1-10 3-4h10l3 4v11l-3 4 4 11v17h-16V70z"/>
+ <path d="M828 41h7v10h-7z" fill="#a6adb1" stroke-width="1.3"/>
+ <path d="M832 45v7m-10 14h14" stroke="#202632" stroke-width="2.4"/>
+</g>
+<g id="receiver">
+ <path d="M245 89V60l7-7h118l15 6h52l5-8h61v37z"/>
+ <path d="M257 58h108l7 5H257z" fill="#858e96" stroke="none"/>
+ <path d="M262 66h127v9H262z" fill="#222934"/>
+ <path d="M337 58h93v16h-93z" fill="url(#metal)" stroke-width="1.5"/>
+ <path d="M344 63h56m-54 5h74" stroke="#afb4b8" stroke-width="1.35"/>
+ <path d="M383 65h34l8-9 5 2-6 10h-41z" fill="#616871" stroke-width="1.5"/>
+ <circle cx="426" cy="56" r="5.1" fill="url(#metal)"/>
+ <path d="M245 66h10v19h-10zM318 55v21m13-21v22"/>
+</g>
+<g id="rear-sight">
+ <path d="M437 58l3-18h6l1 6 33-1 7-4h7l3 11 9 3v6z"/>
+ <path d="M447 49l43-3" stroke="#9cabb5" stroke-width="1.7"/>
+ <use xlink:href="#bolt" x="491" y="50"/>
+</g>
+
+<g id="trigger">
+ <path d="M264 115v12q0 16 16 16h22q13 0 13-12v-12h11v13q0 17-21 17h-27q-22 0-22-21v-6z"/>
+ <path d="M282 118q-7 16 5 21" fill="none" stroke-width="4"/>
+ <path d="M248 123l13-7h95v7z"/>
+</g>
+
+<g id="magazine">
+ <path d="M364 108L429 107Q441 165 483 205L434 243Q381 186 364 108Z" fill="url(#magshade)" stroke-width="3"/>
+ <path d="M375 126Q393 186 435 231L473 203Q440 166 425 123Z" fill="#272e39" stroke="#1d222d" stroke-width="1.8"/>
+ <path d="M382 131Q397 183 434 220M399 130Q414 178 448 210M416 129Q432 175 462 200" fill="none" stroke="#454e59" stroke-width="6" stroke-linecap="round" opacity=".7"/>
+ <path d="M384 131Q399 183 436 220M401 130Q416 178 450 210M418 129Q434 175 464 200" fill="none" stroke="#111723" stroke-width="3.3" stroke-linecap="round" opacity=".85"/>
+ <path d="M430 238l50-38 6 7-51 39z" fill="#343c46"/>
+ <path d="M436 240l44-33" stroke="#6c7280" stroke-width="1.3"/>
+</g>
+
+ <path d="M122 86h81v29h-81z" fill="url(#metal)"/>
+ <path d="M146 111h45v9h-45z" fill="#191e24"/>
+ <path d="M175 86v27m5-27v27" stroke-width="3"/>
+<g id="buttstock">
+ <path d="M26 176l110-40 7 6-113 45z" fill="#8d7c62" stroke="#443d32"/>
+ <path d="M46 172l83-30" stroke="#cebd9d" stroke-width="1.4"/>
+ <path d="M87 154l6 8 26-8 2-11z" fill="#262831"/>
+ <path d="M30 83l9-4h124l8 6v31l-12 6h-11l-12 19H88l-41 31-4 17H25Z" fill="url(#mold)" stroke="#4b4235"/>
+ <path d="M36 87h126l4 4H38zM46 134h91l-3 4H46z" fill="#e5d7b9" stroke="none" opacity=".72"/>
+ <path d="M46 96h75l-5 26H46z" fill="#988265" stroke="#7b694e" stroke-width="1.6"/>
+ <path d="M49 98h68" stroke="#625440" stroke-width="3"/><path d="M50 100h66" stroke="#cab493" stroke-width="1.35"/><path d="M49 105h66" stroke="#625440" stroke-width="3"/><path d="M50 107h64" stroke="#cab493" stroke-width="1.35"/><path d="M49 112h64" stroke="#625440" stroke-width="3"/><path d="M50 114h62" stroke="#cab493" stroke-width="1.35"/><path d="M49 119h62" stroke="#625440" stroke-width="3"/><path d="M50 121h60" stroke="#cab493" stroke-width="1.35"/>
+ <path d="M129 96h30v14h-32z" fill="#89775f" stroke="#756248" stroke-width="1.6"/>
+ <path d="M134 102h20" fill="none" stroke="#544832" stroke-width="3.2"/>
+ <path d="M150 114h17l-9 6h-15l-13 16h-10l13-22z" stroke="none" fill="#574b38" opacity=".44"/>
+ <path d="M35 159l36-17M37 146h20" stroke="#7b674f" stroke-width="2"/>
+ <path d="M21 80l12 1-4 107-11 1-3-9 3-94z" fill="url(#blued)"/>
+ <path d="M23 87l-3 90" stroke="#737c86" stroke-width="1.4"/>
+ <path d="M45 160l12-7-6 10-6 4z" fill="#191c24" stroke-width="1"/>
+ <use xlink:href="#chassis-pin" x="39" y="178"/>
+</g>
+<g id="pistol-grip" stroke="#493f34">
+ <path d="M210 109h52l-1 16-11 7-32 65 3 8-51-16 9-6 33-59-8-6z" fill="url(#grip)"/>
+ <path d="M218 129l23 3-29 57-22-7z" fill="url(#stippling)" stroke="#867155" stroke-width="1.3"/>
+ <path d="M208 127l-31 57m43-55l-26 50" stroke="#e5d3b3" stroke-width="1.2" opacity=".7"/>
+ <path d="M172 186l49 14-1 6-52-15z" fill="#826e55"/>
+ <path d="M181 194l29 8" stroke="#2d3037" stroke-width="2.5"/>
+</g>
+<g id="advanced-chassis" stroke="#4e4435">
+ <path d="M186 86l10-6h32l15-6h132l9 7h44l6-7h182l9 4 3 18-15 8-96 3-53 8-50 4-152 1-7 5h-44l-5-5h-14l-6-6z" fill="url(#sand)" stroke-width="2.7"/>
+ <path d="M189 106l8 6h56l7-4h142l67-2 48-6 96-2 13-5-2 6-12 5-96 3-53 8-50 4-151 1-7 4h-43l-6-5h-16z" fill="#51402d" opacity=".35" stroke="none"/>
+ <path d="M192 88l7-4h32l16-6h125M439 78h175M268 112h181l66-9 89-2" stroke="#ebd9b7" stroke-width="1.6" fill="none" opacity=".85"/>
+ <path d="M223 87v26m36 0 6-6h35m6-1h23m7 0h27M379 87h53" stroke="#806b51" stroke-width="1.5" fill="none"/>
+ <path d="M272 88h79l-6 9h-76z" fill="#9d896d" stroke="#867258" stroke-width="1.3"/>
+ <path d="M273 98h72" stroke="#e2cbaa" stroke-width="1.5"/>
+ <path d="M459 88l7-4h60v9l-65 3z" stroke="#76654d" fill="#8a775d" stroke-width="1.5"/>
+ <path d="M463 96l61-3" stroke="#e5d1b2" stroke-width="1.4"/>
+ <use xlink:href="#chassis-pin" x="201" y="99"/><use xlink:href="#chassis-pin" x="216" y="99"/><use xlink:href="#chassis-pin" x="246" y="91"/><use xlink:href="#chassis-pin" x="367" y="91"/><use xlink:href="#chassis-pin" x="443" y="91"/><use xlink:href="#chassis-pin" x="602" y="91"/>
+ <path d="M499 74V55l7-7h102l9 7v19z" fill="url(#mold)" stroke-width="2.6"/>
+ <path d="M506 52h101l5 5H504" stroke="none" fill="#dfcdb0"/>
+ <path d="M501 72h114" stroke="#76644d" stroke-width="1.7"/>
+ <rect x="506" y="64" width="14" height="5.7" rx="2.4" fill="#242831" stroke-width="1.2"/><rect x="528" y="64" width="14" height="5.7" rx="2.4" fill="#242831" stroke-width="1.2"/><rect x="550" y="64" width="14" height="5.7" rx="2.4" fill="#242831" stroke-width="1.2"/><rect x="572" y="64" width="14" height="5.7" rx="2.4" fill="#242831" stroke-width="1.2"/><rect x="594" y="64" width="14" height="5.7" rx="2.4" fill="#242831" stroke-width="1.2"/>
+ <rect x="534" y="85" width="10" height="5" rx="2.3" fill="#302f2c" stroke-width="1.1"/><rect x="549" y="85" width="10" height="5" rx="2.3" fill="#302f2c" stroke-width="1.1"/><rect x="564" y="85" width="10" height="5" rx="2.3" fill="#302f2c" stroke-width="1.1"/><rect x="579" y="85" width="10" height="5" rx="2.3" fill="#302f2c" stroke-width="1.1"/>
+</g>
+<path d="M618 57h6l5 15v26l-5 3-1-25-5-3z" fill="#292e38" stroke-width="2"/>
+<path d="M510 107l70-1-5 8h-66z" fill="#343842" stroke-width="1.8"/>
+<path d="M515 107v7" stroke="#13171e" stroke-width="3.7"/><path d="M523 107v7" stroke="#13171e" stroke-width="3.7"/><path d="M531 107v7" stroke="#13171e" stroke-width="3.7"/><path d="M539 107v7" stroke="#13171e" stroke-width="3.7"/><path d="M547 107v7" stroke="#13171e" stroke-width="3.7"/><path d="M555 107v7" stroke="#13171e" stroke-width="3.7"/><path d="M563 107v7" stroke="#13171e" stroke-width="3.7"/><path d="M571 107v7" stroke="#13171e" stroke-width="3.7"/>
+</g></svg>

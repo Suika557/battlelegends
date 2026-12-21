@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="20 43 740 260" width="740" height="260" role="img" aria-label="重型步枪 · 原厂机瞄">
+<title>重型步枪 · 原厂机瞄</title>
+<defs>
+     <linearGradient id="blued" x2="0" y2="1"><stop stop-color="#171d25"/><stop offset=".28" stop-color="#5a6170"/><stop offset=".49" stop-color="#313745"/><stop offset="1" stop-color="#141a22"/></linearGradient>
+
+     <g id="bolt"><circle r="3.6" fill="#393637"/><path d="m-2 1 4-2" stroke="#c7c0b5" stroke-width="1.1"/></g>
+     <g id="slot"><rect width="13" height="5" rx="2" fill="#161e27"/></g>
+    <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#202834"/><stop offset=".35" stop-color="#7b8792"/><stop offset=".56" stop-color="#3b485c"/><stop offset="1" stop-color="#181f28"/></linearGradient></defs>
+<g fill="url(#blued)" stroke="#1f2630" stroke-width="2.2" stroke-linejoin="round">
+
+    <path d="M108 121h151v20H108z"/>
+<g id="barrel">
+<path d="M520 114h223v15H520z"/>
+    <path d="M541 98h133v13H541zM663 95h22v38h-22z"/><path d="M733 114v15m5-15v15" stroke="#151c25" stroke-width="2.5"/>
+</g>
+
+<g id="buttstock">
+    <path d="M45 106h124v43H98l-41 39H45z"/><path d="M36 105h13v85H36z"/>
+<path d="M52 142h107l-8 4H54z" fill="#1d2631" stroke="none"/>
+<path d="M51 110h109" stroke="#a7b4c8" stroke-opacity=".44" stroke-width="1.6"/>
+</g>
+    <path d="M207 148h82l-9 29h-49v-7h45l5-18h-74zM245 152q-8 8 3 15" fill="none" stroke-width="5"/>
+<g id="magazine">
+    <path d="M313 142h60q9 65 55 108l-46 33q-48-47-69-141z"/><path d="M333 159q17 67 54 105m-37-105q16 61 49 95m-34-97q15 52 44 91" fill="none" stroke-width="4"/>
+    <path d="M379 278l47-34 6 9-46 34z"/>
+</g>
+    <path d="M204 122V99l12-9h151l14 11h42v24zM238 87h88v6h-88z"/>
+    <path d="M339 112l32-9" stroke="#9297a0" stroke-width="5"/><circle cx="373" cy="101" r="6"/>
+    <path d="M175 104h214l18-17h178l18 15v44H370l-6 19h-53l-5-14h-69l-35 74-42-7 22-68h-7z"/>
+      <use xlink:href="#slot" x="413" y="99"/><use xlink:href="#slot" x="413" y="123"/><use xlink:href="#slot" x="435" y="99"/><use xlink:href="#slot" x="435" y="123"/><use xlink:href="#slot" x="457" y="99"/><use xlink:href="#slot" x="457" y="123"/><use xlink:href="#slot" x="479" y="99"/><use xlink:href="#slot" x="479" y="123"/><use xlink:href="#slot" x="501" y="99"/><use xlink:href="#slot" x="501" y="123"/><use xlink:href="#slot" x="523" y="99"/><use xlink:href="#slot" x="523" y="123"/><use xlink:href="#slot" x="545" y="99"/><use xlink:href="#slot" x="545" y="123"/><use xlink:href="#slot" x="567" y="99"/><use xlink:href="#slot" x="567" y="123"/>
+      <path d="M206 117h134v16H206zM182 203l19-44" stroke-width="5"/>
+    <path d="M440 146h84v6h-84z"/>
+
+
+<g id="rear-sight">
+ <path d="M229 89v-7l9-1 6-8v-8l3-4h8l2 6v7l16 7h10v7z" />
+ <path d="M241 82h26M247 65v7" stroke="#87929e" stroke-width="1.6"/>
+ <circle cx="252" cy="77" r="5.7" fill="url(#metal)"/><use xlink:href="#bolt" x="252" y="77"/>
+</g>
+<g id="front-sight">
+ <path d="M653 97v-5l6-1 10-17 1-13h6l1 14 7 19 3 3z"/>
+ <path d="M661 90l10-14 2-12" stroke="#7b8794" fill="none" stroke-width="1.4"/>
+ <path d="M663 98h22v5h-22z"/>
+ <use xlink:href="#bolt" x="674" y="113"/>
+</g>
+<path d="M177 111v32m-12-35v38" stroke="#151c25" stroke-width="2.5"/>
+<path d="M183 108h203m29-17h160M688 117h41" stroke="#a7b4c8" stroke-opacity=".44" stroke-width="1.6"/>
+<path d="M206 135h134M229 145h77m11 13h42l5-8M174 214l23-55" fill="none" stroke-width="1.5" stroke="#737f90" opacity=".7"/>
+
+<path d="M206 117h134v16H206z" fill="#18202b" stroke-width="1.2"/><rect x="217" y="120" width="70" height="9" rx="2" fill="url(#metal)" stroke-width="1.5"/>
+<use xlink:href="#bolt" x="191" y="136"/><use xlink:href="#bolt" x="354" y="136"/><use xlink:href="#bolt" x="382" y="136"/><use xlink:href="#bolt" x="593" y="136"/>
+</g>
+</svg>

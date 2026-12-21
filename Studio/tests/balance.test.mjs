@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {service} from '../server.mjs';
-import {damageAt,metrics,resolve,validate} from '../public/model.mjs';
+import {damageAt,metrics,resolve,validate,platform,openSlots,switchPart,gameFile,studioFile} from '../public/model.mjs';
 const base=()=>JSON.parse(fs.readFileSync(new URL('../default.json',import.meta.url)));
 
 test('standard rifle and shared attachment arithmetic',()=>{
@@ -55,6 +55,9 @@ test('SKS factory preset, family and universal attachments',()=>{
     const d=base(),sks=d.weapons[1],rifle=d.weapons[0];
     assert.equal(sks.id,d.range[1]);
     assert.equal(sks.model,'sks');
+    assert.deepEqual(sks.equipped,[]);
+    assert.deepEqual(resolve(validate(d),sks),sks.base);
+    sks.equipped=['sks-frame','sks-long','optic37','grip','tactical','flash'];
     assert.deepEqual(resolve(validate(d),sks),{damage:54,head:112,mag:20,interval:200,reload:2350,ads:346.5,kick:.86,aimKick:.48,yaw:.14,speed:360,aimSpeed:190,aiInterval:400,spread:1.421,falloffStart:15,falloffEnd:45,retention:100});
     rifle.equipped=['flash','tactical','optic37','grip'];
     validate(d);
@@ -102,4 +105,44 @@ test('invalid HP and inconsistent falloff are rejected before and after attachme
     const d=base();d.weapons[0].equipped=['comp'];d.parts[0].mods.falloffStart=200;
     assert.throws(()=>validate(d),/配装后衰减/);
     delete d.weapons[0].base.falloffEnd;assert.throws(()=>validate(d));
+});
+
+test('factory frames, chassis restrictions and undoable removal',()=>{
+    const d=validate(base()),[standard,sks,heavy]=d.weapons;
+    assert.deepEqual(d.weapons.map(platform),['standard','sks','heavy']);
+    assert.equal(platform({...heavy,id:'copy',frame:platform(heavy)}),'heavy');
+    assert.equal(openSlots(standard,d.parts).length,7);
+    assert.deepEqual(openSlots(sks,d.parts),['muzzle','optic']);
+    assert.throws(()=>switchPart(sks,d.parts,'grip','grip'),/先进枪身/);
+    for(const id of ['grip','ext','rear-rubber','sks-long','stub','tactical']){
+        sks.equipped=[id];
+        assert.throws(()=>validate(d),/先进枪身/);
+    }
+    sks.equipped=['flash','red-dot'];
+    sks.equipped=switchPart(sks,d.parts,'body','sks-frame').equipped;
+    assert.equal(openSlots(sks,d.parts).length,7);
+    sks.equipped.push('sks-long','grip','rear-rubber','tactical','ext');
+    validate(d);
+    const next=switchPart(sks,d.parts,'body','');
+    assert.equal(next.removed.length,5);
+    assert.deepEqual(next.equipped,['flash','red-dot']);
+    assert.equal(sks.equipped.length,8);
+    sks.equipped=next.equipped;
+    validate(d);
+    standard.model='sks';
+    assert.throws(()=>validate(d),/枪型/);
+});
+
+test('rear grip modifiers survive Studio round trips without a second UE grip or double counting',()=>{
+    const d=base(),w=d.weapons[1];
+    d.parts.find(p=>p.id==='rear-rubber').mods={kick:-11,ads:4};
+    w.equipped=['grip','rear-rubber','optic37','sks-frame','ext'];
+    d.weapons[0].equipped=['comp','grip'];
+    const saved=JSON.parse(JSON.stringify(gameFile(d)));
+    assert.ok(saved.parts.every(p=>p.slot!=='rearGrip'));
+    assert.deepEqual(saved.weapons[1].equipped,['grip','optic37','sks-frame','ext']);
+    assert.equal(saved.weapons[1].base.kick,.75);
+    for(const [i,x] of saved.weapons.entries())assert.deepEqual(resolve(saved,x),resolve(d,d.weapons[i]));
+    assert.deepEqual(studioFile(saved),d);
+    assert.deepEqual(studioFile(gameFile(base())),base());
 });

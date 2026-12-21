@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 8 880 218" width="880" height="218" role="img" aria-label="SKS 射手步枪 · 原厂木托与机瞄">
+<title>SKS 射手步枪 · 原厂木托与机瞄</title>
+<defs>
+
+     <linearGradient id="blued" x2="0" y2="1"><stop stop-color="#171d25"/><stop offset=".28" stop-color="#5a6170"/><stop offset=".49" stop-color="#313745"/><stop offset="1" stop-color="#141a22"/></linearGradient>
+
+     <g id="bolt"><circle r="3.6" fill="#393637"/><path d="m-2 1 4-2" stroke="#c7c0b5" stroke-width="1.1"/></g>
+     <g id="slot"><rect width="13" height="5" rx="2" fill="#161e27"/></g>
+    <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#202834"/><stop offset=".35" stop-color="#7b8792"/><stop offset=".56" stop-color="#3b485c"/><stop offset="1" stop-color="#181f28"/></linearGradient>
+<linearGradient id="walnut" x1="0" y1="0" x2="0.07" y2="1">
+<stop stop-color="#5d2718"/><stop offset=".13" stop-color="#b05d2b"/><stop offset=".23" stop-color="#d28a45"/><stop offset=".33" stop-color="#b5612b"/><stop offset=".43" stop-color="#8a3f1b"/><stop offset=".55" stop-color="#ba7135"/><stop offset=".77" stop-color="#a45328"/><stop offset=".96" stop-color="#65301f"/><stop offset="1" stop-color="#54241c"/>
+</linearGradient>
+<linearGradient id="forewood" x2="0" y2="1">
+<stop stop-color="#642c1c"/><stop offset=".27" stop-color="#c78043"/><stop offset=".46" stop-color="#b05a2a"/><stop offset="1" stop-color="#602b18"/>
+</linearGradient>
+<linearGradient id="shade" x2="1" y2=".025">
+ <stop stop-color="#3b1a13" stop-opacity=".52"/><stop offset=".12" stop-color="#ce7943" stop-opacity=".17"/><stop offset=".27" stop-color="#341513" stop-opacity=".6"/><stop offset=".41" stop-color="#ea8d3c" stop-opacity=".28"/><stop offset=".62" stop-color="#381514" stop-opacity=".25"/><stop offset=".89" stop-color="#ee9847" stop-opacity=".13"/><stop offset="1" stop-color="#431811" stop-opacity=".55"/>
+</linearGradient>
+<clipPath id="wood-edge"><path d="M18 107 Q18 101 24 101 L147 97 Q162 96 179 100 Q193 104 209 97 L244 80 Q251 76 263 76 H384 L390 83 H429 L435 76 H615 L631 82 V98 Q595 106 492 109 L454 110 Q439 111 427 116 L388 121 L267 120 Q254 120 245 126 L218 146 Q210 152 192 151 L174 149 Q159 148 140 156 L37 193 Q30 195 28 188 Z"/></clipPath>
+<clipPath id="top-edge"><path d="M505 74V59l12-6h91l13 7v14z"/></clipPath>
+</defs>
+<g fill="url(#blued)" stroke="#1b2230" stroke-width="2.55" stroke-linejoin="round">
+<g id="sks-barrel">
+ <path d="M599 70h260v13H599z" fill="url(#metal)"/>
+ <path d="M620 58h83l14 9v5h-97z"/>
+ <path d="M632 61h66l10 6h-76z" fill="url(#metal)" stroke-width="1"/>
+ <path d="M626 92h167l25-6h9" stroke="#2f343a" fill="none" stroke-width="4"/>
+ <path d="M629 89h164l17-4" fill="none" stroke="#8a939c" stroke-width="1.3"/>
+ <path d="M703 67h12v18h-13zM783 69h12v26h-12zM798 70h9v16h-9z"/>
+ <path d="M850 70v13m5-13v13" stroke="#151b24" stroke-width="2"/>
+ <path d="M719 73h60" stroke="#b9c6d0" stroke-opacity=".6" stroke-width="1.4"/>
+</g>
+<g id="front-base">
+<path d="M807 70v-4h33v18h-16V70z"/>
+ <use xlink:href="#bolt" x="832" y="75"/>
+</g>
+<g id="front-sight">
+ <path d="M807 70v-5l12-3 5-11-1-10 3-4h10l3 4v11l-3 4 4 11v17h-16V70z"/>
+ <path d="M828 41h7v10h-7z" fill="#a6adb1" stroke-width="1.3"/>
+ <path d="M832 45v7m-10 14h14" stroke="#202632" stroke-width="2.4"/>
+</g>
+<g id="receiver">
+ <path d="M245 89V60l7-7h118l15 6h52l5-8h61v37z"/>
+ <path d="M257 58h108l7 5H257z" fill="#858e96" stroke="none"/>
+ <path d="M262 66h127v9H262z" fill="#222934"/>
+ <path d="M337 58h93v16h-93z" fill="url(#metal)" stroke-width="1.5"/>
+ <path d="M344 63h56m-54 5h74" stroke="#afb4b8" stroke-width="1.35"/>
+ <path d="M383 65h34l8-9 5 2-6 10h-41z" fill="#616871" stroke-width="1.5"/>
+ <circle cx="426" cy="56" r="5.1" fill="url(#metal)"/>
+ <path d="M245 66h10v19h-10zM318 55v21m13-21v22"/>
+</g>
+<g id="rear-sight">
+ <path d="M437 58l3-18h6l1 6 33-1 7-4h7l3 11 9 3v6z"/>
+ <path d="M447 49l43-3" stroke="#9cabb5" stroke-width="1.7"/>
+ <use xlink:href="#bolt" x="491" y="50"/>
+</g>
+<g id="magazine">
+ <path d="M370 112h80l-3 10-12 3-42 20-14 1-5-8z"/>
+ <path d="M381 124h43l-32 14h-8z" fill="#394350" stroke-width="1.7"/>
+ <path d="M380 144h14l42-20" stroke="#5b626a" stroke-width="1.3" fill="none"/>
+</g>
+<g id="trigger">
+ <path d="M264 115v12q0 16 16 16h22q13 0 13-12v-12h11v13q0 17-21 17h-27q-22 0-22-21v-6z"/>
+ <path d="M282 118q-7 16 5 21" fill="none" stroke-width="4"/>
+ <path d="M248 123l13-7h95v7z"/>
+</g>
+<g id="walnut-stock" stroke="#3e2119">
+ <path d="M18 107 Q18 101 24 101 L147 97 Q162 96 179 100 Q193 104 209 97 L244 80 Q251 76 263 76 H384 L390 83 H429 L435 76 H615 L631 82 V98 Q595 106 492 109 L454 110 Q439 111 427 116 L388 121 L267 120 Q254 120 245 126 L218 146 Q210 152 192 151 L174 149 Q159 148 140 156 L37 193 Q30 195 28 188 Z" fill="url(#walnut)" stroke-width="3"/>
+ <g clip-path="url(#wood-edge)" fill="none">
+ <path d="M18 107 Q18 101 24 101 L147 97 Q162 96 179 100 Q193 104 209 97 L244 80 Q251 76 263 76 H384 L390 83 H429 L435 76 H615 L631 82 V98 Q595 106 492 109 L454 110 Q439 111 427 116 L388 121 L267 120 Q254 120 245 126 L218 146 Q210 152 192 151 L174 149 Q159 148 140 156 L37 193 Q30 195 28 188 Z" fill="url(#shade)" stroke="none"/>
+ <path d="M12 106Q102 97 171 102T247 82L274 77H367M240 94Q289 85 352 91T475 87L599 84" stroke="#fac988" stroke-width="3.3" stroke-opacity=".42"/>
+ <path d="M5 117Q92 98 169 108T246 84M11 130Q104 97 169 114T280 81M19 150Q97 115 170 123T225 111M15 175Q114 151 153 127T298 95Q345 91 398 101T508 99T641 89M49 176Q105 146 173 139T235 119M241 111Q300 93 346 104T422 107M431 89Q498 81 557 89T639 82" stroke="#562318" stroke-width="1.9" stroke-opacity=".46"/>
+ <path d="M14 160Q59 140 121 135T188 119M19 141Q95 108 143 117T231 100M23 127Q83 107 129 108M87 176Q147 143 196 143T270 107M241 100Q294 92 334 96T428 95M326 116Q427 102 568 98T642 88" stroke="#efb46b" stroke-width="1.6" stroke-opacity=".42"/>
+ <path d="M30 137Q80 115 120 117T177 117M36 157Q82 132 133 130T204 105M42 167Q91 140 138 137M91 168Q153 140 185 141T236 122M292 100Q322 96 353 102T446 99M545 87l83-4" stroke="#542315" stroke-width="1.05" stroke-opacity=".6"/>
+ <path d="M34 177Q88 154 131 146Q159 139 185 141C213 143 214 127 246 113Q255 109 281 110H382L432 104Q473 101 507 102L624 92L644 120L6 204Z" stroke="none" fill="#361a19" opacity=".27"/>
+ <path d="M40 112Q110 100 147 104Q124 117 99 120L41 128Z" fill="#f0a368" opacity=".13" stroke="none"/>
+ </g>
+ <path d="M22 102Q155 93 176 101Q196 106 216 95L248 79H376" fill="none" stroke="#502a1b" stroke-width="2.1"/>
+ <path d="M33 105l86-4m141-21h102m88 1h150" stroke="#ebb47b" stroke-opacity=".65" stroke-width="1.6"/>
+ <path d="M457 92q21-5 73-4l50-1-5 6-117 5z" fill="#683318" fill-opacity=".6" stroke-width="1.3" stroke-opacity=".75"/>
+ <path d="M458 99l113-5" stroke="#e8a357" stroke-width="1.3"/>
+ <path d="M505 74V59l12-6h91l13 7v14z" fill="url(#forewood)"/>
+ <g clip-path="url(#top-edge)" fill="none" stroke-width="1.3">
+ <path d="M512 63q44-10 105 1M502 70q64-11 124-2" stroke="#642e1d" opacity=".6"/>
+ <path d="M516 57q77 0 101 6m-91 6q31-5 54-4" stroke="#eca868" opacity=".72"/>
+ </g>
+</g>
+<path d="M14 103l10-2 11 92-8 3-3-4zM504 55h6v21h-6zM613 54h9l3 17 8 5v22l-7 2-2-23-11-2z"/>
+<path d="M19 109l9 75M617 58l2 13" stroke="#83939e" stroke-width="1.5"/>
+<path d="M625 77h14v20h-14zM493 72h120v5H493z"/>
+<use xlink:href="#bolt" x="268" y="93"/><use xlink:href="#bolt" x="392" y="96"/><use xlink:href="#bolt" x="631" y="88"/>
+<path d="M121 157l21-8 3 5-21 8z" fill="#3e413c" stroke-width="1.4"/>
+</g>
+</svg>

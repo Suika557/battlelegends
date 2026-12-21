@@ -53,14 +53,7 @@
         "falloffEnd": 45,
         "retention": 100
       },
-      "equipped": [
-        "sks-frame",
-        "sks-long",
-        "optic37",
-        "grip",
-        "tactical",
-        "flash"
-      ]
+      "equipped": []
     },
     {
       "id": "heavy",
@@ -95,7 +88,8 @@
         "kick": -15,
         "aimKick": -15,
         "ads": 5
-      }
+      },
+      "preview": "Brake"
     },
     {
       "id": "stub",
@@ -105,7 +99,8 @@
         "ads": -12,
         "kick": 8,
         "speed": 4
-      }
+      },
+      "preview": "Short"
     },
     {
       "id": "grip",
@@ -125,7 +120,8 @@
       "mods": {
         "aimSpeed": 12,
         "aimKick": 6
-      }
+      },
+      "preview": "Light"
     },
     {
       "id": "ext",
@@ -134,7 +130,8 @@
       "mods": {
         "mag": 30,
         "reload": 12
-      }
+      },
+      "preview": "Extended"
     },
     {
       "id": "scope",
@@ -142,7 +139,8 @@
       "slot": "optic",
       "mods": {
         "ads": -5
-      }
+      },
+      "preview": "Dot"
     },
     {
       "id": "sks-frame",
@@ -191,6 +189,20 @@
       "mods": {
         "spread": -2
       }
+    },
+    {
+      "id": "rear-rubber",
+      "name": "橡胶后握把",
+      "slot": "rearGrip",
+      "preview": "Rubber",
+      "mods": {}
+    },
+    {
+      "id": "red-dot",
+      "name": "红点瞄具",
+      "slot": "optic",
+      "preview": "Dot",
+      "mods": {}
     }
   ],
   "maxHealth": 100

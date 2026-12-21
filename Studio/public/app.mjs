@@ -1,6 +1,6 @@
 import {chart,sightLine} from './curves.mjs';
-import {profile} from './kit.mjs';
-import {fields,slots,keys,find,resolve,damageAt,metrics,validate,visuals,exclusive,fits} from './model.mjs';
+import {loadProfiles,profile} from './kit.mjs';
+import {fields,slots,keys,find,resolve,damageAt,metrics,validate,visuals,exclusive,fits,previews,family,families,platform,advanced,openSlots,switchPart,studioFile} from './model.mjs';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icons={
@@ -69,19 +69,28 @@ function render(){
     const g=gun(); selected=g.id;
     $('nav').innerHTML=Object.entries(pages).map(([k,title])=>btn('page',title,k,k===page?'active':'',k)).join('');
     $('crumb').innerHTML='数值工作台 <span> / </span><b>'+pages[page]+'</b>';
-    $('guns').innerHTML=data.weapons.map((w,i)=>`<button data-action="select" data-id="${w.id}" class="${w===g&&page==='gun'?'active':''}"><b>${String(i+1).padStart(2,'0')}</b><span>${esc(w.name)}</span></button>`).join('');
+    $('guns').innerHTML=Object.entries(families).map(([key,name])=>{
+        const members=data.weapons.filter(w=>family(w)===key);
+        const active=family(g)===key&&page==='gun';
+        return `<button data-action="category" data-id="${key}" class="${active?'active':''}">
+            <b>${key==='sks'?'DMR':'AR'}</b><span>${name}</span><small>${members.length}</small></button>`;
+    }).join('');
     $('view').innerHTML=({gun:weaponPage,parts:partsPage,settings:settingsPage,history:versions})[page]();
     status();
     if($('plot')||$('preview'))redraw();
 }
 function weaponPage(){
     const w=gun();
+    const siblings=data.weapons.filter(x=>family(x)===family(w));
+    const picker=siblings.length===1?'':`<div class="weapon-picker" role="group" aria-label="选择武器">
+       ${siblings.map(x=>`<button data-action="select" data-id="${x.id}" aria-pressed="${x===w}">${esc(x.name)}</button>`).join('')}
+    </div>`;
     const actions=btn('rename','重命名','edit')+btn('copy','复制','copy')+btn('remove','删除','trash','danger')+btn('newGun','新增武器','plus');
     const title=`<span class="row">${esc(w.name)}<span class="pill">${based(w)}</span></span>`;
     const nav=`<div class="tabs">${Object.entries(tabs).map(([k,t])=>btn('tab',t,k==='base'?'settings':k==='compare'?'chart':'parts',k===tab?'active':'',k)).join('')}</div>`;
     const content=tab==='compare'?compare():tab==='kit'?kit(w):params(w);
     const editor=`<div class="panel">${nav}${content}</div>`;
-    return head(title,'武器 ID　'+esc(w.id),actions)+(tab==='compare'?editor:`<div class="layout">${editor}<div id="preview" class="panel preview"></div></div>`);
+    return head(title,'武器 ID　'+esc(w.id),actions)+picker+(tab==='compare'?editor:`<div class="layout">${editor}<div id="preview" class="panel preview"></div></div>`);
 }
 function params(w){
     return groups.map(([i,title,items])=>`<section class="group"><h3>${icon(i)}${title}</h3>${items.map(k=>{
@@ -97,11 +106,19 @@ function delta(k,diff){
 function preview(){
     const w=gun(),s=resolve(data,w),m=metrics(s,data.maxHealth,range.meters,range.head);
     const equipment=data.parts.filter(p=>w.equipped.includes(p.id));
-    const sks=w.model==='sks';
+    const sks=family(w)==='sks',frame=advanced(w,data.parts);
+    const fitted=equipment.filter(p=>p.slot!=='body');
+    const count=frame?'先进枪身 · ':'';
+    const optic=equipment.find(p=>p.slot==='optic'&&(p.visual||p.preview));
+    const label=sks?(frame?'SKS 精确射手步枪':'SKS 射手步枪'):platform(w)==='heavy'?'重型步枪':'标准步枪';
+    const finish=sks?(frame?'先进枪身':'原厂木托'):'全自动';
+    const sight=optic?esc(optic.name):'机械瞄具';
+    const total=openSlots(w,data.parts).length;
     const numbers=[['理论射速',m.rpm,'RPM'],['理论秒伤',m.dps,'DPS'],['理论击杀时间',m.ttk,'ms'],['击杀所需',m.shots,'发']];
     const shown=[...new Set([...keys.filter(k=>w.base[k]!==s[k]),'damage','ads','kick','aimKick','mag'])];
-    return `<div class="panelTop"><h2>配装预览</h2><span class="pill">${w.equipped.length} / ${sks?7:6} 个配件</span></div>
-    <div class="figure"><span>${sks?'SKS　/　半自动':'RIFLE　/　全自动'}${equipment.some(p=>p.visual==='Zoom37')?'　·　3–7×':''}</span>${sks||equipment.some(p=>p.visual)?profile(w,equipment):'<img src="/rifle.svg" alt="步枪示意图">'}</div>
+    return `<div class="panelTop"><h2>配装预览</h2><span class="pill">${count}${fitted.length} / ${total} 个配件</span></div>
+    <div class="figure"><span>${label}　/　${finish}</span>${profile(w,equipment)}</div>
+    <div class="loadout-summary"><b>${sight}</b>${equipment.length?equipment.filter(p=>p!==optic).map(p=>`<span>${esc(p.name)}${p.visual||p.preview?'':' · 仅数值'}</span>`).join(''):'<span>原厂配置</span>'}</div>
     ${sightLine(range)}
     <div class="line damageNow"><span>单发伤害 <b>${damageAt(s,range.meters,range.head)}</b></span><span>目标生命 ${data.maxHealth}</span></div>
     <div class="metrics">${numbers.map(([label,val,u])=>`<div><small>${label}</small><b>${val}</b><span class="unit">${u}</span></div>`).join('')}</div>
@@ -115,12 +132,30 @@ function mods(p){
     return Object.entries(p.mods).map(([k,n])=>`<span class="chip">${fields[k][0]} ${delta(k,n)||0}%</span>`).join('');
 }
 function kit(w){
-    return `<div class="box"><div class="line"><h3>选择已装配的部件</h3>${btn('page','管理配件 →','','link','parts')}</div>
-    <div class="slot"><label for="family">枪型</label><select id="family">${options({rifle:'标准步枪 · 全自动',sks:'SKS · 半自动'},w.model||'rifle')}</select></div>
-    ${Object.entries(slots).filter(([s])=>s!=='body'||w.model==='sks').map(([slot,label])=>{
-        const all=data.parts.filter(p=>p.slot===slot&&fits(w,p)),current=all.find(p=>w.equipped.includes(p.id));
-        return `<div class="slot"><label for="kit-${slot}">${label}</label><select id="kit-${slot}" data-slot="${slot}">${options({'':slot==='optic'?'默认红点':slot==='body'?'基础枪身':'不装配',...Object.fromEntries(all.map(p=>[p.id,p.name+(exclusive(p)?' · 专属':'')]))},current?.id||'')}</select>${current?'<small class="chips">'+mods(current)+'</small>':''}</div>`;
-    }).join('')}</div><div class="help">同一属性的百分比先相加，再乘以基础值。零基础值保持为零。带模型的配件会同步改变游戏外观。倍率镜开镜后用滚轮调节。</div>`;
+    const sks=family(w)==='sks';
+    const body=advanced(w,data.parts);
+    const available=openSlots(w,data.parts);
+    const picker=slot=>{
+        const all=data.parts.filter(p=>p.slot===slot&&fits(w,p));
+        const current=all.find(p=>w.equipped.includes(p.id));
+        const choices=Object.fromEntries(all.map(p=>[p.id,p.name]));
+        const empty=slot==='body'?'原厂木托':'无配件';
+        return `<div class="slot"><label for="kit-${slot}">${slots[slot]}</label>
+            <select id="kit-${slot}" data-slot="${slot}">${options({'':empty,...choices},current?.id||'')}</select>
+            ${current?'<small class="chips">'+mods(current)+'</small>':''}</div>`;
+    };
+    return `<div class="box"><div class="line"><h3>配件装配</h3>${btn('page','管理配件 →','','link','parts')}</div>
+    ${sks?`<div class="chassis">${picker('body')}<small>${body?'先进枪身已安装，开放全部 7 个配件槽位。':'木托可装枪口和瞄具。安装先进枪身后解锁其余 5 个槽位。'}</small></div>`:''}
+    ${available.map(picker).join('')}</div>
+    <div class="help">无配件时显示原厂部件和机械瞄具。网页展示设计稿，游戏外观由现有模型决定。</div>`;
+}
+function equip(slot,id){
+    const w=gun(),{equipped,removed}=switchPart(w,data.parts,slot,id);
+    const apply=()=>change(()=>{w.equipped=equipped});
+    if(removed.length){
+        $('kit-body').value=w.equipped.find(k=>find(data.parts,k).slot==='body');
+        modal('恢复原厂木托',`<p>将同时卸下${removed.map(p=>esc(p.name)).join('、')}。枪口和瞄具保持不变。</p>`,apply,'恢复木托');
+    }else apply();
 }
 function compare(){
     const others=data.weapons.filter(w=>w!==gun());
@@ -168,7 +203,7 @@ function partsPage(){
     return head('配件库','通用配件可跨枪型使用。编辑后会同步影响已装配的武器。',btn('newPart','新增配件','plus','primary')+btn('kit','返回配装'))+
     '<div class="grid">'+data.parts.map(p=>`<div class="card panel">
         <div class="line"><h2>${esc(p.name)}</h2><span class="pill">${slots[p.slot]}</span></div>
-        <small>${exclusive(p)?'SKS 专属':'通用'} · ${visuals[p.visual]?.[1]??'仅数值'} · 已装配到 ${data.weapons.filter(w=>w.equipped.includes(p.id)).length} 把武器</small>
+        <small>${exclusive(p)?'SKS 专属':'通用'} · ${visuals[p.visual]?.[1]??(p.preview?previews[p.preview][1]+'（网页预览）':'仅数值')} · 已装配到 ${data.weapons.filter(w=>w.equipped.includes(p.id)).length} 把武器</small>
         <div class="chips">${mods(p)||'无数值变化'}</div>
         <div class="toolbar">${btn('editPart','编辑','edit','',p.id)}${btn('copyPart','复制','','',p.id)}${btn('removePart','删除','','danger',p.id)}</div></div>`).join('')+'</div>';
 }
@@ -179,7 +214,7 @@ function settingsPage(){
     <div class="health"><label for="maxHealth">玩家与 AI 共同上限</label><input type="number" min="1" max="1000" step="1" id="maxHealth" value="${data.maxHealth??''}"><span>HP</span></div>
     <small>默认 100，范围 1 至 1000。上限变化时，测试场中存活的角色恢复满血。击杀目标仍为 100。</small></div>
     <br><div class="panel box">${[...data.range,data.match,data.bot].map((k,i)=>`<div class="slot"><label for="bind${i}">${['按键 1','按键 2','按键 3','5v5 玩家','全部 AI'][i]}</label><select data-bind="${i}" id="bind${i}">${options(choices,k)}</select></div>`).join('')}</div>
-    <br><div class="panel box"><h2>如何应用</h2><p>保存配置后，在测试场按 F6 立即读取并补满弹匣。正式对局在下一局读取。枪型、配件和数值跟随武器分配。SKS 为半自动，开镜后滚轮调节倍率。</p><br><p class="muted">本机配置文件　Saved / Balance / active.json</p></div>`;
+    <br><div class="panel box"><h2>如何应用</h2><p>保存配置后，在测试场按 F6 立即读取并补满弹匣。正式对局在下一局读取。武器数值跟随分配。标有「网页预览」的外观只在 Studio 中显示。SKS 为半自动，开镜后滚轮调节倍率。</p><br><p class="muted">本机配置文件　Saved / Balance / active.json</p></div>`;
 }
 function versions(){
     return head('版本记录','恢复操作会先载入草稿，确认后再保存到本机。',btn('default','载入初始配置','history'))+
@@ -200,11 +235,12 @@ function getName(){
     if(!s)throw Error('请输入名称');
     return s;
 }
-function weaponForm(action){
+function weaponForm(action,category=family(gun())){
     const w=gun(),editing=action==='rename';
-    const template=action==='newGun'?defaultData.weapons[0]:w;
+    const templates=defaultData.weapons.filter(x=>family(x)===category);
+    const choose=action==='newGun'?'<label>原厂枪身<select id="template">'+options(Object.fromEntries(templates.map(x=>[x.id,x.name])),platform(w))+'</select></label>':'';
     if(!editing&&data.weapons.length>=128)return toast('武器库最多 128 把');
-    modal(editing?'重命名':action==='copy'?'复制武器':'新增武器',nameBox(editing?w.name:action==='copy'?(w.name.slice(0,20)+' 副本'):'')+
+    modal(editing?'重命名':action==='copy'?'复制武器':'新增武器',nameBox(editing?w.name:action==='copy'?(w.name.slice(0,20)+' 副本'):'')+choose+
         (!editing?'<small>创建后前往「游戏分配」绑定测试场快捷键。</small>':''),()=>{
         const name=getName();
         if(data.weapons.some(x=>x.name===name&&(!editing||x!==w)))throw Error('名称已存在');
@@ -212,7 +248,10 @@ function weaponForm(action){
             if(editing)w.name=name;
             else{
                 selected=uid('w');
-                data.weapons.push({...clone(template),id:selected,name});
+                const template=action==='newGun'?find(templates,$('template').value):w;
+                const entry={...clone(template),id:selected,name};
+                if(family(entry)==='rifle')entry.frame=platform(template);
+                data.weapons.push(entry);
                 tab='base';page='gun';
             }
         });
@@ -233,7 +272,7 @@ function partForm(part,copy=false){
     if(!editing&&data.parts.length>=256)return toast('配件库最多 256 个');
     modal(editing?'编辑配件':'新增配件',nameBox(copy?part.name.slice(0,20)+' 副本':part?.name||'')+
     `<label>安装槽位<select id="partSlot" ${editing?'disabled':''}>${options(slots,part?.slot||'muzzle')}</select></label>
-    <label>配件模型<select id="partVisual"></select></label>
+    <label>配件外观<select id="partVisual"></select></label>
     <div class="line"><h3>属性修正（%）</h3>${btn('addMod','添加属性','plus','link')}</div>
     <div id="mods"></div><p class="muted">输入 -15 表示减少 15%，输入 10 表示增加 10%。</p>`,()=>{
         const mods={};
@@ -242,21 +281,25 @@ function partForm(part,copy=false){
             if(Object.hasOwn(mods,k))throw Error('同一属性只能添加一次');
             mods[k]=row.querySelector('input').valueAsNumber;
         }
-        const p={id:editing?part.id:uid('p'),name:getName(),slot:$('partSlot').value,visual:$('partVisual').value,mods};
+        const look=$('partVisual').value;
+        const p={id:editing?part.id:uid('p'),name:getName(),slot:$('partSlot').value,mods};
+        if(look)p[Object.hasOwn(visuals,look)?'visual':'preview']=look;
         if(data.weapons.some(w=>w.equipped.includes(p.id)&&!fits(w,p)))throw Error('请先从其他枪型上卸下此配件');
         if(data.parts.some(x=>x.name===p.name&&x.id!==p.id)) throw Error('名称已存在');
-        change(()=>editing?Object.assign(part,p):data.parts.push(p));
+        change(()=>editing?data.parts.splice(data.parts.indexOf(part),1,p):data.parts.push(p));
     });
     const showVisuals=()=>{
-        const choices=Object.entries(visuals).filter(([,v])=>v[0]===$('partSlot').value);
-        $('partVisual').innerHTML=options({'':'仅修改数值',...Object.fromEntries(choices.map(([k,v])=>[k,v[1]]))},part?.visual||'');
+        const slot=$('partSlot').value;
+        const choices=Object.entries({...visuals,...previews}).filter(([,v])=>v[0]===slot);
+        const names=Object.fromEntries(choices.map(([k,v])=>[k,v[1]+(Object.hasOwn(previews,k)?' · 网页预览':'')]));
+        $('partVisual').innerHTML=options(slot==='body'?names:{'':'仅修改数值',...names},part?.visual||part?.preview||'');
     };
     $('partSlot').onchange=showVisuals;
     showVisuals();
     if(part)Object.entries(part.mods).forEach(([k,v])=>addMod(k,v));else addMod('kick',-10);
 }
 function loadDraft(d){
-    validate(d);
+    d=studioFile(d);
     change(()=>{data=clone(d);selected=data.range[0];page='gun';tab='base'});
     toast('已载入草稿，保存后生效');
 }
@@ -285,13 +328,19 @@ async function action(a,id,el){
         case 'tab':tab=id;render();break;
         case 'page':page=id;render();break;
         case 'kit':page='gun';tab='kit';render();break;
+        case 'category':{
+            const first=data.weapons.find(x=>family(x)===id);
+            if(!first)return weaponForm('newGun',id);
+            if(family(w)!==id)selected=first.id;
+            page='gun';render();break;
+        }
         case 'select':selected=id;page='gun';render();break;
         case 'undo':travel(past,future);break;
         case 'redo':travel(future,past);break;
         case 'newGun':case 'rename':case 'copy':weaponForm(a);break;
         case 'remove':{
             if(data.weapons.length===1)return toast('请保留至少一把武器');
-            const other=data.weapons.find(x=>x!==w);
+            const other=data.weapons.find(x=>x!==w&&family(x)===family(w))??data.weapons.find(x=>x!==w);
             modal('删除武器',`<p>删除「${esc(w.name)}」？它的游戏分配会转给「${esc(other.name)}」。</p>`,()=>change(()=>{
                 const rebind=v=>v===w.id?other.id:v;
                 data.range=data.range.map(rebind);data.match=rebind(data.match);data.bot=rebind(data.bot);
@@ -301,10 +350,14 @@ async function action(a,id,el){
         case 'newPart':partForm();break;
         case 'editPart':partForm(p);break;
         case 'copyPart':partForm(p,true);break;
-        case 'removePart':modal('删除配件',`<p>从配件库和全部武器上移除「${esc(p.name)}」？</p>`,()=>change(()=>{
-            data.parts=data.parts.filter(x=>x!==p);
-            data.weapons.forEach(g=>g.equipped=g.equipped.filter(k=>k!==id));
-        }),'删除');break;
+        case 'removePart':{
+            if(p.slot==='body'&&data.weapons.some(g=>g.equipped.includes(id)))return toast('请先将使用该枪身的武器恢复为木托');
+            if(p.slot==='body'&&data.parts.filter(x=>x.visual==='Advanced').length===1)return toast('请保留一种 SKS 先进枪身');
+            modal('删除配件',`<p>从配件库和全部武器上移除「${esc(p.name)}」？</p>`,()=>change(()=>{
+                data.parts=data.parts.filter(x=>x!==p);
+                data.weapons.forEach(g=>g.equipped=g.equipped.filter(k=>k!==id));
+            }),'删除');break;
+        }
         case 'drop':el.closest('.changes').remove();break;
         case 'addMod':addMod();break;
         case 'cancel':$('modal').close();break;
@@ -359,22 +412,8 @@ $('view').onchange=e=>{
     if(el.id==='maxHealth'){delete el.dataset.changed;return}
     if(el.id==='zone'){range.head=el.selectedIndex===1;redraw();return}
     if(el.id==='compareTo'){compareId=el.value;redraw();return}
-    if(el.id==='family'){
-        const w=gun(),model=el.value;
-        const keep=w.equipped.filter(id=>fits({model},find(data.parts,id)));
-        const apply=()=>change(()=>{w.model=model;w.equipped=keep});
-        if(keep.length===w.equipped.length)apply();
-        else {
-            el.value=w.model;
-            modal('切换枪型','<p>将卸下 SKS 专属配件，保留通用配件和基础属性。</p>',apply);
-        }
-        return;
-    }
     if(key)delete el.dataset.changed;
-    if(slot)change(()=>{
-        const w=gun();w.equipped=w.equipped.filter(id=>find(data.parts,id).slot!==slot);
-        if(el.value)w.equipped.push(el.value);
-    });
+    if(slot)equip(slot,el.value);
     if(bind!==undefined)change(()=>{
         if(+bind<3)data.range[bind]=el.value;
         else data[bind==='3'?'match':'bot']=el.value;
@@ -389,6 +428,7 @@ window.addEventListener('keydown',e=>{
 $('transfer').innerHTML=btn('import','导入','upload')+btn('export','导出','download');
 $('undo').innerHTML=icon('undo');$('redo').innerHTML=icon('redo');$('save').innerHTML=icon('save')+'保存配置';
 try{
+    await loadProfiles();
     const loaded=await api('data');
     defaultData=validate(await api('default'));
     data=validate(loaded.data);revision=loaded.revision;historyList=loaded.history;

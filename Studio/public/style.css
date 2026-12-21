@@ -78,3 +78,32 @@ footer{justify-content:flex-end;margin-top:20px}.changes{display:grid;grid-templ
 .series strong{margin-right:auto;overflow-wrap:anywhere;color:var(--color)}.series strong:before{content:'';display:inline-block;background:currentColor;border-radius:50%;width:9px;height:9px;margin-right:8px}
 .series span{white-space:nowrap}.series b{font-size:18px;color:var(--color)}
 @media(max-width:620px){.review{padding:14px}.review svg{font-size:25px}.series{gap:9px;padding:9px}.distance{gap:7px}.health{gap:6px}.review .line{gap:7px}}
+
+#guns b{min-width:34px}
+#guns small{color:#b3b0ca;margin-left:auto;font:13px Consolas,monospace}
+.weapon-picker{display:flex;gap:7px;flex-wrap:wrap;margin:-4px 0 18px}
+.weapon-picker button{white-space:normal;overflow-wrap:anywhere;text-align:left}
+.weapon-picker [aria-pressed=true]{background:var(--violet);color:white;border-color:var(--violet)}
+.chassis{border:1px solid #e1def7;background:#f7f6fe;padding:0 14px 12px;margin-top:14px;border-radius:10px}
+.chassis .slot{border:0;padding-bottom:7px}
+.chassis>small{display:block;line-height:1.65;color:#625788}
+.chassis .slot small:empty,.slot small:empty{display:none}
+.slot{grid-template-columns:68px minmax(0,1fr)}
+.figure{padding:36px 3.5% 12px}
+.figure svg{height:clamp(125px,12vw,188px);max-height:none}
+.figure span{font:12px "Microsoft YaHei UI",sans-serif;left:14px;letter-spacing:.03em}
+.loadout-summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 20px 2px;font-size:12px;color:#616681}
+.loadout-summary span,.loadout-summary b{border-radius:5px;padding:3px 7px;background:#f3f5fa;overflow-wrap:anywhere}
+.loadout-summary b{font-weight:500;background:#f0edff;color:var(--violet)}
+@media(max-width:940px){
+ .figure svg{height:clamp(100px,29vw,196px)}
+ #guns button{flex-shrink:0}
+ .head .row{flex-wrap:wrap}
+}
+@media(max-width:520px){
+ .weapon-picker{margin-bottom:12px}
+ .chassis{padding:0 10px 10px}
+ .chassis .slot{grid-template-columns:52px minmax(0,1fr)}
+ .figure{margin:0 12px}
+ .loadout-summary{margin:10px 12px 0}
+}
