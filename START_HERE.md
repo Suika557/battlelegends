@@ -14,6 +14,7 @@
 | 查策划案例与项目展示 | [README.md](README.md) | Codex-Art |
 | 查运行、配置与验证方法 | [运行与开发指南](DEVELOPMENT.md) | Codex-Art |
 | 确认目标和版本 | [项目概览](Docs/Project/README.md) | 制作人确认 |
+| 查武器编号和安装点 | [美术命名规范 V1.0](Docs/Art/WEAPON_NAMING.md) | Codex-Art |
 | 查美术资产和缺口 | [美术自查](Docs/Art/README.md) | Codex-Art |
 | 按文件查资源 | [资产全表](Docs/Art/Assets.csv) | Codex-Art |
 | 整理策划和验收条件 | [策划模块索引](Docs/Design/README.md) | Codex-Design |
@@ -51,4 +52,4 @@
 
 ## 当前交付范围
 
-美术清单已按 `d34f125` 核对。策划资料由 Codex-Design 维护，程序资料由 DeepSeek 维护。各自进度以对应索引的核对版本和当前工作区为准。请勿把模板、推测或计划写成已完成的功能。
+美术文件清单沿用 `d34f125` 的盘点，武器与配件另按 `2c94249` 核对[编号和现状](Docs/Art/WeaponRegistry.csv)。策划资料由 Codex-Design 维护，程序资料由 DeepSeek 维护。各自进度以对应索引的核对版本和当前工作区为准。请勿把模板、推测或计划写成已完成的功能。
