@@ -8,6 +8,8 @@
 
 | 你要做什么 | 先读 | 由谁维护 |
 |---|---|---|
+| 查项目规则与岗位分工 | [AGENTS.md](AGENTS.md) | Codex |
+| 查运行、配置与验证方法 | [README.md](README.md) | Codex |
 | 确认目标和版本 | [项目概览](Docs/Project/README.md) | 制作人确认 |
 | 查美术资产和缺口 | [美术自查](Docs/Art/README.md) | Codex |
 | 按文件查资源 | [资产全表](Docs/Art/Assets.csv) | Codex |
@@ -16,6 +18,8 @@
 | 认领工作和协调文件 | [任务与占用](Docs/Collaboration/WORK.md) | 任务负责人 |
 | 确认已定规则 | [决策记录](Docs/Collaboration/DECISIONS.md) | 制作人确认 |
 | 交付或移交任务 | [交接模板](Docs/Collaboration/HANDOFF_TEMPLATE.md) | 交接双方 |
+
+根目录的 `AGENTS.md` 和 `README.md` 由 Codex 统一更新。制作人确认协作规则、岗位分工和设计变更。Antigravity 与 DSH 在交接时提供变更依据和验证结果，由 Codex 核对后按制作人授权的范围更新。各岗位目录内的 `README.md` 仍由对应负责人维护。
 
 ## 每次如何阅读
 
