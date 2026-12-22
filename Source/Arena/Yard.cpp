@@ -5,7 +5,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "Engine/Engine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl,Arena,"Arena");
 
@@ -23,23 +24,20 @@ void AYardMode::InitGame(const FString& Map,const FString& Options,FString& Erro
 }
 
 void AYardMode::LoadStartupBalance(){
-    if(!Balance.Read(FPaths::ProjectDir()/TEXT("Studio/default.json"))){
+    if(!Balance.Read(FactoryBalancePath())){
         bBalanceFatal=true;
         UE_LOG(LogTemp,Error,TEXT("Default weapon balance rejected, battle stopped"));
-        if(GEngine) GEngine->AddOnScreenDebugMessage(-1,60.f,FColor::Red,TEXT("武器默认配置无效，战斗已停止"));
         return;
     }
     const TCHAR* Cmd=FCommandLine::Get();
     // Smoke tests use the factory balance; StudioTest applies its isolated fixture.
     if(FParse::Param(Cmd,TEXT("RangeTest")) || FParse::Param(Cmd,TEXT("DepotTest"))) return;
-    FString Path=FPaths::ProjectSavedDir()/TEXT("Balance/active.json");
-#if WITH_EDITOR
-    if(FParse::Param(Cmd,TEXT("StudioTest"))) Path=FPaths::ProjectSavedDir()/TEXT("StudioTest/active.json");
-#endif
+    const FString Path=PersonalBalancePath();
     if(!FPaths::FileExists(Path)) return;
     if(!Balance.Read(Path)){
         UE_LOG(LogTemp,Warning,TEXT("Personal balance rejected %s, using factory balance"),*Path);
-        if(GEngine) GEngine->AddOnScreenDebugMessage(-1,12.f,FColor::Yellow,TEXT("个人配置无效，已使用原厂配置"));
+        BalanceNotice=TEXT("个人配置无效，已使用原厂配置");
+        BalanceNoticeUntil=GetWorld()->GetTimeSeconds()+12.;
         return;
     }
     UE_LOG(LogTemp,Display,TEXT("Balance loaded %d weapons"),Balance.Weapons.Num());
@@ -47,10 +45,7 @@ void AYardMode::LoadStartupBalance(){
 
 bool AYardMode::ReadBalance(){
     if(bBalanceFatal) return false;
-    FString Path=FPaths::ProjectSavedDir()/TEXT("Balance/active.json");
-#if WITH_EDITOR
-    if(FParse::Param(FCommandLine::Get(),TEXT("StudioTest"))) Path=FPaths::ProjectSavedDir()/TEXT("StudioTest/active.json");
-#endif
+    const FString Path=PersonalBalancePath();
     if(!FPaths::FileExists(Path)) return false;
     if(!Balance.Read(Path)){
         UE_LOG(LogTemp,Warning,TEXT("Balance rejected %s, keeping current configuration"),*Path);
@@ -58,6 +53,26 @@ bool AYardMode::ReadBalance(){
     }
     UE_LOG(LogTemp,Display,TEXT("Balance loaded %d weapons"),Balance.Weapons.Num());
     return true;
+}
+
+FString AYardMode::FactoryBalancePath() const {
+    FString Path=FPaths::ProjectDir()/TEXT("Studio/default.json");
+#if WITH_EDITOR
+    FString Override;
+    if(FParse::Value(FCommandLine::Get(),TEXT("BalanceDefault="),Override)) Path=Override;
+#endif
+    return Path;
+}
+
+FString AYardMode::PersonalBalancePath() const {
+    FString Path=FPaths::ProjectSavedDir()/TEXT("Balance/active.json");
+#if WITH_EDITOR
+    const TCHAR* Cmd=FCommandLine::Get();
+    if(FParse::Param(Cmd,TEXT("StudioTest"))) Path=FPaths::ProjectSavedDir()/TEXT("StudioTest/active.json");
+    FString Override;
+    if(FParse::Value(Cmd,TEXT("BalanceActive="),Override)) Path=Override;
+#endif
+    return Path;
 }
 
 ADepotStart* AYardMode::PickStart(int32 Team,bool Advance){

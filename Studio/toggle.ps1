@@ -43,7 +43,7 @@ function Switch-StudioService {
         try {
             $config = Invoke-RestMethod -Uri ($url + 'api/data') -TimeoutSec 2
         } catch { continue }
-        if ($config.data.version -eq 1 -and (Get-StudioListener).OwningProcess -eq $child.Id) {
+        if ($config.data.version -eq 2 -and (Get-StudioListener).OwningProcess -eq $child.Id) {
             Write-Host "Battle Legends Studio 已在后台启动。  $url" -ForegroundColor Green
             return
         }

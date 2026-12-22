@@ -7,9 +7,24 @@
 
 void AYardHUD::DrawHUD(){
  Super::DrawHUD();
+ if(!Canvas)return;
+ auto Mode=GetWorld()->GetAuthGameMode<AYardMode>();
+ if(Mode && Mode->IsBalanceFatal()){
+  const float W=Canvas->SizeX,H=Canvas->SizeY;
+  DrawRect(FLinearColor(.012f,.03f,.055f,.97f),0,0,W,H);
+  auto Line=[&](FString T,float CY,float Scale,FLinearColor C){
+   float Width,Height;
+   GetTextSize(T,Width,Height,nullptr,Scale);
+   DrawText(T,C,W*.5f-Width*.5f,CY-Height*.5f,nullptr,Scale);
+  };
+  Line(TEXT("武器配置错误"),H*.42f,2.4f,FLinearColor(1,.2f,.06f));
+  Line(TEXT("默认武器配置无法读取，战斗已停止"),H*.55f,1.3f,FLinearColor::White);
+  Line(TEXT("请检查 Studio 默认配置后重新启动"),H*.63f,1.1f,FLinearColor(.6f,.8f,1));
+  return;
+ }
  auto A=Cast<ADepotCharacter>(GetOwningPawn());
  auto Match=GetWorld()->GetGameState<ADepotMatch>();
- if(!Canvas||!GEngine||!A||!Match||!A->Loadout)return;
+ if(!GEngine||!A||!Match||!A->Loadout)return;
  auto Stats=A->GetPlayerState<ADepotScore>();
  if(!Stats)return;
  int32 Points[]={Match->Blue,Match->Red};
@@ -95,6 +110,12 @@ void AYardHUD::DrawHUD(){
   bool Win=Points[Stats->Team==1?1:0]>=Goal;
   Label(End?(Win?TEXT("VICTORY"):TEXT("DEFEAT")):TEXT("ELIMINATED"),X,Y-20,2.5f,Win?Blue:Red);
   Label(End?FString(TEXT("ENTER   /   NEW MATCH")):FString::Printf(TEXT("RESPAWN   %.1f"),A->Wait),X,Y+28,1.35f,White);
+ }
+ if(Mode && !Mode->BalanceNotice.IsEmpty() && GetWorld()->GetTimeSeconds()<Mode->BalanceNoticeUntil){
+  float Width,Height;
+  GetTextSize(Mode->BalanceNotice,Width,Height,nullptr,1.15f);
+  DrawRect(Dark,X-Width*.5f-18,Y*.36f-Height*.5f-10,Width+36,Height+20);
+  Label(Mode->BalanceNotice,X,Y*.36f,1.15f,FLinearColor::Yellow);
  }
 }
 

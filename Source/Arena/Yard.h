@@ -43,6 +43,8 @@ class AYardMode : public AGameModeBase {
 public:
     AYardMode();
     FDepotBalance Balance;
+    FString BalanceNotice;
+    double BalanceNoticeUntil=0;
     bool ReadBalance();
     bool IsBalanceFatal() const { return bBalanceFatal; }
     virtual void InitGame(const FString& Map,const FString& Options,FString& Error) override;
@@ -60,6 +62,8 @@ public:
 private:
     bool bBalanceFatal=false;
     int32 NextStart[2]={0,0};
+    FString FactoryBalancePath() const;
+    FString PersonalBalancePath() const;
     void LoadStartupBalance();
 };
 
