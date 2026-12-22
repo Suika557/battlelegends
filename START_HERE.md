@@ -11,7 +11,8 @@
 | 你要做什么 | 先读 | 由谁维护 |
 |---|---|---|
 | 查项目规则与岗位分工 | [AGENTS.md](AGENTS.md) | Codex-Art |
-| 查运行、配置与验证方法 | [README.md](README.md) | Codex-Art |
+| 查策划案例与项目展示 | [README.md](README.md) | Codex-Art |
+| 查运行、配置与验证方法 | [运行与开发指南](DEVELOPMENT.md) | Codex-Art |
 | 确认目标和版本 | [项目概览](Docs/Project/README.md) | 制作人确认 |
 | 查美术资产和缺口 | [美术自查](Docs/Art/README.md) | Codex-Art |
 | 按文件查资源 | [资产全表](Docs/Art/Assets.csv) | Codex-Art |
