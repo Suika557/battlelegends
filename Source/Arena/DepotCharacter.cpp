@@ -85,7 +85,7 @@ void ADepotCharacter::ConfigureWeapon(){
         MaxHealth=Mode->Balance.MaxHealth;
         if(HP>0) HP=MaxHealth;
     }
-    Weapon->Configure(*Loadout,Mode->Balance,!IsPlayerControlled());
+    Weapon->Configure(Mode->Balance,!IsPlayerControlled());
     ScopePower=3;
     if(GetMesh()->GetSkeletalMeshAsset()){
         MountRifle(WorldGun,GetMesh());

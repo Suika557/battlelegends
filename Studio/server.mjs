@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
-import {validate,gameFile,studioFile} from './public/model.mjs';
+import {validate,upgrade,limits} from './public/model.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
@@ -16,7 +16,7 @@ export function service(dir){
     const history=path.join(dir,'history');
     const list=()=>fs.existsSync(history)?fs.readdirSync(history).filter(k=>/^\d+\.json$/.test(k)).sort().reverse():[];
     const revision=()=>fs.existsSync(file)?String(fs.statSync(file,{bigint:true}).mtimeNs):'0';
-    const current=()=>fs.existsSync(file)?studioFile(read(file)):defaults;
+    const current=()=>fs.existsSync(file)?upgrade(read(file)):defaults;
     return http.createServer(async(req,res)=>{
         const host='127.0.0.1:'+req.socket.localPort;
         const send=(code,obj,type='application/json')=>{
@@ -38,7 +38,7 @@ export function service(dir){
                 }
                 if(req.url==='/api/default')return send(200,defaults);
                 if(/^\/api\/history\/\d+\.json$/.test(req.url))
-                    return send(200,studioFile(read(path.join(history,path.basename(req.url)))));
+                    return send(200,upgrade(read(path.join(history,path.basename(req.url)))));
             }
             if(req.method!=='POST'||req.url!=='/api/save')return send(404,{error:'未找到内容'});
             if(req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')
@@ -46,15 +46,14 @@ export function service(dir){
             let len=0, chunks=[];
             for await(const chunk of req){
                 len+=chunk.length;
-                if(len>1048576)return send(413,{error:'文件不能超过 1 MB'});
+                if(len>limits.maxFileBytes)return send(413,{error:'文件不能超过 1 MB'});
                 chunks.push(chunk);
             }
             const {data,revision:base}=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-            if(data?.studioParts!==undefined||data?.studioWeapons!==undefined)return send(400,{error:'请先导入游戏配置再保存'});
-            validate(data);
+            const output=upgrade(data);
             if(base!==revision())return send(409,{error:'其他窗口已更改配置。请先导出草稿，再刷新页面。'});
-            const body=JSON.stringify(gameFile(data),null,2)+'\n';
-            if(Buffer.byteLength(body)>1048576)return send(413,{error:'文件不能超过 1 MB'});
+            const body=JSON.stringify(output,null,2)+'\n';
+            if(Buffer.byteLength(body)>limits.maxFileBytes)return send(413,{error:'文件不能超过 1 MB'});
             fs.mkdirSync(history,{recursive:true});
             if(fs.existsSync(file))fs.copyFileSync(file,path.join(history,Date.now()+'.json'),fs.constants.COPYFILE_EXCL);
             const tmp=file+'.'+process.pid+'.tmp';
@@ -72,7 +71,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     const server=service(path.resolve(here,'../Saved/Balance'));
     server.on('error',async e=>{
         if(e.code==='EADDRINUSE'){
-            try{const r=await fetch(url+'/api/data');if((await r.json()).data.version===1){open();return}}catch{}
+            try{const r=await fetch(url+'/api/data');if((await r.json()).data.version===2){open();return}}catch{}
         }
         console.error(e.message);process.exitCode=1;
     });

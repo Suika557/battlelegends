@@ -52,6 +52,14 @@ void TickStudioTest(ADepotCharacter& Player,APlayerController& PC){
         ensureAlways(FFileHelper::SaveStringToFile(TEXT("{\"version\":2}"),*BadPath));
         ensureAlways(!Mode->Balance.Read(BadPath) && Mode->Balance.Find(0,false) &&
             Mode->Balance.Find(0,false)->Damage==45);
+        FDepotBalance Rear,Flat;
+        ensureAlways(Rear.Read(Dir/TEXT("legacy-rear.json")));
+        ensureAlways(Flat.Read(Dir/TEXT("legacy-flat.json")));
+        const auto* RearGun=Rear.Find(1,false);
+        const auto* FlatGun=Flat.Find(1,false);
+        ensureAlways(RearGun && FlatGun && RearGun->Marksman && FlatGun->Marksman &&
+            FMath::IsNearlyEqual(RearGun->Kick,FlatGun->Kick,1.e-6) &&
+            FMath::IsNearlyEqual(RearGun->AdsTime,FlatGun->AdsTime,1.e-6));
         UE_LOG(LogTemp,Display,TEXT("StudioTest override damage %d mag %d kick %.3f"),Gun.Damage,Gun.Magazine,Gun.Kick);
         Key(EKeys::LeftControl,true);
     }

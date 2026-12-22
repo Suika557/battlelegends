@@ -15,6 +15,7 @@ AActor* ADepotRange::ChoosePlayerStart_Implementation(AController* Player){
 void ADepotRange::StartPlay(){
     // The range has no starting roster, kill limit or automatic AI respawn.
     AGameModeBase::StartPlay();
+    if(IsBalanceFatal()) return;
     auto Human=Cast<ADepotCharacter>(UGameplayStatics::GetPlayerPawn(this,0));
     if(!ensure(Human && Human->Loadout)) return;
     for(TActorIterator<ARangeButton> It(GetWorld());It;++It)

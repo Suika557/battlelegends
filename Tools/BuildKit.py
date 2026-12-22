@@ -299,10 +299,6 @@ for name in ['Infantry','SKS','Heavy']:
     path=data+name
     cfg=lib.load_asset(path) if lib.does_asset_exist(path) else lib.duplicate_asset(data+'Infantry',path)
     cfg.set_editor_property('arsenal',kit)
-    if name=='SKS':
-        cfg.set_editor_property('marksman',True)
-        for field,value in zip(['Magazine','Damage','HeadDamage','Interval','ReloadTime','RaiseToAimSeconds'],[20,54,112,.2,2.35,.3465]):
-            cfg.set_editor_property(field,value)
     assert lib.save_loaded_asset(cfg,False)
     guns.append(cfg)
 bp=lib.load_asset('/Game/FPS/Blueprints/BP_TrainingRange')

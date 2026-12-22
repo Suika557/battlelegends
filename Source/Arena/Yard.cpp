@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Engine/Engine.h"
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl,Arena,"Arena");
 
@@ -18,20 +19,41 @@ AYardMode::AYardMode(){
 
 void AYardMode::InitGame(const FString& Map,const FString& Options,FString& Error){
     Super::InitGame(Map,Options,Error);
-    ReadBalance();
+    LoadStartupBalance();
 }
 
-bool AYardMode::ReadBalance(){
+void AYardMode::LoadStartupBalance(){
+    if(!Balance.Read(FPaths::ProjectDir()/TEXT("Studio/default.json"))){
+        bBalanceFatal=true;
+        UE_LOG(LogTemp,Error,TEXT("Default weapon balance rejected, battle stopped"));
+        if(GEngine) GEngine->AddOnScreenDebugMessage(-1,60.f,FColor::Red,TEXT("武器默认配置无效，战斗已停止"));
+        return;
+    }
     const TCHAR* Cmd=FCommandLine::Get();
-    // Run the original smoke tests with their original data, independent of local tuning.
-    if(FParse::Param(Cmd,TEXT("RangeTest")) || FParse::Param(Cmd,TEXT("DepotTest"))) return false;
+    // Smoke tests use the factory balance; StudioTest applies its isolated fixture.
+    if(FParse::Param(Cmd,TEXT("RangeTest")) || FParse::Param(Cmd,TEXT("DepotTest"))) return;
     FString Path=FPaths::ProjectSavedDir()/TEXT("Balance/active.json");
 #if WITH_EDITOR
     if(FParse::Param(Cmd,TEXT("StudioTest"))) Path=FPaths::ProjectSavedDir()/TEXT("StudioTest/active.json");
 #endif
+    if(!FPaths::FileExists(Path)) return;
+    if(!Balance.Read(Path)){
+        UE_LOG(LogTemp,Warning,TEXT("Personal balance rejected %s, using factory balance"),*Path);
+        if(GEngine) GEngine->AddOnScreenDebugMessage(-1,12.f,FColor::Yellow,TEXT("个人配置无效，已使用原厂配置"));
+        return;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Balance loaded %d weapons"),Balance.Weapons.Num());
+}
+
+bool AYardMode::ReadBalance(){
+    if(bBalanceFatal) return false;
+    FString Path=FPaths::ProjectSavedDir()/TEXT("Balance/active.json");
+#if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("StudioTest"))) Path=FPaths::ProjectSavedDir()/TEXT("StudioTest/active.json");
+#endif
     if(!FPaths::FileExists(Path)) return false;
     if(!Balance.Read(Path)){
-        UE_LOG(LogTemp,Warning,TEXT("Balance rejected %s, keeping previous configuration"),*Path);
+        UE_LOG(LogTemp,Warning,TEXT("Balance rejected %s, keeping current configuration"),*Path);
         return false;
     }
     UE_LOG(LogTemp,Display,TEXT("Balance loaded %d weapons"),Balance.Weapons.Num());
@@ -70,6 +92,10 @@ void AYardMode::StartPlay(){
     Super::StartPlay();
     auto Match=GetGameState<ADepotMatch>();
     if(!ensure(Match)) return;
+    if(bBalanceFatal){
+        UE_LOG(LogTemp,Error,TEXT("Depot stopped because the default weapon balance is invalid"));
+        return;
+    }
     Match->Goal=FMath::Max(1,KillLimit);
     auto Human=Cast<ADepotCharacter>(UGameplayStatics::GetPlayerPawn(this,0));
     if(!Human || !Human->Loadout || !PickStart(0,false) || !PickStart(1,false)){

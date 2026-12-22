@@ -1,6 +1,6 @@
 // Prepare an isolated fixture, never write to a player's active configuration.
 import fs from 'node:fs';
-import {gameFile,resolve} from '../public/model.mjs';
+import {resolve,upgrade,validate} from '../public/model.mjs';
 const data=JSON.parse(fs.readFileSync(new URL('../default.json',import.meta.url)));
 // Keep the full attachment fixture independent of the Studio factory preset.
 data.weapons[1].equipped=['sks-frame','sks-long','optic37','grip','tactical','flash'];
@@ -11,20 +11,42 @@ data.parts.find(p=>p.id==='comp').mods.falloffStart=25;
 w.base.damage=45;
 w.base.mag=35;
 w.equipped=['comp'];
+const active=validate(data);
 const dir=new URL('../../Saved/StudioTest/',import.meta.url);
 fs.mkdirSync(dir,{recursive:true});
-const game=gameFile(data);
-fs.writeFileSync(new URL('active.json',dir),JSON.stringify(game,null,2));
-const writeCase=(name,value)=>fs.writeFileSync(new URL(name,dir),JSON.stringify(value));
-const legacy=structuredClone(game);
+const writeCase=(name,value)=>fs.writeFileSync(new URL(name,dir),JSON.stringify(value,null,2));
+writeCase('active.json',active);
+const legacy=structuredClone(active);
+legacy.version=1;
 delete legacy.maxHealth;
-delete legacy.parts.find(p=>p.id==='comp').mods.falloffStart;
 for(const {base} of legacy.weapons){
     delete base.falloffStart;delete base.falloffEnd;delete base.retention;
 }
 writeCase('legacy.json',legacy);
-writeCase('bad-hp.json',{...game,maxHealth:0});
-const bad=structuredClone(game);
+const rear=structuredClone(active);
+rear.version=1;
+rear.weapons[1].equipped.push('rear-rubber');
+rear.parts.find(p=>p.id==='rear-rubber').mods={kick:-11,ads:4};
+writeCase('legacy-rear.json',rear);
+function legacyFlattened(source){
+    const file=structuredClone(source);
+    const rearParts=new Set(file.parts.filter(p=>p.slot==='rearGrip').map(p=>p.id));
+    const worn=file.weapons.some(weapon=>weapon.equipped.some(id=>rearParts.has(id)));
+    file.parts=file.parts.filter(p=>!rearParts.has(p.id));
+    file.studioParts=structuredClone(source.parts);
+    if(worn){
+        file.studioWeapons=structuredClone(source.weapons);
+        file.parts=file.parts.map(p=>({...p,mods:{}}));
+        file.weapons=source.weapons.map(weapon=>({...structuredClone(weapon),
+            base:resolve(source,weapon),equipped:weapon.equipped.filter(id=>!rearParts.has(id))}));
+    }
+    return file;
+}
+upgrade(legacy);
+upgrade(rear);
+writeCase('legacy-flat.json',legacyFlattened(rear));
+writeCase('bad-hp.json',{...active,maxHealth:0});
+const bad=structuredClone(active);
 bad.weapons[0].base.falloffEnd=9;
 writeCase('bad-range.json',bad);
-console.log('StudioTest',resolve(data,w));
+console.log('StudioTest',resolve(active,w));
