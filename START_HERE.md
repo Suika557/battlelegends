@@ -6,6 +6,10 @@
 
 先按制作人的指派确认当前岗位。Codex-Art 负责总美术与程序调优，Codex-Design 负责策划，DeepSeek（DSH）负责基础代码。跨任务移交请读[协作与交接](Docs/Collaboration/README.md)。
 
+## 三方交接必读
+
+每次先读 [三方交接总览](Docs/Collaboration/BOARD.md)，按岗位和编号核对原件、回件及当前分支。制作人说“检查交接中心，继续你负责的工作”时，先报告本岗位待办、阻塞和待决定事项，再继续已获准的工作。
+
 ## 选入口
 
 | 你要做什么 | 先读 | 由谁维护 |
@@ -19,6 +23,7 @@
 | 按文件查资源 | [资产全表](Docs/Art/Assets.csv) | Codex-Art |
 | 整理策划和验收条件 | [策划模块索引](Docs/Design/README.md) | Codex-Design |
 | 查类、蓝图和调用关系 | [程序模块索引](Docs/Programming/README.md) | DeepSeek |
+| 查看待办与回复 | [三方交接总览](Docs/Collaboration/BOARD.md) | Codex-Art |
 | 认领工作和协调文件 | [任务与占用](Docs/Collaboration/WORK.md) | 任务负责人 |
 | 确认已定规则 | [决策记录](Docs/Collaboration/DECISIONS.md) | 制作人确认 |
 | 交付或移交任务 | [交接模板](Docs/Collaboration/HANDOFF_TEMPLATE.md) | 交接双方 |
@@ -30,7 +35,7 @@
 ```text
 制作人的当次要求 + 当前生效的协作规范
   ↓
-检查分支、工作区与对应任务的交接
+检查分支、工作区、交接总览和三个发件目录
   ↓
 程序工作先读 UE 规范 → 按岗位读索引 → 按编号定位模块或资源
   ↓
