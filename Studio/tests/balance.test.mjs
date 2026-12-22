@@ -29,6 +29,20 @@ test('invalid values, slots and references cannot be applied',()=>{
         const d=base();change(d);assert.throws(()=>validate(d));
     }
 });
+test('numeric strings and non-numeric attachment values are rejected',()=>{
+    for(const change of [
+        d=>d.parts[0].mods.kick='15',d=>d.parts[0].mods.kick=true,
+        d=>d.parts[0].mods.kick=null,d=>d.parts[0].mods.kick=[],
+        d=>d.parts[0].mods.kick={},d=>d.version='2',
+        d=>d.weapons[0].base.interval='95'
+    ]){
+        const d=base();change(d);assert.throws(()=>validate(d));
+    }
+    const legacy=base();
+    legacy.version=1;
+    legacy.parts[0].mods.kick='15';
+    assert.throws(()=>upgrade(legacy));
+});
 test('save, reload, rollback, stale writes and preservation on validation error',async t=>{
     const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bl-studio-'));
     const server=service(dir);

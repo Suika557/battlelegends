@@ -44,8 +44,17 @@ void AYardMode::LoadStartupBalance(){
 }
 
 bool AYardMode::ReadBalance(){
+    return ReadBalanceFile(PersonalBalancePath());
+}
+
+#if WITH_EDITOR
+bool AYardMode::ReadBalanceFromPath(const FString& Path){
+    return ReadBalanceFile(Path);
+}
+#endif
+
+bool AYardMode::ReadBalanceFile(const FString& Path){
     if(bBalanceFatal) return false;
-    const FString Path=PersonalBalancePath();
     if(!FPaths::FileExists(Path)) return false;
     if(!Balance.Read(Path)){
         UE_LOG(LogTemp,Warning,TEXT("Balance rejected %s, keeping current configuration"),*Path);

@@ -48,6 +48,11 @@ void TickStudioTest(ADepotCharacter& Player,APlayerController& PC){
             Test.Find(0,false) && Test.Find(0,false)->DamageAt(90,false)==45);
         ensureAlways(!Mode->Balance.Read(Dir/TEXT("bad-range.json")) &&
             !Mode->Balance.Read(Dir/TEXT("bad-hp.json")) && Mode->Balance.MaxHealth==150);
+        const TCHAR* BadTypes[]={TEXT("bad-mod-string.json"),TEXT("bad-mod-bool.json"),
+            TEXT("bad-mod-null.json"),TEXT("bad-base-string.json"),TEXT("bad-version-string.json")};
+        for(auto File:BadTypes) ensureAlways(FPaths::FileExists(Dir/File) && !Mode->Balance.Read(Dir/File));
+        ensureAlways(Mode->Balance.MaxHealth==150 && Mode->Balance.Find(0,false) &&
+            Mode->Balance.Find(0,false)->Damage==45);
         const FString BadPath=FPaths::ProjectSavedDir()/TEXT("StudioTest/rejected.json");
         ensureAlways(FFileHelper::SaveStringToFile(TEXT("{\"version\":2}"),*BadPath));
         ensureAlways(!Mode->Balance.Read(BadPath) && Mode->Balance.Find(0,false) &&

@@ -26,11 +26,12 @@ using FObject=TSharedPtr<FJsonObject>;
 struct FPart { FString Slot; FObject Mods; FString Visual; };
 
 bool ReadNumber(const FObject& Obj,const TCHAR* Key,double& Value){
-    return Obj && Obj->TryGetNumberField(Key,Value) && FMath::IsFinite(Value);
+    // UE's TryGetNumber coerces numeric strings; match Studio's strict JSON number type.
+    return Obj && Obj->HasTypedField<EJson::Number>(Key) && Obj->TryGetNumberField(Key,Value) && FMath::IsFinite(Value);
 }
 
 bool ReadNumber(const FObject& Obj,const FString& Key,double& Value){
-    return Obj && Obj->TryGetNumberField(Key,Value) && FMath::IsFinite(Value);
+    return Obj && Obj->HasTypedField<EJson::Number>(Key) && Obj->TryGetNumberField(Key,Value) && FMath::IsFinite(Value);
 }
 
 bool ReadInteger(const FObject& Obj,const TCHAR* Key,int32& Value){
@@ -57,7 +58,7 @@ bool ReadSchema(FSchema& Out){
     FObject Root;
     if(!ReadFile(FPaths::ProjectDir()/TEXT("Studio/weapon_schema.generated.json"),Root)) return false;
     double SchemaVersion;
-    if(!Root->TryGetNumberField(TEXT("schemaVersion"),SchemaVersion) || SchemaVersion!=1) return false;
+    if(!ReadNumber(Root,TEXT("schemaVersion"),SchemaVersion) || SchemaVersion!=1) return false;
     const FObject* FieldsPtr=nullptr,*VisualsPtr=nullptr,*PreviewsPtr=nullptr,*LimitsPtr=nullptr;
     const TArray<TSharedPtr<FJsonValue>>* SlotValues=nullptr;
     if(!Root->TryGetObjectField(TEXT("fields"),FieldsPtr) ||
@@ -133,7 +134,7 @@ bool Identity(const FObject& Obj,const FSchema& Schema,FString& Id,FString& Name
 bool Parse(const FObject& Root,const FSchema& Schema,FDepotBalance& Out){
     double Version;
     const TArray<TSharedPtr<FJsonValue>> *Parts=nullptr,*Guns=nullptr,*Ranges=nullptr;
-    if(!Root || !Root->TryGetNumberField(TEXT("version"),Version) || (Version!=1 && Version!=2) ||
+    if(!Root || !ReadNumber(Root,TEXT("version"),Version) || (Version!=1 && Version!=2) ||
        !Root->TryGetArrayField(TEXT("parts"),Parts) ||
        !Root->TryGetArrayField(TEXT("weapons"),Guns) ||
        !Root->TryGetArrayField(TEXT("range"),Ranges) ||
@@ -183,7 +184,7 @@ bool Parse(const FObject& Root,const FSchema& Schema,FDepotBalance& Out){
         for(auto& Pair:(*Mods)->Values){
             const FFieldRule* Rule=Schema.RulesById.Find(FString(Pair.Key));
             double Percent;
-            if(!Rule || !ReadNumber(*Mods,FString(Pair.Key),Percent) ||
+            if(!Rule || Pair.Value->Type!=EJson::Number || !ReadNumber(*Mods,FString(Pair.Key),Percent) ||
                Percent<Schema.Limits.MinModPercent || Percent>Schema.Limits.MaxModPercent) return false;
         }
         if(Part->HasField(TEXT("visual")) && !Part->TryGetStringField(TEXT("visual"),Visual)) return false;
