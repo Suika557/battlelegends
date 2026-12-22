@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {service} from '../server.mjs';
-import {damageAt,metrics,resolve,validate,platform,openSlots,switchPart,gameFile,studioFile} from '../public/model.mjs';
+import {damageAt,metrics,resolve,validate,platform,openSlots,switchPart,upgrade,gameSchema,slots} from '../public/model.mjs';
 const base=()=>JSON.parse(fs.readFileSync(new URL('../default.json',import.meta.url)));
 
 test('standard rifle and shared attachment arithmetic',()=>{
@@ -20,7 +20,7 @@ test('standard rifle and shared attachment arithmetic',()=>{
 });
 test('invalid values, slots and references cannot be applied',()=>{
     for(const change of [
-        d=>d.bot='unknown',d=>d.version=2,d=>d.weapons[0].base.mag=1.5,
+        d=>d.bot='unknown',d=>d.version=3,d=>d.weapons[0].base.mag=1.5,
         d=>d.weapons[1].base.interval=0,d=>d.parts[0].mods.kick=Infinity,
         d=>d.parts[0].mods.bad=10,d=>d.weapons[1].equipped=['comp','comp'],
         d=>d.weapons[0].equipped=['missing'],d=>d.weapons[1].id='standard',
@@ -28,6 +28,20 @@ test('invalid values, slots and references cannot be applied',()=>{
     ]){
         const d=base();change(d);assert.throws(()=>validate(d));
     }
+});
+test('numeric strings and non-numeric attachment values are rejected',()=>{
+    for(const change of [
+        d=>d.parts[0].mods.kick='15',d=>d.parts[0].mods.kick=true,
+        d=>d.parts[0].mods.kick=null,d=>d.parts[0].mods.kick=[],
+        d=>d.parts[0].mods.kick={},d=>d.version='2',
+        d=>d.weapons[0].base.interval='95'
+    ]){
+        const d=base();change(d);assert.throws(()=>validate(d));
+    }
+    const legacy=base();
+    legacy.version=1;
+    legacy.parts[0].mods.kick='15';
+    assert.throws(()=>upgrade(legacy));
 });
 test('save, reload, rollback, stale writes and preservation on validation error',async t=>{
     const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bl-studio-'));
@@ -51,6 +65,39 @@ test('save, reload, rollback, stale writes and preservation on validation error'
     assert.deepEqual((await get('data')).data,updated);
 });
 
+test('legacy active is upgraded in memory and history is preserved until save',async t=>{
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bl-legacy-'));
+    const active=base();
+    active.version=1;
+    active.weapons[1].equipped.push('rear-rubber');
+    active.parts.find(p=>p.id==='rear-rubber').mods={kick:-11,ads:4};
+    const activePath=path.join(dir,'active.json');
+    fs.writeFileSync(activePath,JSON.stringify(active,null,2));
+    const before=fs.readFileSync(activePath);
+    const server=service(dir);
+    await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+    t.after(()=>{
+        server.close();
+        for(const file of fs.readdirSync(path.join(dir,'history')))fs.unlinkSync(path.join(dir,'history',file));
+        fs.rmdirSync(path.join(dir,'history'));fs.unlinkSync(activePath);fs.rmdirSync(dir);
+    });
+    const origin='http://127.0.0.1:'+server.address().port;
+    const get=route=>fetch(origin+'/api/'+route).then(r=>r.json());
+    const put=(data,revision)=>fetch(origin+'/api/save',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify({data,revision})});
+    const first=await get('data');
+    assert.equal(first.data.version,2);
+    assert.ok(first.data.parts.some(p=>p.slot==='rearGrip'));
+    assert.deepEqual(fs.readFileSync(activePath),before);
+    const saved=await put(first.data,first.revision);
+    const result=await saved.json();
+    assert.equal(saved.status,200);
+    const written=JSON.parse(fs.readFileSync(activePath,'utf8'));
+    assert.equal(written.version,2);
+    assert.ok(!Object.hasOwn(written,'studioParts')&&!Object.hasOwn(written,'studioWeapons'));
+    const backup=JSON.parse(fs.readFileSync(path.join(dir,'history',result.history[0]),'utf8'));
+    assert.equal(backup.version,1);
+});
+
 test('SKS factory preset, family and universal attachments',()=>{
     const d=base(),sks=d.weapons[1],rifle=d.weapons[0];
     assert.equal(sks.id,d.range[1]);
@@ -72,12 +119,17 @@ test('SKS factory preset, family and universal attachments',()=>{
 
 test('legacy profiles retain full damage and original HP until edited',()=>{
     const d=base();
+    d.version=1;
     delete d.maxHealth;
     for(const {base:b} of d.weapons){
         delete b.falloffStart;delete b.falloffEnd;delete b.retention;
     }
-    assert.deepEqual(validate(d),base());
-    for(const w of d.weapons)assert.equal(damageAt(resolve(d,w),90),w.base.damage);
+    assert.equal(d.maxHealth,undefined);
+    assert.throws(()=>validate(d));
+    const migrated=upgrade(d);
+    assert.equal(d.maxHealth,undefined);
+    assert.deepEqual(migrated,base());
+    for(const w of migrated.weapons)assert.equal(damageAt(resolve(migrated,w),90),w.base.damage);
 });
 
 test('shared distance, attachment and HP rules match StudioTest',()=>{
@@ -133,16 +185,54 @@ test('factory frames, chassis restrictions and undoable removal',()=>{
     assert.throws(()=>validate(d),/枪型/);
 });
 
-test('rear grip modifiers survive Studio round trips without a second UE grip or double counting',()=>{
+test('rear grip modifiers and all v1 layouts migrate without double counting',()=>{
     const d=base(),w=d.weapons[1];
     d.parts.find(p=>p.id==='rear-rubber').mods={kick:-11,ads:4};
     w.equipped=['grip','rear-rubber','optic37','sks-frame','ext'];
     d.weapons[0].equipped=['comp','grip'];
-    const saved=JSON.parse(JSON.stringify(gameFile(d)));
-    assert.ok(saved.parts.every(p=>p.slot!=='rearGrip'));
-    assert.deepEqual(saved.weapons[1].equipped,['grip','optic37','sks-frame','ext']);
-    assert.equal(saved.weapons[1].base.kick,.75);
-    for(const [i,x] of saved.weapons.entries())assert.deepEqual(resolve(saved,x),resolve(d,d.weapons[i]));
-    assert.deepEqual(studioFile(saved),d);
-    assert.deepEqual(studioFile(gameFile(base())),base());
+    const raw={...structuredClone(d),version:1};
+    const migrated=upgrade(raw);
+    assert.equal(migrated.version,2);
+    assert.ok(migrated.parts.some(p=>p.slot==='rearGrip'));
+    assert.deepEqual(resolve(migrated,migrated.weapons[1]),resolve(d,w));
+    const flat=legacyFlatten(structuredClone(raw));
+    assert.ok(flat.parts.every(p=>p.slot!=='rearGrip'));
+    assert.ok(flat.studioParts&&flat.studioWeapons);
+    assert.equal(flat.weapons[1].base.kick,.75);
+    assert.deepEqual(upgrade(flat),migrated);
+    const catalogOnly=base();
+    catalogOnly.version=1;
+    catalogOnly.studioParts=structuredClone(catalogOnly.parts);
+    catalogOnly.parts=catalogOnly.parts.filter(p=>p.slot!=='rearGrip');
+    assert.ok(upgrade(catalogOnly).parts.some(p=>p.slot==='rearGrip'));
+    const broken=structuredClone(raw);
+    broken.studioWeapons=structuredClone(broken.weapons);
+    assert.throws(()=>upgrade(broken));
+    const mixed=structuredClone(d);
+    mixed.studioParts=structuredClone(mixed.parts);
+    assert.throws(()=>upgrade(mixed));
 });
+
+test('generated schema matches the model source',()=>{
+    const saved=JSON.parse(fs.readFileSync(new URL('../weapon_schema.generated.json',import.meta.url)));
+    assert.deepEqual(saved,gameSchema());
+    assert.deepEqual(saved.slots,Object.keys(slots));
+    assert.equal(saved.fields.damage.whole,true);
+    assert.equal(saved.fields.speed.whole,false);
+    assert.equal(saved.limits.maxHealth,1000);
+});
+
+function legacyFlatten(source){
+    const file=structuredClone(source);
+    const rear=new Set(file.parts.filter(p=>p.slot==='rearGrip').map(p=>p.id));
+    const worn=file.weapons.some(weapon=>weapon.equipped.some(id=>rear.has(id)));
+    file.studioParts=structuredClone(source.parts);
+    file.parts=file.parts.filter(p=>!rear.has(p.id));
+    if(worn){
+        file.studioWeapons=structuredClone(source.weapons);
+        file.parts=file.parts.map(p=>({...p,mods:{}}));
+        file.weapons=source.weapons.map(weapon=>({...structuredClone(weapon),
+            base:resolve(source,weapon),equipped:weapon.equipped.filter(id=>!rear.has(id))}));
+    }
+    return file;
+}

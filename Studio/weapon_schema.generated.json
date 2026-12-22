@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "fields": {
+    "damage": {
+      "min": 1,
+      "max": 500,
+      "whole": true
+    },
+    "head": {
+      "min": 1,
+      "max": 1000,
+      "whole": true
+    },
+    "mag": {
+      "min": 1,
+      "max": 300,
+      "whole": true
+    },
+    "interval": {
+      "min": 35,
+      "max": 2000,
+      "whole": false
+    },
+    "reload": {
+      "min": 100,
+      "max": 10000,
+      "whole": false
+    },
+    "ads": {
+      "min": 50,
+      "max": 2000,
+      "whole": false
+    },
+    "kick": {
+      "min": 0,
+      "max": 10,
+      "whole": false
+    },
+    "aimKick": {
+      "min": 0,
+      "max": 10,
+      "whole": false
+    },
+    "yaw": {
+      "min": 0,
+      "max": 5,
+      "whole": false
+    },
+    "speed": {
+      "min": 100,
+      "max": 650,
+      "whole": false
+    },
+    "aimSpeed": {
+      "min": 50,
+      "max": 500,
+      "whole": false
+    },
+    "aiInterval": {
+      "min": 50,
+      "max": 3000,
+      "whole": false
+    },
+    "spread": {
+      "min": 0,
+      "max": 20,
+      "whole": false
+    },
+    "falloffStart": {
+      "min": 0,
+      "max": 89.9,
+      "whole": false
+    },
+    "falloffEnd": {
+      "min": 0.1,
+      "max": 90,
+      "whole": false
+    },
+    "retention": {
+      "min": 1,
+      "max": 100,
+      "whole": false
+    }
+  },
+  "slots": [
+    "body",
+    "muzzle",
+    "barrel",
+    "grip",
+    "rearGrip",
+    "stock",
+    "mag",
+    "optic"
+  ],
+  "visuals": {
+    "Advanced": "body",
+    "Long": "barrel",
+    "Vertical": "grip",
+    "Zoom37": "optic",
+    "Tactical": "stock",
+    "Flash": "muzzle"
+  },
+  "previews": {
+    "Brake": "muzzle",
+    "Short": "barrel",
+    "Rubber": "rearGrip",
+    "Light": "stock",
+    "Extended": "mag",
+    "Dot": "optic"
+  },
+  "limits": {
+    "maxParts": 256,
+    "maxWeapons": 128,
+    "minWeapons": 1,
+    "rangeCount": 3,
+    "maxIdLength": 48,
+    "maxNameLength": 24,
+    "minModPercent": -95,
+    "maxModPercent": 300,
+    "minHealth": 1,
+    "maxHealth": 1000,
+    "maxFileBytes": 1048576,
+    "legacyHealth": 100,
+    "legacyFalloffStart": 15,
+    "legacyFalloffEnd": 45,
+    "legacyRetention": 100
+  }
+}

@@ -85,7 +85,7 @@ void ADepotCharacter::ConfigureWeapon(){
         MaxHealth=Mode->Balance.MaxHealth;
         if(HP>0) HP=MaxHealth;
     }
-    Weapon->Configure(*Loadout,Mode->Balance,!IsPlayerControlled());
+    Weapon->Configure(Mode->Balance,!IsPlayerControlled());
     ScopePower=3;
     if(GetMesh()->GetSkeletalMeshAsset()){
         MountRifle(WorldGun,GetMesh());
@@ -202,6 +202,11 @@ void ADepotCharacter::Tick(float Dt){
     static const bool bRangeTest=FParse::Param(FCommandLine::Get(),TEXT("RangeTest"));
     static const bool bDepotTest=FParse::Param(FCommandLine::Get(),TEXT("DepotTest"));
     static const bool bStudioTest=FParse::Param(FCommandLine::Get(),TEXT("StudioTest"));
+    FString ConfigScenario;
+    if(PC && FParse::Value(FCommandLine::Get(),TEXT("ConfigTest="),ConfigScenario)){
+        extern void TickConfigTest(ADepotCharacter&,APlayerController&,const FString&);
+        TickConfigTest(*this,*PC,ConfigScenario);
+    }
     if(PC && bStudioTest){
         extern void TickStudioTest(ADepotCharacter&,APlayerController&);
         TickStudioTest(*this,*PC);

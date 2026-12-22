@@ -1,6 +1,6 @@
 import {chart,sightLine} from './curves.mjs';
 import {loadProfiles,profile} from './kit.mjs';
-import {fields,slots,keys,find,resolve,damageAt,metrics,validate,visuals,exclusive,fits,previews,family,families,platform,advanced,openSlots,switchPart,studioFile} from './model.mjs';
+import {fields,slots,keys,find,resolve,damageAt,metrics,validate,visuals,exclusive,fits,previews,family,families,platform,advanced,openSlots,switchPart,upgrade,limits,integer} from './model.mjs';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icons={
@@ -95,12 +95,12 @@ function weaponPage(){
 function params(w){
     return groups.map(([i,title,items])=>`<section class="group"><h3>${icon(i)}${title}</h3>${items.map(k=>{
         const [label,unit,lo,hi,step]=fields[k],val=w.base[k];
-        return `<div class="param"><label for="num-${k}">${label}</label><input type="range" aria-label="${label}滑块" id="bar-${k}" data-key="${k}" min="${lo}" max="${hi}" step="${step}" value="${val}" style="--pct:${100*(val-lo)/(hi-lo)}%"><input type="number" id="num-${k}" data-key="${k}" min="${lo}" max="${hi}" step="${['damage','head','mag'].includes(k)?1:'any'}" value="${val}"><span class="unit">${unit}</span></div>`;
+        return `<div class="param"><label for="num-${k}">${label}</label><input type="range" aria-label="${label}滑块" id="bar-${k}" data-key="${k}" min="${lo}" max="${hi}" step="${step}" value="${val}" style="--pct:${100*(val-lo)/(hi-lo)}%"><input type="number" id="num-${k}" data-key="${k}" min="${lo}" max="${hi}" step="${integer.includes(k)?1:'any'}" value="${val}"><span class="unit">${unit}</span></div>`;
     }).join('')}${i==='chart'?'<small>起点前伤害不变，之后线性降低。保留 100% 时全程不衰减。</small>':''}</section>`).join('')+`<div class="help">射击间隔越短，射速越快。AI 使用武器间隔与 AI 最小间隔中的较大值。水平后坐力只转动镜头，命中始终按画面中心判定。</div>`;
 }
 function delta(k,diff){
     if(!diff)return '';
-    const good=['damage','head','mag','speed','aimSpeed','falloffStart','falloffEnd','retention'].includes(k)?diff>0:diff<0;
+    const good=[...integer,'speed','aimSpeed','falloffStart','falloffEnd','retention'].includes(k)?diff>0:diff<0;
     return `<span class="${good?'pos':'neg'}">${diff>0?'+':''}${digits(diff)}</span>`;
 }
 function preview(){
@@ -239,7 +239,7 @@ function weaponForm(action,category=family(gun())){
     const w=gun(),editing=action==='rename';
     const templates=defaultData.weapons.filter(x=>family(x)===category);
     const choose=action==='newGun'?'<label>原厂枪身<select id="template">'+options(Object.fromEntries(templates.map(x=>[x.id,x.name])),platform(w))+'</select></label>':'';
-    if(!editing&&data.weapons.length>=128)return toast('武器库最多 128 把');
+    if(!editing&&data.weapons.length>=limits.maxWeapons)return toast('武器库最多 '+limits.maxWeapons+' 把');
     modal(editing?'重命名':action==='copy'?'复制武器':'新增武器',nameBox(editing?w.name:action==='copy'?(w.name.slice(0,20)+' 副本'):'')+choose+
         (!editing?'<small>创建后前往「游戏分配」绑定测试场快捷键。</small>':''),()=>{
         const name=getName();
@@ -269,7 +269,7 @@ function addMod(key='',value=0){
 }
 function partForm(part,copy=false){
     const editing=part&&!copy;
-    if(!editing&&data.parts.length>=256)return toast('配件库最多 256 个');
+    if(!editing&&data.parts.length>=limits.maxParts)return toast('配件库最多 '+limits.maxParts+' 个');
     modal(editing?'编辑配件':'新增配件',nameBox(copy?part.name.slice(0,20)+' 副本':part?.name||'')+
     `<label>安装槽位<select id="partSlot" ${editing?'disabled':''}>${options(slots,part?.slot||'muzzle')}</select></label>
     <label>配件外观<select id="partVisual"></select></label>
@@ -299,7 +299,7 @@ function partForm(part,copy=false){
     if(part)Object.entries(part.mods).forEach(([k,v])=>addMod(k,v));else addMod('kick',-10);
 }
 function loadDraft(d){
-    d=studioFile(d);
+    d=upgrade(d);
     change(()=>{data=clone(d);selected=data.range[0];page='gun';tab='base'});
     toast('已载入草稿，保存后生效');
 }
@@ -380,7 +380,7 @@ $('upload').onchange=async e=>{
     const file=e.target.files[0];e.target.value='';
     if(!file)return;
     try{
-        if(file.size>1048576)throw Error('文件不能超过 1 MB');
+        if(file.size>limits.maxFileBytes)throw Error('文件不能超过 1 MB');
         loadDraft(JSON.parse((await file.text()).replace(/^\uFEFF/,'')));
     }catch(err){notice('导入失败，'+err.message)}
 };

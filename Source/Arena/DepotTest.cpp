@@ -13,6 +13,7 @@
 void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished){
     static int32 Frame=0;
     static bool Restart=false;
+    static TWeakObjectPtr<ADepotCharacter> TestAlly;
     auto Key=[&](FKey K,bool Down){
         PC.InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),K,
             Down?IE_Pressed:IE_Released,Down?1.f:0.f,false,FPlatformTime::Cycles64()));
@@ -104,7 +105,15 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished
             const FVector Ray=(Impact.TraceEnd-Impact.TraceStart).GetSafeNormal();
             UE_LOG(LogTemp,Display,TEXT("DepotTest over cover ray %.3f blocked near %d"),Ray.Z,Impact.bBlockingHit && Impact.Distance<100);
             ensureAlways(Ray.Z>.65 && (!Impact.bBlockingHit || Impact.Distance>100));
-            auto TestBot=Player.GetWorld()->GetAuthGameMode<AYardMode>()->Fighters[1];
+            TestAlly=nullptr;
+            for(auto Candidate:Player.GetWorld()->GetAuthGameMode<AYardMode>()->Fighters)
+                if(Candidate && !Candidate->IsPlayerControlled() && Candidate->Team()==Player.Team() && Candidate->HP>0){
+                    TestAlly=Candidate;
+                    break;
+                }
+            auto TestBot=TestAlly.Get();
+            ensureAlways(TestBot);
+            if(!TestBot) break;
             TestBot->Shield=5;
             TestBot->GetController()->StopMovement();
             TestBot->GetController()->SetActorTickEnabled(false);
@@ -115,9 +124,10 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished
             break;
         }
         case 285:{
-            auto TestBot=Player.GetWorld()->GetAuthGameMode<AYardMode>()->Fighters[1];
-            ensureAlways(TestBot->LowReady>.99f && TestBot->GetMesh()->IsA<UDepotBodyMesh>());
-            UE_LOG(LogTemp,Display,TEXT("DepotTest third person %.2f mesh %d"),TestBot->LowReady,TestBot->GetMesh()->IsA<UDepotBodyMesh>());
+            auto TestBot=TestAlly.Get();
+            ensureAlways(TestBot && TestBot->LowReady>.99f && TestBot->GetMesh()->IsA<UDepotBodyMesh>());
+            UE_LOG(LogTemp,Display,TEXT("DepotTest third person %.2f mesh %d"),
+                TestBot?TestBot->LowReady:0.f,TestBot&&TestBot->GetMesh()->IsA<UDepotBodyMesh>());
             FScreenshotRequest::RequestScreenshot(false);
             break;
         }

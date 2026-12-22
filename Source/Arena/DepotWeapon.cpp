@@ -1,132 +1,281 @@
 #include "DepotWeapon.h"
-#include "DepotCharacter.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonSerializer.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 
 namespace {
-struct FField { const TCHAR* Id; double Min,Max; bool Whole=false; };
-// Same wire units as Studio. Percentages are additive. Round once, after stacking.
-constexpr FField Fields[]={
-    {TEXT("damage"),1,500,true},{TEXT("head"),1,1000,true},{TEXT("mag"),1,300,true},
-    {TEXT("interval"),35,2000},{TEXT("reload"),100,10000},{TEXT("ads"),50,2000},
-    {TEXT("kick"),0,10},{TEXT("aimKick"),0,10},{TEXT("yaw"),0,5},
-    {TEXT("speed"),100,650},{TEXT("aimSpeed"),50,500},
-    {TEXT("aiInterval"),50,3000},{TEXT("spread"),0,20},
-    {TEXT("falloffStart"),0,89.9},{TEXT("falloffEnd"),.1,90},{TEXT("retention"),1,100}
+struct FFieldRule { FString Id; double Min=0,Max=0; bool Whole=false; };
+struct FLimits {
+    int32 MaxParts=0,MaxWeapons=0,MinWeapons=0,RangeCount=0;
+    int32 MaxIdLength=0,MaxNameLength=0,MinHealth=0,MaxHealth=0;
+    double MinModPercent=0,MaxModPercent=0;
+    int64 MaxFileBytes=0;
+    int32 LegacyHealth=0;
+    double LegacyFalloffStart=0,LegacyFalloffEnd=0,LegacyRetention=0;
+};
+struct FSchema {
+    TArray<FFieldRule> Fields;
+    TMap<FString,FFieldRule> RulesById;
+    TSet<FString> Slots;
+    TMap<FString,FString> VisualSlots;
+    TMap<FString,FString> PreviewSlots;
+    FLimits Limits;
 };
 using FObject=TSharedPtr<FJsonObject>;
 struct FPart { FString Slot; FObject Mods; FString Visual; };
-const TMap<FString,FString> Fit={
-    {TEXT("Advanced"),TEXT("body")},{TEXT("Long"),TEXT("barrel")},
-    {TEXT("Vertical"),TEXT("grip")},{TEXT("Flash"),TEXT("muzzle")},
-    {TEXT("Tactical"),TEXT("stock")},{TEXT("Zoom37"),TEXT("optic")}
-};
 
-bool Identity(const FObject& Obj,FString& Id,FString& Name){
-    if(!Obj || !Obj->TryGetStringField(TEXT("id"),Id) || Id.IsEmpty() || Id.Len()>48 ||
-       !Obj->TryGetStringField(TEXT("name"),Name) || Name.TrimStartAndEnd().IsEmpty() || Name.Len()>24) return false;
+bool ReadNumber(const FObject& Obj,const TCHAR* Key,double& Value){
+    // UE's TryGetNumber coerces numeric strings; match Studio's strict JSON number type.
+    return Obj && Obj->HasTypedField<EJson::Number>(Key) && Obj->TryGetNumberField(Key,Value) && FMath::IsFinite(Value);
+}
+
+bool ReadNumber(const FObject& Obj,const FString& Key,double& Value){
+    return Obj && Obj->HasTypedField<EJson::Number>(Key) && Obj->TryGetNumberField(Key,Value) && FMath::IsFinite(Value);
+}
+
+bool ReadInteger(const FObject& Obj,const TCHAR* Key,int32& Value){
+    double Raw;
+    if(!ReadNumber(Obj,Key,Raw) || FMath::RoundToDouble(Raw)!=Raw) return false;
+    Value=int32(Raw);
+    return true;
+}
+
+bool ReadFileBytes(const FObject& Obj,const TCHAR* Key,int64& Value){
+    double Raw;
+    if(!ReadNumber(Obj,Key,Raw) || FMath::RoundToDouble(Raw)!=Raw) return false;
+    Value=int64(Raw);
+    return true;
+}
+
+bool ReadFile(const FString& Path,FObject& Out){
+    FString Json;
+    return FFileHelper::LoadFileToString(Json,*Path) &&
+        FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Out) && Out.IsValid();
+}
+
+bool ReadSchema(FSchema& Out){
+    FObject Root;
+    if(!ReadFile(FPaths::ProjectDir()/TEXT("Studio/weapon_schema.generated.json"),Root)) return false;
+    double SchemaVersion;
+    if(!ReadNumber(Root,TEXT("schemaVersion"),SchemaVersion) || SchemaVersion!=1) return false;
+    const FObject* FieldsPtr=nullptr,*VisualsPtr=nullptr,*PreviewsPtr=nullptr,*LimitsPtr=nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* SlotValues=nullptr;
+    if(!Root->TryGetObjectField(TEXT("fields"),FieldsPtr) ||
+       !Root->TryGetArrayField(TEXT("slots"),SlotValues) ||
+       !Root->TryGetObjectField(TEXT("visuals"),VisualsPtr) ||
+       !Root->TryGetObjectField(TEXT("previews"),PreviewsPtr) ||
+       !Root->TryGetObjectField(TEXT("limits"),LimitsPtr)) return false;
+    const FObject& Fields=*FieldsPtr;
+    for(auto& Pair:Fields->Values){
+        if(Pair.Value->Type!=EJson::Object) return false;
+        const FObject& RuleObj=Pair.Value->AsObject();
+        FFieldRule Rule;
+        bool Whole;
+        Rule.Id=FString(Pair.Key);
+        if(Rule.Id.IsEmpty() || !ReadNumber(RuleObj,TEXT("min"),Rule.Min) ||
+           !ReadNumber(RuleObj,TEXT("max"),Rule.Max) || Rule.Min>Rule.Max ||
+           !RuleObj->TryGetBoolField(TEXT("whole"),Whole) || Out.RulesById.Contains(Rule.Id)) return false;
+        Rule.Whole=Whole;
+        Out.Fields.Add(Rule);
+        Out.RulesById.Add(Rule.Id,Rule);
+    }
+    if(Out.Fields.IsEmpty()) return false;
+    for(auto& Value:*SlotValues){
+        FString Slot;
+        if(!Value->TryGetString(Slot) || Slot.IsEmpty() || Out.Slots.Contains(Slot)) return false;
+        Out.Slots.Add(Slot);
+    }
+    if(Out.Slots.IsEmpty()) return false;
+    const FObject& Visuals=*VisualsPtr;
+    for(auto& Pair:Visuals->Values){
+        FString Slot;
+        if(!Pair.Value->TryGetString(Slot) || !Out.Slots.Contains(Slot)) return false;
+        Out.VisualSlots.Add(FString(Pair.Key),Slot);
+    }
+    const FObject& Previews=*PreviewsPtr;
+    for(auto& Pair:Previews->Values){
+        FString Slot;
+        if(!Pair.Value->TryGetString(Slot) || !Out.Slots.Contains(Slot)) return false;
+        Out.PreviewSlots.Add(FString(Pair.Key),Slot);
+    }
+    const FObject& LimitObj=*LimitsPtr;
+    FLimits& Limits=Out.Limits;
+    if(!ReadInteger(LimitObj,TEXT("maxParts"),Limits.MaxParts) ||
+       !ReadInteger(LimitObj,TEXT("maxWeapons"),Limits.MaxWeapons) ||
+       !ReadInteger(LimitObj,TEXT("minWeapons"),Limits.MinWeapons) ||
+       !ReadInteger(LimitObj,TEXT("rangeCount"),Limits.RangeCount) ||
+       !ReadInteger(LimitObj,TEXT("maxIdLength"),Limits.MaxIdLength) ||
+       !ReadInteger(LimitObj,TEXT("maxNameLength"),Limits.MaxNameLength) ||
+       !ReadNumber(LimitObj,TEXT("minModPercent"),Limits.MinModPercent) ||
+       !ReadNumber(LimitObj,TEXT("maxModPercent"),Limits.MaxModPercent) ||
+       !ReadInteger(LimitObj,TEXT("minHealth"),Limits.MinHealth) ||
+       !ReadInteger(LimitObj,TEXT("maxHealth"),Limits.MaxHealth) ||
+       !ReadFileBytes(LimitObj,TEXT("maxFileBytes"),Limits.MaxFileBytes) ||
+       !ReadInteger(LimitObj,TEXT("legacyHealth"),Limits.LegacyHealth) ||
+       !ReadNumber(LimitObj,TEXT("legacyFalloffStart"),Limits.LegacyFalloffStart) ||
+       !ReadNumber(LimitObj,TEXT("legacyFalloffEnd"),Limits.LegacyFalloffEnd) ||
+       !ReadNumber(LimitObj,TEXT("legacyRetention"),Limits.LegacyRetention)) return false;
+    if(Limits.MaxParts<=0 || Limits.MaxWeapons<=0 || Limits.MinWeapons<=0 || Limits.RangeCount<=0 ||
+       Limits.MaxIdLength<=0 || Limits.MaxNameLength<=0 || Limits.MinModPercent>=Limits.MaxModPercent ||
+       Limits.MinHealth<=0 || Limits.MinHealth>Limits.MaxHealth || Limits.MaxFileBytes<=0 ||
+       Limits.LegacyHealth<=0 || Limits.LegacyFalloffStart>=Limits.LegacyFalloffEnd) return false;
+    return true;
+}
+
+bool Identity(const FObject& Obj,const FSchema& Schema,FString& Id,FString& Name){
+    if(!Obj || !Obj->TryGetStringField(TEXT("id"),Id) || Id.IsEmpty() || Id.Len()>Schema.Limits.MaxIdLength ||
+       !Obj->TryGetStringField(TEXT("name"),Name) || Name.TrimStartAndEnd().IsEmpty() ||
+       Name.Len()>Schema.Limits.MaxNameLength) return false;
     for(auto C:Id) if(!(FChar::IsAlnum(C) || C=='_' || C=='-') || C>127) return false;
     return true;
 }
 
-bool Parse(const FObject& Root,FDepotBalance& Out){
-    const TArray<TSharedPtr<FJsonValue>> *Parts,*Guns,*Slots;
+bool Parse(const FObject& Root,const FSchema& Schema,FDepotBalance& Out){
     double Version;
-    if(!Root || !Root->TryGetNumberField(TEXT("version"),Version) || Version!=1 ||
-       !Root->TryGetArrayField(TEXT("parts"),Parts) || Parts->Num()>256 ||
-       !Root->TryGetArrayField(TEXT("weapons"),Guns) || Guns->Num()>128 ||
-       !Root->TryGetArrayField(TEXT("range"),Slots) || Slots->Num()!=3 ||
-       !Root->TryGetStringField(TEXT("match"),Out.Match) || !Root->TryGetStringField(TEXT("bot"),Out.Bot)) return false;
+    const TArray<TSharedPtr<FJsonValue>> *Parts=nullptr,*Guns=nullptr,*Ranges=nullptr;
+    if(!Root || !ReadNumber(Root,TEXT("version"),Version) || (Version!=1 && Version!=2) ||
+       !Root->TryGetArrayField(TEXT("parts"),Parts) ||
+       !Root->TryGetArrayField(TEXT("weapons"),Guns) ||
+       !Root->TryGetArrayField(TEXT("range"),Ranges) ||
+       !Root->TryGetStringField(TEXT("match"),Out.Match) ||
+       !Root->TryGetStringField(TEXT("bot"),Out.Bot)) return false;
+    if(Version==1){
+        const bool HasStudioParts=Root->HasField(TEXT("studioParts"));
+        const bool HasStudioWeapons=Root->HasField(TEXT("studioWeapons"));
+        if(HasStudioWeapons && !HasStudioParts) return false;
+        if(HasStudioParts){
+            const TArray<TSharedPtr<FJsonValue>>* StudioParts=nullptr;
+            if(!Root->TryGetArrayField(TEXT("studioParts"),StudioParts)) return false;
+            Parts=StudioParts;
+            if(HasStudioWeapons){
+                const TArray<TSharedPtr<FJsonValue>>* StudioWeapons=nullptr;
+                if(!Root->TryGetArrayField(TEXT("studioWeapons"),StudioWeapons)) return false;
+                Guns=StudioWeapons;
+            }
+        }
+    }else if(Root->HasField(TEXT("studioParts")) || Root->HasField(TEXT("studioWeapons"))) return false;
+    if(Parts->Num()>Schema.Limits.MaxParts || Guns->Num()>Schema.Limits.MaxWeapons ||
+       Guns->Num()<Schema.Limits.MinWeapons || Ranges->Num()!=Schema.Limits.RangeCount) return false;
     if(Root->HasField(TEXT("maxHealth"))){
         double HP;
-        if(!Root->HasTypedField<EJson::Number>(TEXT("maxHealth")) ||
-           !Root->TryGetNumberField(TEXT("maxHealth"),HP) || !FMath::IsFinite(HP) ||
-           HP<1 || HP>1000 || FMath::RoundToDouble(HP)!=HP) return false;
+        if(!Root->HasTypedField<EJson::Number>(TEXT("maxHealth")) || !Root->TryGetNumberField(TEXT("maxHealth"),HP) ||
+           !FMath::IsFinite(HP) || HP<Schema.Limits.MinHealth || HP>Schema.Limits.MaxHealth ||
+           FMath::RoundToDouble(HP)!=HP) return false;
         Out.MaxHealth=int32(HP);
-    }
+    }else if(Version==1) Out.MaxHealth=Schema.Limits.LegacyHealth;
+    else return false;
+    const TCHAR* RequiredFields[]={
+        TEXT("damage"),TEXT("head"),TEXT("mag"),TEXT("interval"),TEXT("reload"),TEXT("ads"),
+        TEXT("kick"),TEXT("aimKick"),TEXT("yaw"),TEXT("speed"),TEXT("aimSpeed"),
+        TEXT("aiInterval"),TEXT("spread"),TEXT("falloffStart"),TEXT("falloffEnd"),TEXT("retention")
+    };
+    if(Schema.Fields.Num()!=UE_ARRAY_COUNT(RequiredFields)) return false;
+    for(auto Id:RequiredFields) if(!Schema.RulesById.Contains(Id)) return false;
     TMap<FString,FPart> Catalog;
     for(auto& Value:*Parts){
         if(Value->Type!=EJson::Object) return false;
-        auto Part=Value->AsObject();
-        FString Id,Name,Slot;
-        const FObject* Mods;
-        if(!Identity(Part,Id,Name) || Catalog.Contains(Id) || !Part->TryGetStringField(TEXT("slot"),Slot) ||
-           !(Slot=="body" || Slot=="muzzle" || Slot=="barrel" || Slot=="grip" || Slot=="stock" || Slot=="mag" || Slot=="optic") ||
+        const FObject& Part=Value->AsObject();
+        FString Id,Name,Slot,Visual,Preview;
+        const FObject* Mods=nullptr;
+        if(!Identity(Part,Schema,Id,Name) || Catalog.Contains(Id) ||
+           !Part->TryGetStringField(TEXT("slot"),Slot) || !Schema.Slots.Contains(Slot) ||
            !Part->TryGetObjectField(TEXT("mods"),Mods)) return false;
         for(auto& Pair:(*Mods)->Values){
-            bool Known=false;
-            for(auto& Field:Fields) if(Pair.Key==Field.Id) Known=true;
-            if(!Known || Pair.Value->Type!=EJson::Number) return false;
-            const double P=Pair.Value->AsNumber();
-            if(!FMath::IsFinite(P) || P< -95 || P>300) return false;
+            const FFieldRule* Rule=Schema.RulesById.Find(FString(Pair.Key));
+            double Percent;
+            if(!Rule || Pair.Value->Type!=EJson::Number || !ReadNumber(*Mods,FString(Pair.Key),Percent) ||
+               Percent<Schema.Limits.MinModPercent || Percent>Schema.Limits.MaxModPercent) return false;
         }
-        FString Visual;
         if(Part->HasField(TEXT("visual")) && !Part->TryGetStringField(TEXT("visual"),Visual)) return false;
-        if(!Visual.IsEmpty() && Fit.FindRef(Visual)!=Slot) return false;
+        if(Part->HasField(TEXT("preview")) && !Part->TryGetStringField(TEXT("preview"),Preview)) return false;
+        if(!Visual.IsEmpty() && Schema.VisualSlots.FindRef(Visual)!=Slot) return false;
+        if(Part->HasField(TEXT("preview"))){
+            if(Preview.IsEmpty() || !Visual.IsEmpty() || Schema.PreviewSlots.FindRef(Preview)!=Slot) return false;
+        }
+        if(Slot==TEXT("body") && Visual!=TEXT("Advanced")) return false;
         Catalog.Add(Id,FPart{Slot,*Mods,Visual});
     }
     for(auto& Value:*Guns){
         if(Value->Type!=EJson::Object) return false;
-        auto Gun=Value->AsObject();
+        const FObject& Gun=Value->AsObject();
+        FString Id,Model;
+        const FObject* Base=nullptr;
+        const TArray<TSharedPtr<FJsonValue>>* Equipped=nullptr;
         FDepotStats S;
-        FString Id;
-        const FObject* Base;
-        const TArray<TSharedPtr<FJsonValue>>* Equipped;
-        if(!Identity(Gun,Id,S.Name) || Out.Weapons.Contains(Id) || !Gun->TryGetObjectField(TEXT("base"),Base) ||
+        if(!Identity(Gun,Schema,Id,S.Name) || Out.Weapons.Contains(Id) ||
+           !Gun->TryGetObjectField(TEXT("base"),Base) ||
            !Gun->TryGetArrayField(TEXT("equipped"),Equipped)) return false;
-        // Version 1 profiles predating distance tuning omit the entire trio.
-        if((*Base)->Values.Num()==UE_ARRAY_COUNT(Fields)-3 && !(*Base)->HasField(TEXT("falloffStart")) &&
-           !(*Base)->HasField(TEXT("falloffEnd")) && !(*Base)->HasField(TEXT("retention"))){
-            (*Base)->SetNumberField(TEXT("falloffStart"),S.FalloffStart);
-            (*Base)->SetNumberField(TEXT("falloffEnd"),S.FalloffEnd);
-            (*Base)->SetNumberField(TEXT("retention"),S.Retention);
+        if(Gun->HasField(TEXT("model")) &&
+           (!Gun->TryGetStringField(TEXT("model"),Model) || (Model!=TEXT("sks") && Model!=TEXT("rifle")))) return false;
+        S.Marksman=Model==TEXT("sks");
+        if(((Id==TEXT("standard") || Id==TEXT("heavy")) && S.Marksman) || (Id==TEXT("sks") && !S.Marksman)) return false;
+        FObject EffectiveBase=MakeShared<FJsonObject>();
+        EffectiveBase->Values=(*Base)->Values;
+        if(Version==1 && EffectiveBase->Values.Num()==Schema.Fields.Num()-3 &&
+           !EffectiveBase->HasField(TEXT("falloffStart")) && !EffectiveBase->HasField(TEXT("falloffEnd")) &&
+           !EffectiveBase->HasField(TEXT("retention"))){
+            EffectiveBase->SetNumberField(TEXT("falloffStart"),Schema.Limits.LegacyFalloffStart);
+            EffectiveBase->SetNumberField(TEXT("falloffEnd"),Schema.Limits.LegacyFalloffEnd);
+            EffectiveBase->SetNumberField(TEXT("retention"),Schema.Limits.LegacyRetention);
         }
-        if((*Base)->Values.Num()!=UE_ARRAY_COUNT(Fields)) return false;
-        FString Model;
-        if(Gun->HasField(TEXT("model")) && (!Gun->TryGetStringField(TEXT("model"),Model) ||
-           (Model!="sks" && Model!="rifle"))) return false;
-        S.Marksman=Model=="sks";
+        if(EffectiveBase->Values.Num()!=Schema.Fields.Num()) return false;
         TSet<FString> Used;
         TArray<FObject> Mods;
+        bool Advanced=false, LockedPart=false;
         for(auto& Item:*Equipped){
             FString Key;
             if(!Item->TryGetString(Key)) return false;
-            const auto Part=Catalog.Find(Key);
+            const FPart* Part=Catalog.Find(Key);
             if(!Part || Used.Contains(Part->Slot)) return false;
-            if(!S.Marksman && (Part->Slot=="body" || Part->Visual=="Long")) return false;
+            if(!S.Marksman && (Part->Slot==TEXT("body") || Part->Visual==TEXT("Long"))) return false;
             if(!Part->Visual.IsEmpty()) S.Parts.Add(FName(*Part->Visual));
+            if(Part->Slot==TEXT("body") && Part->Visual==TEXT("Advanced")) Advanced=true;
+            if(Part->Slot!=TEXT("body") && Part->Slot!=TEXT("muzzle") && Part->Slot!=TEXT("optic")) LockedPart=true;
             Used.Add(Part->Slot);
             Mods.Add(Part->Mods);
         }
-        double V[UE_ARRAY_COUNT(Fields)];
-        int32 I=0;
-        for(auto& Field:Fields){
+        if(S.Marksman && !Advanced && LockedPart) return false;
+        TMap<FString,double> Values;
+        for(auto& Rule:Schema.Fields){
             double Raw,Sum=0;
-            if(!(*Base)->HasTypedField<EJson::Number>(Field.Id) || !(*Base)->TryGetNumberField(Field.Id,Raw) ||
-               !FMath::IsFinite(Raw) || Raw<Field.Min || Raw>Field.Max ||
-               (Field.Whole && FMath::RoundToDouble(Raw)!=Raw)) return false;
-            for(auto& M:Mods){
+            if(!EffectiveBase->HasTypedField<EJson::Number>(Rule.Id) ||
+               !ReadNumber(EffectiveBase,Rule.Id,Raw)) return false;
+            if(Raw<Rule.Min || Raw>Rule.Max || (Rule.Whole && FMath::RoundToDouble(Raw)!=Raw)) return false;
+            for(auto& ModsEntry:Mods){
                 double Percent;
-                if(M->TryGetNumberField(Field.Id,Percent)) Sum+=Percent;
+                if(ModsEntry->TryGetNumberField(Rule.Id,Percent)) Sum+=Percent;
             }
             double Result=Raw*(1.+Sum*.01);
-            Result=FMath::FloorToDouble(Result*(Field.Whole?1.:1000.)+.500000001)/(Field.Whole?1.:1000.);
-            if(Result<Field.Min || Result>Field.Max) return false;
-            V[I++]=Result;
+            Result=FMath::FloorToDouble(Result*(Rule.Whole?1.:1000.)+.500000001)/(Rule.Whole?1.:1000.);
+            if(Result<Rule.Min || Result>Rule.Max) return false;
+            Values.Add(Rule.Id,Result);
         }
-        S.Damage=int32(V[0]); S.HeadDamage=int32(V[1]); S.Magazine=int32(V[2]);
-        S.Interval=V[3]*.001; S.ReloadTime=V[4]*.001; S.AdsTime=V[5]*.001;
-        S.Kick=V[6]; S.AimKick=V[7]; S.Yaw=V[8]; S.Speed=V[9]; S.AimSpeed=V[10];
-        S.AIInterval=V[11]*.001; S.Spread=V[12];
-        S.FalloffStart=V[13]; S.FalloffEnd=V[14]; S.Retention=V[15];
-        if(S.FalloffStart>=S.FalloffEnd ||
-           (*Base)->GetNumberField(TEXT("falloffStart"))>=(*Base)->GetNumberField(TEXT("falloffEnd"))) return false;
+        const double FalloffStart=Values.FindChecked(TEXT("falloffStart"));
+        const double FalloffEnd=Values.FindChecked(TEXT("falloffEnd"));
+        if(FalloffStart>=FalloffEnd ||
+           EffectiveBase->GetNumberField(TEXT("falloffStart"))>=EffectiveBase->GetNumberField(TEXT("falloffEnd"))) return false;
+        S.Damage=int32(Values.FindChecked(TEXT("damage")));
+        S.HeadDamage=int32(Values.FindChecked(TEXT("head")));
+        S.Magazine=int32(Values.FindChecked(TEXT("mag")));
+        S.Interval=Values.FindChecked(TEXT("interval"))*.001;
+        S.ReloadTime=Values.FindChecked(TEXT("reload"))*.001;
+        S.AdsTime=Values.FindChecked(TEXT("ads"))*.001;
+        S.Kick=Values.FindChecked(TEXT("kick"));
+        S.AimKick=Values.FindChecked(TEXT("aimKick"));
+        S.Yaw=Values.FindChecked(TEXT("yaw"));
+        S.Speed=Values.FindChecked(TEXT("speed"));
+        S.AimSpeed=Values.FindChecked(TEXT("aimSpeed"));
+        S.AIInterval=Values.FindChecked(TEXT("aiInterval"))*.001;
+        S.Spread=Values.FindChecked(TEXT("spread"));
+        S.FalloffStart=FalloffStart;
+        S.FalloffEnd=FalloffEnd;
+        S.Retention=Values.FindChecked(TEXT("retention"));
         Out.Weapons.Add(Id,S);
     }
-    for(auto& V:*Slots){
+    for(auto& Value:*Ranges){
         FString Id;
-        if(!V->TryGetString(Id) || !Out.Weapons.Contains(Id)) return false;
+        if(!Value->TryGetString(Id) || !Out.Weapons.Contains(Id)) return false;
         Out.Range.Add(Id);
     }
     return Out.Weapons.Contains(Out.Match) && Out.Weapons.Contains(Out.Bot);
@@ -142,12 +291,15 @@ int32 FDepotStats::DamageAt(double Meters,bool Head) const {
 }
 
 bool FDepotBalance::Read(const FString& Path){
+    FSchema Schema;
     FString Json;
     FObject Root;
     FDepotBalance Next;
-    if(IFileManager::Get().FileSize(*Path)>1024*1024 ||
+    if(!ReadSchema(Schema) ||
+       IFileManager::Get().FileSize(*Path)>Schema.Limits.MaxFileBytes ||
        !FFileHelper::LoadFileToString(Json,*Path) ||
-       !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Root) || !Parse(Root,Next)) return false;
+       !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Root) ||
+       !Parse(Root,Schema,Next)) return false;
     *this=MoveTemp(Next);
     return true;
 }
@@ -156,24 +308,12 @@ const FDepotStats* FDepotBalance::Find(int32 Slot,bool AI) const {
     return Weapons.Find(AI?Bot:Range.IsValidIndex(Slot)?Range[Slot]:Match);
 }
 
-void UDepotWeapon::Configure(const UDepotLoadout& Data,const FDepotBalance& Balance,bool AI){
+void UDepotWeapon::Configure(const FDepotBalance& Balance,bool AI){
     Clock={};
     if(auto Entry=Balance.Find(Slot,AI)){
         Stats=*Entry;
         return;
     }
     Stats={};
-    Stats.Marksman=Data.Marksman;
-    Stats.Name=Data.Marksman?TEXT("SKS 射手步枪"):Slot==2?TEXT("重型"):TEXT("标准");
-    if(Data.Marksman){
-        Stats.Parts={TEXT("Advanced"),TEXT("Long"),TEXT("Vertical"),TEXT("Tactical"),TEXT("Flash"),TEXT("Zoom37")};
-        Stats.Kick=.86; Stats.AimKick=.48; Stats.Yaw=.14;
-        Stats.Speed=360; Stats.AimSpeed=190; Stats.AIInterval=.4; Stats.Spread=1.421;
-    }
-    Stats.Damage=Data.Damage;
-    Stats.HeadDamage=Data.HeadDamage;
-    Stats.Magazine=Data.Magazine;
-    Stats.Interval=Data.Interval;
-    Stats.ReloadTime=Data.ReloadTime;
-    Stats.AdsTime=Data.RaiseToAimSeconds;
+    UE_LOG(LogTemp,Error,TEXT("Depot weapon config missing for slot %d"),Slot);
 }

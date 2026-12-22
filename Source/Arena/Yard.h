@@ -43,7 +43,13 @@ class AYardMode : public AGameModeBase {
 public:
     AYardMode();
     FDepotBalance Balance;
+    FString BalanceNotice;
+    double BalanceNoticeUntil=0;
     bool ReadBalance();
+#if WITH_EDITOR
+    bool ReadBalanceFromPath(const FString& Path);
+#endif
+    bool IsBalanceFatal() const { return bBalanceFatal; }
     virtual void InitGame(const FString& Map,const FString& Options,FString& Error) override;
     UPROPERTY(EditDefaultsOnly,Category="Rules",meta=(ClampMin=1,ClampMax=16)) int32 TeamSize=5;
     UPROPERTY(EditDefaultsOnly,Category="Rules",meta=(ClampMin=1)) int32 KillLimit=100;
@@ -57,7 +63,12 @@ public:
     ADepotCharacter* AddBot(int32 Team,const FTransform& Spawn);
     ADepotStart* PickStart(int32 Team, bool Advance);
 private:
+    bool bBalanceFatal=false;
     int32 NextStart[2]={0,0};
+    FString FactoryBalancePath() const;
+    FString PersonalBalancePath() const;
+    bool ReadBalanceFile(const FString& Path);
+    void LoadStartupBalance();
 };
 
 UCLASS()

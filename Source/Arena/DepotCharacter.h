@@ -29,7 +29,6 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> Rifle;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<UMaterialInterface> RifleFinish;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<UDepotArsenal> Arsenal;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") bool Marksman=false;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FName Grip="HandGrip_R";
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FName HideBone="neck_01";
 
@@ -43,7 +42,6 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight") FVector HipWindow={32,9.6,.9};
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight") FRotator HipAngles={-1,-6,-3};
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight",meta=(ClampMin=12)) float SightDistance=20.f;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight",meta=(ClampMin=.05)) float RaiseToAimSeconds=.205f;
     // Distances are measured along the unmodified centre of the camera view, in cm.
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Low Ready",meta=(ClampMin=1)) float LowerStart=105.f;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Low Ready",meta=(ClampMin=0)) float LowerFull=52.f;
@@ -55,11 +53,6 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Animation") TObjectPtr<UAnimSequence> Walk;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Animation") TObjectPtr<UAnimSequence> Run;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Animation") TObjectPtr<UAnimSequence> ReloadClip;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Weapon",meta=(ClampMin=1)) int32 Magazine=30;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Weapon",meta=(ClampMin=1)) int32 Damage=36;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Weapon",meta=(ClampMin=1)) int32 HeadDamage=110;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Weapon",meta=(ClampMin=0.03)) float Interval=.095f;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Weapon",meta=(ClampMin=0.1)) float ReloadTime=1.65f;
 };
 
 UCLASS()
@@ -88,7 +81,7 @@ public:
     UPROPERTY(EditDefaultsOnly,Category="Movement",meta=(ClampMin=100)) float SprintSpeed=650;
     UPROPERTY(EditDefaultsOnly,Category="Movement",meta=(ClampMin=0.1)) float SlideDuration=.58f;
     UPROPERTY(EditDefaultsOnly,Category="Movement",meta=(ClampMin=100)) float SlideSpeed=850;
-    UPROPERTY(BlueprintReadOnly,Category="Depot") int32 MaxHealth=100;
+    UPROPERTY(BlueprintReadOnly,Category="Depot") int32 MaxHealth=0;
     UPROPERTY(BlueprintReadOnly,Category="Depot") int32 HP=0;
     UPROPERTY(BlueprintReadOnly,Category="Depot") int32 Ammo=0;
     UPROPERTY(BlueprintReadOnly,Category="Depot") float Reload=0;
