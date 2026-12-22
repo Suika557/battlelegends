@@ -4,9 +4,9 @@
 
 | 编号 | 工作 | 本次状态 |
 |---|---|---|
-| DOC-ART | Codex 美术盘点 | 已完成静态核对，未做实机验收 |
-| DOC-DES | Antigravity 策划资料 | 待接手 |
-| DOC-DEV | DSH 程序资料 | 待接手 |
+| DOC-ART | Codex-Art 美术盘点 | 已完成静态核对，未做实机验收 |
+| DOC-DES | Codex-Design 策划资料 | 进度见策划索引 |
+| DOC-DEV | DeepSeek 程序资料 | 进度见程序索引 |
 
 ## 文件占用
 

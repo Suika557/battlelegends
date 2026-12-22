@@ -4,22 +4,24 @@
 
 **UE 程序工作必读**　参与开发、代码审查、调优或程序资料整理前，完整阅读 [UE 程序与协作规范](Docs/Programming/UE_CODING_STANDARDS.md)。已读过旧入口的 AI 补读规范，并复核手头任务的操作权限与交付要求。
 
+先按制作人的指派确认当前岗位。Codex-Art 负责总美术与程序调优，Codex-Design 负责策划，DeepSeek（DSH）负责基础代码。跨任务移交请读[协作与交接](Docs/Collaboration/README.md)。
+
 ## 选入口
 
 | 你要做什么 | 先读 | 由谁维护 |
 |---|---|---|
-| 查项目规则与岗位分工 | [AGENTS.md](AGENTS.md) | Codex |
-| 查运行、配置与验证方法 | [README.md](README.md) | Codex |
+| 查项目规则与岗位分工 | [AGENTS.md](AGENTS.md) | Codex-Art |
+| 查运行、配置与验证方法 | [README.md](README.md) | Codex-Art |
 | 确认目标和版本 | [项目概览](Docs/Project/README.md) | 制作人确认 |
-| 查美术资产和缺口 | [美术自查](Docs/Art/README.md) | Codex |
-| 按文件查资源 | [资产全表](Docs/Art/Assets.csv) | Codex |
-| 整理策划和验收条件 | [策划模块索引](Docs/Design/README.md) | Antigravity |
-| 查类、蓝图和调用关系 | [程序模块索引](Docs/Programming/README.md) | DSH |
+| 查美术资产和缺口 | [美术自查](Docs/Art/README.md) | Codex-Art |
+| 按文件查资源 | [资产全表](Docs/Art/Assets.csv) | Codex-Art |
+| 整理策划和验收条件 | [策划模块索引](Docs/Design/README.md) | Codex-Design |
+| 查类、蓝图和调用关系 | [程序模块索引](Docs/Programming/README.md) | DeepSeek |
 | 认领工作和协调文件 | [任务与占用](Docs/Collaboration/WORK.md) | 任务负责人 |
 | 确认已定规则 | [决策记录](Docs/Collaboration/DECISIONS.md) | 制作人确认 |
 | 交付或移交任务 | [交接模板](Docs/Collaboration/HANDOFF_TEMPLATE.md) | 交接双方 |
 
-根目录的 `AGENTS.md` 和 `README.md` 由 Codex 统一更新。制作人确认协作规则、岗位分工和设计变更。Antigravity 与 DSH 在交接时提供变更依据和验证结果，由 Codex 核对后按制作人授权的范围更新。各岗位目录内的 `README.md` 仍由对应负责人维护。
+根目录的 `AGENTS.md` 和 `README.md` 由 Codex-Art 统一更新。制作人确认协作规则、岗位分工和设计变更。Codex-Design 与 DeepSeek 在交接时提供变更依据和验证结果，由 Codex-Art 核对后按制作人授权的范围更新。各岗位目录内的 `README.md` 仍由对应负责人维护。
 
 ## 每次如何阅读
 
@@ -44,8 +46,8 @@
 
 - SKS 外观与配件先查 [武器核对表](Docs/Art/Weapons.md)，再按问题看 `Studio/public/kit.mjs` 或 `Source/Arena/DepotVisuals.cpp`。仅调网页布局时无需通读角色 AI。
 - 持枪手臂和动作先查 [角色与动画](Docs/Art/Characters.md)。地图材质看 [场景与材质](Docs/Art/World.md)，准星与测试场按钮看 [界面与特效](Docs/Art/Presentation.md)。
-- 发现性能问题时，Codex 先记录复现位置、环境和测量证据，DSH 提供相关模块入口。若同一代码文件已有负责人，先约定修改顺序。
+- 发现性能问题时，Codex-Art 先记录复现位置、环境和测量证据，DeepSeek 提供相关模块入口。若同一代码文件已有负责人，先约定修改顺序。
 
 ## 当前交付范围
 
-美术清单已按 `d34f125` 核对。策划资料由 Antigravity 维护，程序资料由 DSH（DeepSeek）维护。各自进度以对应索引的核对版本和当前工作区为准。请勿把模板、推测或计划写成已完成的功能。
+美术清单已按 `d34f125` 核对。策划资料由 Codex-Design 维护，程序资料由 DeepSeek 维护。各自进度以对应索引的核对版本和当前工作区为准。请勿把模板、推测或计划写成已完成的功能。

@@ -1,6 +1,6 @@
 # Battle Legends · 美术资产快速自查
 
-维护人 Codex　·　核对版本 `d34f125`　·　2026-12-22　·　静态核对
+维护人 Codex-Art　·　核对版本 `d34f125`　·　2026-12-22　·　静态核对
 
 [打开资产全表](Assets.csv)　·　[新增资产模板](ASSET_TEMPLATE.md)
 

@@ -7,9 +7,9 @@ Battle Legends 是第一人称团队射击项目。当前目标为单机 5 对 5
 | 责任人 | 工作范围 | 需要交给谁 |
 |---|---|---|
 | 制作人 | 方向、优先级、地图与美术选择、验收 | 各负责人 |
-| Codex | 总美术、动画表现、程序调优和审查 | 制作人、DSH |
-| Antigravity | 模块规则、数值与验收条件 | 制作人、Codex、DSH |
-| DSH | 基础代码、接口与程序架构索引 | 制作人、Codex |
+| Codex-Art | 总美术、动画表现、程序调优和审查 | 制作人、DeepSeek |
+| Codex-Design | 模块规则、数值与验收条件 | 制作人、Codex-Art、DeepSeek |
+| DeepSeek | 基础代码、接口与程序架构索引 | 制作人、Codex-Design、Codex-Art |
 
 ## 快速定位
 
