@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 $port = 47831
 $url = "http://127.0.0.1:$port/"
 $entry = Join-Path $PSScriptRoot 'server.mjs'
@@ -43,7 +43,7 @@ function Switch-StudioService {
         try {
             $config = Invoke-RestMethod -Uri ($url + 'api/data') -TimeoutSec 2
         } catch { continue }
-        if ($config.data.version -eq 2 -and (Get-StudioListener).OwningProcess -eq $child.Id) {
+		if ($config.data.version -eq 4 -and (Get-StudioListener).OwningProcess -eq $child.Id) {
             Write-Host "Battle Legends Studio 已在后台启动。  $url" -ForegroundColor Green
             return
         }
