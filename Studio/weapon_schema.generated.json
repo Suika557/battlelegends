@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "fields": {
     "damage": {
       "min": 1,
@@ -14,6 +14,11 @@
     "mag": {
       "min": 1,
       "max": 300,
+      "whole": true
+    },
+    "reserve": {
+      "min": 0,
+      "max": 1000,
       "whole": true
     },
     "interval": {
@@ -122,88 +127,6 @@
       "whole": false
     }
   },
-  "legacyFields": {
-    "damage": {
-      "min": 1,
-      "max": 500,
-      "whole": true
-    },
-    "head": {
-      "min": 1,
-      "max": 1000,
-      "whole": true
-    },
-    "mag": {
-      "min": 1,
-      "max": 300,
-      "whole": true
-    },
-    "interval": {
-      "min": 35,
-      "max": 2000,
-      "whole": false
-    },
-    "reload": {
-      "min": 100,
-      "max": 10000,
-      "whole": false
-    },
-    "ads": {
-      "min": 50,
-      "max": 2000,
-      "whole": false
-    },
-    "kick": {
-      "min": 0,
-      "max": 10,
-      "whole": false
-    },
-    "aimKick": {
-      "min": 0,
-      "max": 10,
-      "whole": false
-    },
-    "yaw": {
-      "min": 0,
-      "max": 5,
-      "whole": false
-    },
-    "speed": {
-      "min": 100,
-      "max": 650,
-      "whole": false
-    },
-    "aimSpeed": {
-      "min": 50,
-      "max": 500,
-      "whole": false
-    },
-    "aiInterval": {
-      "min": 50,
-      "max": 3000,
-      "whole": false
-    },
-    "spread": {
-      "min": 0,
-      "max": 20,
-      "whole": false
-    },
-    "falloffStart": {
-      "min": 0,
-      "max": 89.9,
-      "whole": false
-    },
-    "falloffEnd": {
-      "min": 0.1,
-      "max": 90,
-      "whole": false
-    },
-    "retention": {
-      "min": 1,
-      "max": 100,
-      "whole": false
-    }
-  },
   "hipSpreadPosture": {
     "standing": {
       "min": 1,
@@ -267,10 +190,6 @@
     "maxModPercent": 300,
     "minHealth": 1,
     "maxHealth": 1000,
-    "maxFileBytes": 1048576,
-    "legacyHealth": 100,
-    "legacyFalloffStart": 15,
-    "legacyFalloffEnd": 45,
-    "legacyRetention": 100
+    "maxFileBytes": 1048576
   }
 }

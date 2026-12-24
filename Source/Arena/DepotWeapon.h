@@ -23,8 +23,7 @@ public:
 	bool Marksman = false;
 	TSet<FName> EquippedParts;
 	TSet<FName> Parts;
-	int32 Damage = 0, HeadDamage = 0, Magazine = 0;
-	double FalloffStart = 0, FalloffEnd = 0, Retention = 0;
+	int32 Damage = 0, HeadDamage = 0, Magazine = 0, Reserve = 0;
 	double FalloffFirst = 0, FalloffSecond = 0;
 	double RetentionNear = 0, RetentionMid = 0, RetentionFar = 0;
 	double Interval = 0, ReloadTime = 0, AdsTime = 0;
@@ -33,7 +32,6 @@ public:
 	double AIInterval = 0, Spread = 0;
 	double HipSpreadBase = 0, HipSpreadPerShot = 0, HipSpreadMax = 0;
 	double HipSpreadRecoveryDelay = 0, HipSpreadRecoverySpeed = 0;
-	bool bSteppedFalloff = false;
 };
 
 struct FDepotBalance

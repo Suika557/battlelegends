@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "hipSpreadPosture": {
     "standing": 100,
     "moving": 125,
@@ -23,6 +23,7 @@
         "damage": 32,
         "head": 60,
         "mag": 30,
+        "reserve": 90,
         "interval": 68.182,
         "reload": 1650,
         "ads": 200,
@@ -55,6 +56,7 @@
         "damage": 48,
         "head": 96,
         "mag": 10,
+        "reserve": 30,
         "interval": 120,
         "reload": 2350,
         "ads": 280,
@@ -86,6 +88,7 @@
         "damage": 39,
         "head": 74,
         "mag": 30,
+        "reserve": 90,
         "interval": 92.45,
         "reload": 1850,
         "ads": 230,
@@ -185,7 +188,8 @@
         "reload": 20,
         "aimKick": -10,
         "aimSpeed": -7.895,
-        "mag": 100
+        "mag": 100,
+        "reserve": 100
       }
     },
     {

@@ -41,7 +41,8 @@ void TickConfigTest(ADepotCharacter& Player, APlayerController& PC, const FStrin
 	{
 		const FDepotStats* Gun = Mode->Balance.Find(0, false);
 		const bool bNotice = !Mode->BalanceNotice.IsEmpty() && Player.GetWorld()->GetTimeSeconds() < Mode->BalanceNoticeUntil;
-		Check(!Mode->IsBalanceFatal() && Gun && Mode->Balance.MaxHealth == 100 && Gun->Damage == 32 && Gun->Magazine == 30 && bNotice);
+		Check(!Mode->IsBalanceFatal() && Gun && Mode->Balance.MaxHealth == 100 && Gun->Damage == 32 && Gun->Magazine == 30 && Gun->Reserve == 90 &&
+			  bNotice);
 		UE_LOG(LogTemp, Display, TEXT("ConfigTest bad personal fatal=%d damage=%d notice=%d"), Mode->IsBalanceFatal() ? 1 : 0, Gun ? Gun->Damage : 0,
 			   bNotice ? 1 : 0);
 	}
@@ -59,7 +60,7 @@ void TickConfigTest(ADepotCharacter& Player, APlayerController& PC, const FStrin
 		bool bWrote = false, bReloaded = true, bRestored = false;
 		if(bCopyRead)
 		{
-			bWrote = FFileHelper::SaveStringToFile(TEXT("{\"version\":2}"), *CopyPath);
+			bWrote = FFileHelper::SaveStringToFile(TEXT("{\"version\":3}"), *CopyPath);
 			bReloaded = Mode->ReadBalanceFromPath(CopyPath);
 			bRestored = FFileHelper::SaveStringToFile(CopyBefore, *CopyPath);
 		}

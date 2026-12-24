@@ -18,15 +18,11 @@ class FDepotBalanceParser
 		int32 MaxIdLength = 0, MaxNameLength = 0, MinHealth = 0, MaxHealth = 0;
 		double MinModPercent = 0, MaxModPercent = 0;
 		int64 MaxFileBytes = 0;
-		int32 LegacyHealth = 0;
-		double LegacyFalloffStart = 0, LegacyFalloffEnd = 0, LegacyRetention = 0;
 	};
 	struct FSchema
 	{
 		TArray<FFieldRule> Fields;
 		TMap<FString, FFieldRule> RulesById;
-		TArray<FFieldRule> LegacyFields;
-		TMap<FString, FFieldRule> LegacyRulesById;
 		TArray<FFieldRule> PostureFields;
 		TMap<FString, FFieldRule> PostureRules;
 		TSet<FString> Slots;
@@ -134,12 +130,11 @@ class FDepotBalanceParser
 			return false;
 		}
 		double SchemaVersion;
-		if(!ReadNumber(Root, TEXT("schemaVersion"), SchemaVersion) || SchemaVersion != 2)
+		if(!ReadNumber(Root, TEXT("schemaVersion"), SchemaVersion) || SchemaVersion != 3)
 		{
 			return false;
 		}
 		if(!ReadFieldRules(Root, TEXT("fields"), true, OutSchema.Fields, OutSchema.RulesById) ||
-		   !ReadFieldRules(Root, TEXT("legacyFields"), true, OutSchema.LegacyFields, OutSchema.LegacyRulesById) ||
 		   !ReadFieldRules(Root, TEXT("hipSpreadPosture"), false, OutSchema.PostureFields, OutSchema.PostureRules))
 		{
 			return false;
@@ -191,17 +186,13 @@ class FDepotBalanceParser
 		   !ReadInteger(LimitObj, TEXT("maxIdLength"), Limits.MaxIdLength) || !ReadInteger(LimitObj, TEXT("maxNameLength"), Limits.MaxNameLength) ||
 		   !ReadNumber(LimitObj, TEXT("minModPercent"), Limits.MinModPercent) || !ReadNumber(LimitObj, TEXT("maxModPercent"), Limits.MaxModPercent) ||
 		   !ReadInteger(LimitObj, TEXT("minHealth"), Limits.MinHealth) || !ReadInteger(LimitObj, TEXT("maxHealth"), Limits.MaxHealth) ||
-		   !ReadFileBytes(LimitObj, TEXT("maxFileBytes"), Limits.MaxFileBytes) || !ReadInteger(LimitObj, TEXT("legacyHealth"), Limits.LegacyHealth) ||
-		   !ReadNumber(LimitObj, TEXT("legacyFalloffStart"), Limits.LegacyFalloffStart) ||
-		   !ReadNumber(LimitObj, TEXT("legacyFalloffEnd"), Limits.LegacyFalloffEnd) ||
-		   !ReadNumber(LimitObj, TEXT("legacyRetention"), Limits.LegacyRetention))
+		   !ReadFileBytes(LimitObj, TEXT("maxFileBytes"), Limits.MaxFileBytes))
 		{
 			return false;
 		}
 		if(Limits.MaxParts <= 0 || Limits.MaxWeapons <= 0 || Limits.MinWeapons <= 0 || Limits.RangeCount <= 0 || Limits.MaxIdLength <= 0 ||
 		   Limits.MaxNameLength <= 0 || Limits.MinModPercent >= Limits.MaxModPercent || Limits.MinHealth <= 0 ||
-		   Limits.MinHealth > Limits.MaxHealth || Limits.MaxFileBytes <= 0 || Limits.LegacyHealth <= 0 ||
-		   Limits.LegacyFalloffStart >= Limits.LegacyFalloffEnd)
+		   Limits.MinHealth > Limits.MaxHealth || Limits.MaxFileBytes <= 0)
 		{
 			return false;
 		}
@@ -229,45 +220,13 @@ class FDepotBalanceParser
 	{
 		double Version;
 		const TArray<TSharedPtr<FJsonValue>>*Parts = nullptr, *Guns = nullptr, *Ranges = nullptr;
-		if(!Root || !ReadNumber(Root, TEXT("version"), Version) || (Version != 1 && Version != 2 && Version != 3) ||
-		   !Root->TryGetArrayField(TEXT("parts"), Parts) || !Root->TryGetArrayField(TEXT("weapons"), Guns) ||
-		   !Root->TryGetArrayField(TEXT("range"), Ranges) || !Root->TryGetStringField(TEXT("match"), OutBalance.Match) ||
-		   !Root->TryGetStringField(TEXT("bot"), OutBalance.Bot))
+		if(!Root || !ReadNumber(Root, TEXT("version"), Version) || Version != 4 || !Root->TryGetArrayField(TEXT("parts"), Parts) ||
+		   !Root->TryGetArrayField(TEXT("weapons"), Guns) || !Root->TryGetArrayField(TEXT("range"), Ranges) ||
+		   !Root->TryGetStringField(TEXT("match"), OutBalance.Match) || !Root->TryGetStringField(TEXT("bot"), OutBalance.Bot))
 		{
 			return false;
 		}
-		if(Version < 3 && Root->HasField(TEXT("hipSpreadPosture")))
-		{
-			return false;
-		}
-		if(Version == 1)
-		{
-			const bool HasStudioParts = Root->HasField(TEXT("studioParts"));
-			const bool HasStudioWeapons = Root->HasField(TEXT("studioWeapons"));
-			if(HasStudioWeapons && !HasStudioParts)
-			{
-				return false;
-			}
-			if(HasStudioParts)
-			{
-				const TArray<TSharedPtr<FJsonValue>>* StudioParts = nullptr;
-				if(!Root->TryGetArrayField(TEXT("studioParts"), StudioParts))
-				{
-					return false;
-				}
-				Parts = StudioParts;
-				if(HasStudioWeapons)
-				{
-					const TArray<TSharedPtr<FJsonValue>>* StudioWeapons = nullptr;
-					if(!Root->TryGetArrayField(TEXT("studioWeapons"), StudioWeapons))
-					{
-						return false;
-					}
-					Guns = StudioWeapons;
-				}
-			}
-		}
-		else if(Root->HasField(TEXT("studioParts")) || Root->HasField(TEXT("studioWeapons")))
+		if(Root->HasField(TEXT("studioParts")) || Root->HasField(TEXT("studioWeapons")))
 		{
 			return false;
 		}
@@ -276,57 +235,41 @@ class FDepotBalanceParser
 		{
 			return false;
 		}
-		if(Root->HasField(TEXT("maxHealth")))
-		{
-			double HP;
-			if(!Root->HasTypedField<EJson::Number>(TEXT("maxHealth")) || !Root->TryGetNumberField(TEXT("maxHealth"), HP) || !FMath::IsFinite(HP) ||
-			   HP < Schema.Limits.MinHealth || HP > Schema.Limits.MaxHealth || FMath::RoundToDouble(HP) != HP)
-			{
-				return false;
-			}
-			OutBalance.MaxHealth = int32(HP);
-		}
-		else if(Version == 1)
-		{
-			OutBalance.MaxHealth = Schema.Limits.LegacyHealth;
-		}
-		else
+		double HP = 0;
+		if(!Root->HasTypedField<EJson::Number>(TEXT("maxHealth")) || !Root->TryGetNumberField(TEXT("maxHealth"), HP) || !FMath::IsFinite(HP) ||
+		   HP < Schema.Limits.MinHealth || HP > Schema.Limits.MaxHealth || FMath::RoundToDouble(HP) != HP)
 		{
 			return false;
 		}
-		const bool bSteppedFalloff = Version >= 3;
-		const TArray<FFieldRule>& Fields = bSteppedFalloff ? Schema.Fields : Schema.LegacyFields;
-		const TMap<FString, FFieldRule>& RulesById = bSteppedFalloff ? Schema.RulesById : Schema.LegacyRulesById;
-		const TCHAR* const LegacyRequiredFields[] = {TEXT("damage"), TEXT("head"),		   TEXT("mag"),		   TEXT("interval"),
-													 TEXT("reload"), TEXT("ads"),		   TEXT("kick"),	   TEXT("aimKick"),
-													 TEXT("yaw"),	 TEXT("speed"),		   TEXT("aimSpeed"),   TEXT("aiInterval"),
-													 TEXT("spread"), TEXT("falloffStart"), TEXT("falloffEnd"), TEXT("retention")};
-		const TCHAR* const SteppedRequiredFields[] = {TEXT("damage"),
-													  TEXT("head"),
-													  TEXT("mag"),
-													  TEXT("interval"),
-													  TEXT("reload"),
-													  TEXT("ads"),
-													  TEXT("runToFireDelay"),
-													  TEXT("kick"),
-													  TEXT("aimKick"),
-													  TEXT("yaw"),
-													  TEXT("speed"),
-													  TEXT("aimSpeed"),
-													  TEXT("aiInterval"),
-													  TEXT("spread"),
-													  TEXT("falloffFirst"),
-													  TEXT("falloffSecond"),
-													  TEXT("retentionNear"),
-													  TEXT("retentionMid"),
-													  TEXT("retentionFar"),
-													  TEXT("hipSpreadBase"),
-													  TEXT("hipSpreadPerShot"),
-													  TEXT("hipSpreadMax"),
-													  TEXT("hipSpreadRecoveryDelay"),
-													  TEXT("hipSpreadRecoverySpeed")};
-		const int32 RequiredCount = bSteppedFalloff ? UE_ARRAY_COUNT(SteppedRequiredFields) : UE_ARRAY_COUNT(LegacyRequiredFields);
-		const TCHAR* const* RequiredFields = bSteppedFalloff ? SteppedRequiredFields : LegacyRequiredFields;
+		OutBalance.MaxHealth = int32(HP);
+		const TArray<FFieldRule>& Fields = Schema.Fields;
+		const TMap<FString, FFieldRule>& RulesById = Schema.RulesById;
+		const TCHAR* const RequiredFields[] = {TEXT("damage"),
+											   TEXT("head"),
+											   TEXT("mag"),
+											   TEXT("reserve"),
+											   TEXT("interval"),
+											   TEXT("reload"),
+											   TEXT("ads"),
+											   TEXT("runToFireDelay"),
+											   TEXT("kick"),
+											   TEXT("aimKick"),
+											   TEXT("yaw"),
+											   TEXT("speed"),
+											   TEXT("aimSpeed"),
+											   TEXT("aiInterval"),
+											   TEXT("spread"),
+											   TEXT("falloffFirst"),
+											   TEXT("falloffSecond"),
+											   TEXT("retentionNear"),
+											   TEXT("retentionMid"),
+											   TEXT("retentionFar"),
+											   TEXT("hipSpreadBase"),
+											   TEXT("hipSpreadPerShot"),
+											   TEXT("hipSpreadMax"),
+											   TEXT("hipSpreadRecoveryDelay"),
+											   TEXT("hipSpreadRecoverySpeed")};
+		const int32 RequiredCount = UE_ARRAY_COUNT(RequiredFields);
 		if(Fields.Num() != RequiredCount)
 		{
 			return false;
@@ -338,7 +281,6 @@ class FDepotBalanceParser
 				return false;
 			}
 		}
-		if(bSteppedFalloff)
 		{
 			const TCHAR* const PostureFields[] = {TEXT("standing"),		TEXT("moving"), TEXT("crouchStill"),
 												  TEXT("crouchMoving"), TEXT("slide"),	TEXT("air")};
@@ -455,13 +397,6 @@ class FDepotBalanceParser
 			}
 			FObject EffectiveBase = MakeShared<FJsonObject>();
 			EffectiveBase->Values = (*Base)->Values;
-			if(Version == 1 && EffectiveBase->Values.Num() == Fields.Num() - 3 && !EffectiveBase->HasField(TEXT("falloffStart")) &&
-			   !EffectiveBase->HasField(TEXT("falloffEnd")) && !EffectiveBase->HasField(TEXT("retention")))
-			{
-				EffectiveBase->SetNumberField(TEXT("falloffStart"), Schema.Limits.LegacyFalloffStart);
-				EffectiveBase->SetNumberField(TEXT("falloffEnd"), Schema.Limits.LegacyFalloffEnd);
-				EffectiveBase->SetNumberField(TEXT("retention"), Schema.Limits.LegacyRetention);
-			}
 			if(EffectiveBase->Values.Num() != Fields.Num())
 			{
 				return false;
@@ -482,7 +417,7 @@ class FDepotBalanceParser
 					return false;
 				}
 				S.EquippedParts.Add(FName(*Key));
-				if(Version == 3 && S.Marksman && Part->Slot == TEXT("mag"))
+				if(S.Marksman && Part->Slot == TEXT("mag"))
 				{
 					return false;
 				}
@@ -540,6 +475,7 @@ class FDepotBalanceParser
 			S.Damage = int32(Values.FindChecked(TEXT("damage")));
 			S.HeadDamage = int32(Values.FindChecked(TEXT("head")));
 			S.Magazine = int32(Values.FindChecked(TEXT("mag")));
+			S.Reserve = int32(Values.FindChecked(TEXT("reserve")));
 			S.Interval = Values.FindChecked(TEXT("interval")) * .001;
 			S.ReloadTime = Values.FindChecked(TEXT("reload")) * .001;
 			S.AdsTime = Values.FindChecked(TEXT("ads")) * .001;
@@ -550,45 +486,27 @@ class FDepotBalanceParser
 			S.AimSpeed = Values.FindChecked(TEXT("aimSpeed"));
 			S.AIInterval = Values.FindChecked(TEXT("aiInterval")) * .001;
 			S.Spread = Values.FindChecked(TEXT("spread"));
-			if(bSteppedFalloff)
+			const double FalloffFirst = Values.FindChecked(TEXT("falloffFirst"));
+			const double FalloffSecond = Values.FindChecked(TEXT("falloffSecond"));
+			const double HipBase = Values.FindChecked(TEXT("hipSpreadBase"));
+			const double HipMax = Values.FindChecked(TEXT("hipSpreadMax"));
+			if(FalloffFirst >= FalloffSecond ||
+			   EffectiveBase->GetNumberField(TEXT("falloffFirst")) >= EffectiveBase->GetNumberField(TEXT("falloffSecond")) || HipBase > HipMax ||
+			   EffectiveBase->GetNumberField(TEXT("hipSpreadBase")) > EffectiveBase->GetNumberField(TEXT("hipSpreadMax")))
 			{
-				const double FalloffFirst = Values.FindChecked(TEXT("falloffFirst"));
-				const double FalloffSecond = Values.FindChecked(TEXT("falloffSecond"));
-				const double HipBase = Values.FindChecked(TEXT("hipSpreadBase"));
-				const double HipMax = Values.FindChecked(TEXT("hipSpreadMax"));
-				if(FalloffFirst >= FalloffSecond ||
-				   EffectiveBase->GetNumberField(TEXT("falloffFirst")) >= EffectiveBase->GetNumberField(TEXT("falloffSecond")) || HipBase > HipMax ||
-				   EffectiveBase->GetNumberField(TEXT("hipSpreadBase")) > EffectiveBase->GetNumberField(TEXT("hipSpreadMax")))
-				{
-					return false;
-				}
-				S.RunToFireDelay = Values.FindChecked(TEXT("runToFireDelay")) * .001;
-				S.FalloffFirst = FalloffFirst;
-				S.FalloffSecond = FalloffSecond;
-				S.RetentionNear = Values.FindChecked(TEXT("retentionNear"));
-				S.RetentionMid = Values.FindChecked(TEXT("retentionMid"));
-				S.RetentionFar = Values.FindChecked(TEXT("retentionFar"));
-				S.HipSpreadBase = HipBase;
-				S.HipSpreadPerShot = Values.FindChecked(TEXT("hipSpreadPerShot"));
-				S.HipSpreadMax = HipMax;
-				S.HipSpreadRecoveryDelay = Values.FindChecked(TEXT("hipSpreadRecoveryDelay")) * .001;
-				S.HipSpreadRecoverySpeed = Values.FindChecked(TEXT("hipSpreadRecoverySpeed"));
-				S.bSteppedFalloff = true;
+				return false;
 			}
-			else
-			{
-				const double FalloffStart = Values.FindChecked(TEXT("falloffStart"));
-				const double FalloffEnd = Values.FindChecked(TEXT("falloffEnd"));
-				if(FalloffStart >= FalloffEnd ||
-				   EffectiveBase->GetNumberField(TEXT("falloffStart")) >= EffectiveBase->GetNumberField(TEXT("falloffEnd")))
-				{
-					return false;
-				}
-				S.FalloffStart = FalloffStart;
-				S.FalloffEnd = FalloffEnd;
-				S.Retention = Values.FindChecked(TEXT("retention"));
-				S.bSteppedFalloff = false;
-			}
+			S.RunToFireDelay = Values.FindChecked(TEXT("runToFireDelay")) * .001;
+			S.FalloffFirst = FalloffFirst;
+			S.FalloffSecond = FalloffSecond;
+			S.RetentionNear = Values.FindChecked(TEXT("retentionNear"));
+			S.RetentionMid = Values.FindChecked(TEXT("retentionMid"));
+			S.RetentionFar = Values.FindChecked(TEXT("retentionFar"));
+			S.HipSpreadBase = HipBase;
+			S.HipSpreadPerShot = Values.FindChecked(TEXT("hipSpreadPerShot"));
+			S.HipSpreadMax = HipMax;
+			S.HipSpreadRecoveryDelay = Values.FindChecked(TEXT("hipSpreadRecoveryDelay")) * .001;
+			S.HipSpreadRecoverySpeed = Values.FindChecked(TEXT("hipSpreadRecoverySpeed"));
 			OutBalance.Weapons.Add(Id, S);
 		}
 		for(auto& Value : *Ranges)
@@ -634,14 +552,8 @@ int32 FDepotStats::DamageAt(double Meters, bool Head) const
 {
 	// Match the decimetres shown on the range HUD and selected in Studio.
 	Meters = FMath::FloorToDouble(Meters * 10. + .500000001) * .1;
-	if(bSteppedFalloff)
-	{
-		const double Retain = Meters < FalloffFirst ? RetentionNear : Meters < FalloffSecond ? RetentionMid : RetentionFar;
-		return FMath::Max(1, FMath::FloorToInt32((Head ? HeadDamage : Damage) * Retain * .01 + .500000001));
-	}
-	const double T = FMath::Clamp((Meters - FalloffStart) / (FalloffEnd - FalloffStart), 0., 1.);
-	const double Scale = 1. - T * (1. - Retention * .01);
-	return FMath::Max(1, FMath::FloorToInt32((Head ? HeadDamage : Damage) * Scale + .500000001));
+	const double Retain = Meters < FalloffFirst ? RetentionNear : Meters < FalloffSecond ? RetentionMid : RetentionFar;
+	return FMath::Max(1, FMath::FloorToInt32((Head ? HeadDamage : Damage) * Retain * .01 + .500000001));
 }
 
 bool FDepotBalance::Read(const FString& Path)

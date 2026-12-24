@@ -1,6 +1,6 @@
 import {chart,sightLine} from './curves.mjs';
 import {loadProfiles,profile} from './kit.mjs';
-import {slots,find,resolve,damageAt,metrics,validate,visuals,exclusive,fits,previews,family,families,platform,advanced,openSlots,switchPart,upgrade,limits,integer,hipSpreadPosture,fieldSetFor,fieldKeysFor} from './model.mjs';
+import {slots,find,resolve,damageAt,metrics,validate,visuals,exclusive,fits,previews,family,families,platform,advanced,openSlots,switchPart,limits,integer,hipSpreadPosture,fields,keys} from './model.mjs';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icons={
@@ -24,28 +24,18 @@ const options=(obj,current)=>Object.entries(obj).map(([k,v])=>`<option value="${
 const pages={gun:'武器配置',parts:'配件库',settings:'游戏分配',history:'版本记录'};
 const tabs={base:'基础属性',kit:'配件装配',compare:'数值对比'};
 const groupsV3=[
-    ['target','火力参数',['damage','head','interval','mag']],
+    ['target','火力参数',['damage','head','interval','mag','reserve']],
     ['chart','射程与伤害衰减（三段阶梯）',['falloffFirst','falloffSecond','retentionNear','retentionMid','retentionFar']],
     ['settings','操控与后坐力',['ads','reload','runToFireDelay','kick','aimKick','yaw']],
     ['move','移动速度',['speed','aimSpeed']],
     ['target','腰射散布',['hipSpreadBase','hipSpreadPerShot','hipSpreadMax','hipSpreadRecoveryDelay','hipSpreadRecoverySpeed']],
     ['bot','AI 开火',['aiInterval','spread']]
 ];
-const legacyGroups=[
-    ['target','火力参数',['damage','head','interval','mag']],
-    ['chart','射程与伤害衰减',['falloffStart','falloffEnd','retention']],
-    ['settings','操控与后坐力',['ads','reload','kick','aimKick','yaw']],
-    ['move','移动速度',['speed','aimSpeed']],
-    ['bot','AI 开火',['aiInterval','spread']]
-];
 let data,revision,historyList,saved,selected,page='gun',tab='base',past=[],future=[],timer,callback,working=false,defaultData;
-const isV3=()=>data?.version===3;
-const activeFields=()=>fieldSetFor(data?.version);
-const activeKeys=()=>fieldKeysFor(data?.version);
-const groups=()=>isV3()?groupsV3:legacyGroups;
-const falloffHint=()=>isV3()
-    ?'距离按 0.1 米取整。第一衰减距离前使用近距离保留，第一与第二衰减距离之间使用中距离保留，之后使用远距离保留；三段为阶梯跳变。'
-    :'起点前伤害不变，之后线性降低。保留 100% 时全程不衰减。';
+const activeFields=()=>fields;
+const activeKeys=()=>keys;
+const groups=()=>groupsV3;
+const falloffHint=()=>'距离按 0.1 米取整。第一衰减距离前使用近距离保留，第一与第二衰减距离之间使用中距离保留，之后使用远距离保留；三段为阶梯跳变。';
 const supportTag=p=>p.visual?'游戏模型支持':p.preview?'网页预览（游戏模型待制作）':'仅数值（无游戏模型）';
 const artLabel=p=>p.visual?`${visuals[p.visual]?.[1]??'游戏外观'} · 游戏模型支持`
     :p.preview?`${previews[p.preview]?.[1]??'网页预览'} · 网页预览（游戏模型待制作）`
@@ -122,11 +112,11 @@ function params(w){
     return groups().map(([i,title,items])=>`<section class="group"><h3>${icon(i)}${title}</h3>${items.map(k=>{
         const [label,unit,lo,hi,step]=defs[k],val=w.base[k];
         return `<div class="param"><label for="num-${k}">${label}</label><input type="range" aria-label="${label}滑块" id="bar-${k}" data-key="${k}" min="${lo}" max="${hi}" step="${step}" value="${val}" style="--pct:${100*(val-lo)/(hi-lo)}%"><input type="number" id="num-${k}" data-key="${k}" min="${lo}" max="${hi}" step="${integer.includes(k)?1:'any'}" value="${val}"><span class="unit">${unit}</span></div>`;
-    }).join('')}${i==='chart'?'<small>'+falloffHint()+'</small>':''}</section>`).join('')+`<div class="help">射击间隔越短，射速越快。AI 使用武器间隔与 AI 最小间隔中的较大值。水平后坐力只转动镜头，命中始终按画面中心判定。</div>`;
+    }).join('')}${i==='chart'?'<small>'+falloffHint()+'</small>':''}</section>`).join('')+`<div class="help">射击间隔越短，射速越快。AI 使用武器间隔与 AI 最小间隔中的较大值。水平后坐力只转动镜头；每发按实际散布射线判定命中，中心准星只负责低位收枪。</div>`;
 }
 function delta(k,diff){
     if(!diff)return '';
-    const good=[...integer,'speed','aimSpeed','falloffStart','falloffEnd','retention','falloffFirst','falloffSecond','retentionNear','retentionMid','retentionFar','hipSpreadRecoverySpeed'].includes(k)?diff>0:diff<0;
+const good=[...integer,'speed','aimSpeed','reserve','falloffFirst','falloffSecond','retentionNear','retentionMid','retentionFar','hipSpreadRecoverySpeed'].includes(k)?diff>0:diff<0;
     return `<span class="${good?'pos':'neg'}">${diff>0?'+':''}${digits(diff)}</span>`;
 }
 function preview(){
@@ -140,7 +130,7 @@ function preview(){
     const label=sks?(frame?'SKS 精确射手步枪':'SKS 射手步枪'):platform(w)==='heavy'?'重型步枪':'标准步枪';
     const finish=sks?(frame?'先进枪身':'原厂木托'):'全自动';
     const sight=optic?esc(optic.name)+' · '+supportTag(optic):'机械瞄具';
-    const total=openSlots(w,data.parts,data.version).length;
+    const total=openSlots(w,data.parts).length;
     const numbers=[['理论射速',m.rpm,'RPM'],['理论秒伤',m.dps,'DPS'],['理论击杀时间',m.ttk,'ms'],['击杀所需',m.shots,'发']];
     const shown=[...new Set([...activeKeys().filter(k=>w.base[k]!==s[k]),'damage','ads','kick','aimKick','mag'])];
     return `<div class="panelTop"><h2>配装预览</h2><span class="pill">${count}${fitted.length} / ${total} 个配件</span></div>
@@ -161,7 +151,7 @@ function mods(p){
 function kit(w){
     const sks=family(w)==='sks';
     const body=advanced(w,data.parts);
-    const available=openSlots(w,data.parts,data.version);
+    const available=openSlots(w,data.parts);
     const picker=slot=>{
         const all=data.parts.filter(p=>p.slot===slot&&fits(w,p));
         const current=all.find(p=>w.equipped.includes(p.id));
@@ -172,14 +162,12 @@ function kit(w){
             ${current?'<small class="chips">'+mods(current)+'</small>':''}</div>`;
     };
     return `<div class="box"><div class="line"><h3>配件装配</h3>${btn('page','管理配件 →','','link','parts')}</div>
-    ${sks?`<div class="chassis">${picker('body')}<small>${isV3()
-        ?(body?'先进枪身已安装，开放除弹匣外的 6 个配件槽位。':'木托可装枪口和瞄具。安装先进枪身后解锁枪管、前握把、后握把和枪托槽位，弹匣固定不可更换。')
-        :(body?'先进枪身已安装，开放全部 7 个配件槽位。':'木托可装枪口和瞄具。安装先进枪身后解锁其余 5 个槽位。')}</small></div>`:''}
+    ${sks?`<div class="chassis">${picker('body')}<small>${body?'先进枪身已安装，开放除弹匣外的 6 个配件槽位。':'木托可装枪口和瞄具。安装先进枪身后解锁枪管、前握把、后握把和枪托槽位，弹匣固定不可更换。'}</small></div>`:''}
     ${available.map(picker).join('')}</div>
     <div class="help">无配件时显示原厂部件和机械瞄具。配件支持情况：游戏模型支持、网页预览（游戏模型待制作）、仅数值（无游戏模型）。</div>`;
 }
 function equip(slot,id){
-    const w=gun(),{equipped,removed}=switchPart(w,data.parts,slot,id,data.version);
+    const w=gun(),{equipped,removed}=switchPart(w,data.parts,slot,id);
     const apply=()=>change(()=>{w.equipped=equipped});
     if(removed.length){
         $('kit-body').value=w.equipped.find(k=>find(data.parts,k).slot==='body');
@@ -194,7 +182,7 @@ function compare(){
         <div class="line"><h2>单发伤害随距离变化</h2>
         ${others.length?`<label>对比 <select id="compareTo">${options(choices,compareId)}</select></label>`:''}</div>
         <div id="plot"></div>${sightLine(range)}
-        <small>目标生命 ${data.maxHealth} · 在「游戏分配」调整生命上限。${isV3()?'曲线展示三段阶梯衰减趋势':'曲线展示线性衰减趋势'}，单发伤害取整。</small>
+        <small>目标生命 ${data.maxHealth} · 在「游戏分配」调整生命上限。曲线展示三段阶梯衰减趋势，单发伤害取整。</small>
     </div><div id="results"></div>`;
 }
 function redraw(){
@@ -238,15 +226,15 @@ function partsPage(){
 }
 function settingsPage(){
     const choices=Object.fromEntries(data.weapons.map(w=>[w.id,w.name+' · '+w.id]));
-    const posture=isV3()?`<div class="panel box"><h2>腰射姿态倍率（全局）</h2>
+    const posture=`<div class="panel box"><h2>腰射姿态倍率（全局）</h2>
     ${Object.entries(hipSpreadPosture).map(([k,[label]])=>`<div class="slot"><label for="posture-${k}">${label}</label><div class="posture"><input type="number" min="1" max="500" step="any" id="posture-${k}" data-posture="${k}" value="${data.hipSpreadPosture?.[k]??''}"><span class="unit">%</span></div></div>`).join('')}
-    <small>百分比（%），范围 1 至 500。六个姿态共用一套全局倍率，作用于腰射散布。默认：${Object.values(hipSpreadPosture).map(([label,value])=>label+' '+value+'%').join('、')}。</small></div><br>`:'';
+    <small>百分比（%），范围 1 至 500。六个姿态共用一套全局倍率，作用于腰射散布。默认：${Object.values(hipSpreadPosture).map(([label,value])=>label+' '+value+'%').join('、')}。</small></div><br>`;
     return head('游戏分配','将武器配置分配给测试场快捷键、正式对局玩家和 AI。')+
     posture+`<div class="panel box"><h2>角色生命值</h2>
     <div class="health"><label for="maxHealth">玩家与 AI 共同上限</label><input type="number" min="1" max="1000" step="1" id="maxHealth" value="${data.maxHealth??''}"><span>HP</span></div>
     <small>默认 100，范围 1 至 1000。上限变化时，测试场中存活的角色恢复满血。击杀目标仍为 100。</small></div>
     <br><div class="panel box">${[...data.range,data.match,data.bot].map((k,i)=>`<div class="slot"><label for="bind${i}">${['按键 1','按键 2','按键 3','5v5 玩家','全部 AI'][i]}</label><select data-bind="${i}" id="bind${i}">${options(choices,k)}</select></div>`).join('')}</div>
-    <br><div class="panel box"><h2>如何应用</h2><p>保存配置后，在测试场按 F6 立即读取并补满弹匣。正式对局在下一局读取。武器数值跟随分配。标有「网页预览」的外观只在 Studio 中显示。SKS 为半自动，开镜后滚轮调节倍率。</p><br><p class="muted">本机配置文件　Saved / Balance / active.json</p></div>`;
+    <br><div class="panel box"><h2>如何应用</h2><p>保存配置后，重新进入测试场或开始正式对局时读取生效，运行中的对局不会更新。武器数值跟随分配。标有「网页预览」的外观只在 Studio 中显示。SKS 为半自动，开镜后滚轮调节倍率。</p><br><p class="muted">本机配置文件　Saved / Balance / active.json</p></div>`;
 }
 function versions(){
     return head('版本记录','恢复操作会先载入草稿，确认后再保存到本机。',btn('default','载入初始配置','history'))+
@@ -316,7 +304,7 @@ function partForm(part){
     Object.entries(part.mods).forEach(([k,v])=>addMod(k,v));
 }
 function loadDraft(d){
-    d=upgrade(d);
+    d=validate(d);
     change(()=>{data=clone(d);selected=data.range[0];page='gun';tab='base'});
     toast('已载入草稿，保存后生效');
 }
@@ -329,7 +317,7 @@ async function save(){
         const result=await api('save',{method:'POST',headers:{'Content-Type':'application/json'},body:json({data,revision})});
         revision=result.revision;historyList=result.history;saved=pending;
         if(page==='history')render();
-        toast('配置已保存。在测试场按 F6 应用，正式对局下一局生效。');
+        toast('配置已保存。重新进入测试场或开始正式对局后生效。');
     }finally{working=false;status()}
 }
 function download(){
