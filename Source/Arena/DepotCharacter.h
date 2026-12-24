@@ -5,141 +5,162 @@
 #include "DepotWeapon.h"
 #include "DepotCharacter.generated.h"
 
-class UCameraComponent;
-class UAnimSequence;
-class USkeletalMesh;
 class APlayerController;
+class UAnimSequence;
+class UCameraComponent;
 class UInputAction;
 class UInputComponent;
 class UInputMappingContext;
+class UMaterialInterface;
+class UProceduralMeshComponent;
+class USkeletalMesh;
+class UStaticMeshComponent;
 
 // Shared art library. Mesh pivots are in the hand socket's rifle space (+Y forward).
 UCLASS(BlueprintType)
-class UDepotArsenal : public UDataAsset {
-    GENERATED_BODY()
+class UDepotArsenal : public UDataAsset
+{
+	GENERATED_BODY()
 public:
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> Original;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> WithoutStock;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TMap<FName,TObjectPtr<UStaticMesh>> Parts;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") TObjectPtr<USkeletalMesh> Original;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") TObjectPtr<USkeletalMesh> WithoutStock;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") TMap<FName, TObjectPtr<UStaticMesh>> Parts;
 };
 
 UCLASS(BlueprintType)
-class UDepotLoadout : public UDataAsset {
-    GENERATED_BODY()
+class UDepotLoadout : public UDataAsset
+{
+	GENERATED_BODY()
 public:
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> FirstPerson;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> BlueBody;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> RedBody;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<USkeletalMesh> Rifle;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<UMaterialInterface> RifleFinish;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TObjectPtr<UDepotArsenal> Arsenal;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FName Grip="HandGrip_R";
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FName HideBone="neck_01";
-
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FTransform GripOffset=FTransform(FRotator(-5,-6,0));
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FVector HipOffset={1,-4,-166};
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") FVector AimOffset={1,-13,-162};
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight") FRotator SupportAdjustment={0,-7,9};
-    // Position of the window in rifle space (+Y bore) and in camera space (+X forward).
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight") bool OpenSight=true;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight") FVector SightCenter={0,6,20.8};
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight") FVector HipWindow={32,9.6,.9};
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight") FRotator HipAngles={-1,-6,-3};
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Sight",meta=(ClampMin=12)) float SightDistance=20.f;
-    // Distances are measured along the unmodified centre of the camera view, in cm.
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Low Ready",meta=(ClampMin=1)) float LowerStart=105.f;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Low Ready",meta=(ClampMin=0)) float LowerFull=52.f;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Low Ready",meta=(ClampMin=0.02)) float LowerSeconds=.15f;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Low Ready",meta=(ClampMin=0.02)) float RaiseSeconds=.18f;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Low Ready",meta=(ClampMin=0,ClampMax=75)) float ViewDropDegrees=20.f;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Low Ready",meta=(ClampMin=0,ClampMax=90)) float BodyDropDegrees=70.f;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Animation") TObjectPtr<UAnimSequence> Idle;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Animation") TObjectPtr<UAnimSequence> Walk;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Animation") TObjectPtr<UAnimSequence> Run;
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Animation") TObjectPtr<UAnimSequence> ReloadClip;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") TObjectPtr<USkeletalMesh> FirstPerson;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") TObjectPtr<USkeletalMesh> BlueBody;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") TObjectPtr<USkeletalMesh> RedBody;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") TObjectPtr<USkeletalMesh> Rifle;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") TObjectPtr<UMaterialInterface> RifleFinish;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") TObjectPtr<UDepotArsenal> Arsenal;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") FName Grip = "HandGrip_R";
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") FName HideBone = "neck_01";
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") FTransform GripOffset = FTransform(FRotator(-5, -6, 0));
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") FVector HipOffset = { 1, -4, -166 };
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") FVector AimOffset = { 1, -13, -162 };
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sight") FRotator SupportAdjustment = { 0, -7, 9 };
+	// Position of the window in rifle space (+Y bore) and in camera space (+X forward).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sight") bool OpenSight = true;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sight") FVector SightCenter = { 0, 6, 20.8 };
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sight") FVector HipWindow = { 32, 9.6, .9 };
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sight") FRotator HipAngles = { -1, -6, -3 };
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sight", meta = (ClampMin = 12)) float SightDistance = 20.f;
+	// Distances are measured along the unmodified centre of the camera view, in cm.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Low Ready", meta = (ClampMin = 1)) float LowerStart = 105.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Low Ready", meta = (ClampMin = 0)) float LowerFull = 52.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Low Ready", meta = (ClampMin = 0.02)) float LowerSeconds = .15f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Low Ready", meta = (ClampMin = 0.02)) float RaiseSeconds = .18f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Low Ready", meta = (ClampMin = 0, ClampMax = 75)) float ViewDropDegrees = 20.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Low Ready", meta = (ClampMin = 0, ClampMax = 90)) float BodyDropDegrees = 70.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation") TObjectPtr<UAnimSequence> Idle;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation") TObjectPtr<UAnimSequence> Walk;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation") TObjectPtr<UAnimSequence> Run;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation") TObjectPtr<UAnimSequence> ReloadClip;
 };
 
 UCLASS(BlueprintType)
-class UDepotLoadoutCatalog : public UDataAsset {
-    GENERATED_BODY()
+class UDepotLoadoutCatalog : public UDataAsset
+{
+	GENERATED_BODY()
 public:
-    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TMap<FName,TObjectPtr<UDepotLoadout>> Loadouts;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model") TMap<FName, TObjectPtr<UDepotLoadout>> Loadouts;
 };
 
 UCLASS()
-class ADepotCharacter : public ACharacter {
-    GENERATED_BODY()
+class ADepotCharacter : public ACharacter
+{
+	GENERATED_BODY()
 public:
-    ADepotCharacter(const FObjectInitializer& ObjectInitializer);
-    virtual void Tick(float Dt) override;
-    virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
-    void Deploy(const FTransform& Spawn);
-    FVector ChestPoint() const;
-    void FireAI(FVector Start,FVector Direction);
-    void ConfigureWeapon();
-    UPROPERTY(VisibleAnywhere,Category="Depot") TObjectPtr<UDepotWeapon> Weapon;
-    UPROPERTY(EditDefaultsOnly,Category="Depot",meta=(ClampMin=1,ClampMax=50)) float HeadZone=29;
-    void Fall();
-    void Visuals(float Dt);
-    void InputFrame(float Dt);
-    void StartSlide();
-    void EquipRifle(UDepotLoadout* NewGun);
-    int32 Team() const;
-    UPROPERTY(EditDefaultsOnly,BlueprintReadOnly,Category="Depot") TObjectPtr<UDepotLoadout> Loadout;
-    UPROPERTY(EditDefaultsOnly,Category="Input") TObjectPtr<UInputMappingContext> InputContext;
-    UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Depot") TObjectPtr<UCameraComponent> Eyes;
-    UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Depot") TObjectPtr<USkeletalMeshComponent> Arms;
-    UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Depot") TObjectPtr<USkeletalMeshComponent> FirstGun;
-    UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Depot") TObjectPtr<USkeletalMeshComponent> WorldGun;
-    UPROPERTY(EditDefaultsOnly,Category="Movement",meta=(ClampMin=100)) float SprintSpeed=650;
-    UPROPERTY(EditDefaultsOnly,Category="Movement",meta=(ClampMin=0.1)) float SlideDuration=.58f;
-    UPROPERTY(EditDefaultsOnly,Category="Movement",meta=(ClampMin=100)) float SlideSpeed=850;
-    UPROPERTY(BlueprintReadOnly,Category="Depot") int32 MaxHealth=0;
-    UPROPERTY(BlueprintReadOnly,Category="Depot") int32 HP=0;
-    UPROPERTY(BlueprintReadOnly,Category="Depot") int32 Ammo=0;
-    UPROPERTY(BlueprintReadOnly,Category="Depot") float Reload=0;
-    UPROPERTY(BlueprintReadOnly,Category="Depot") float Slide=0;
-    UPROPERTY(BlueprintReadOnly,Category="Depot") bool Aim=false;
-    UPROPERTY(BlueprintReadOnly,Category="Depot") float LowReady=0;
+	ADepotCharacter(const FObjectInitializer& ObjectInitializer);
+	virtual void Tick(float Dt) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+	void Deploy(const FTransform& Spawn);
+	FVector ChestPoint() const;
+	void FireAI(FVector Start, FVector Direction);
+	void ConfigureWeapon();
+	void Fall();
+	void Visuals(float Dt);
+	void InputFrame(float Dt);
+	void StartSlide();
+	void EquipRifle(UDepotLoadout* NewGun);
+	int32 Team() const;
+	FVector SightPoint() const;
+	float SightBlend() const
+	{
+		return Zoom * (1 - LowReady);
+	}
+
+public:
+	UPROPERTY(VisibleAnywhere, Category = "Depot") TObjectPtr<UDepotWeapon> Weapon;
+	UPROPERTY(EditDefaultsOnly, Category = "Depot", meta = (ClampMin = 1, ClampMax = 50)) float HeadZone = 29;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Depot") TObjectPtr<UDepotLoadout> Loadout;
+	UPROPERTY(EditDefaultsOnly, Category = "Input") TObjectPtr<UInputMappingContext> InputContext;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Depot") TObjectPtr<UCameraComponent> Eyes;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Depot") TObjectPtr<USkeletalMeshComponent> Arms;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Depot") TObjectPtr<USkeletalMeshComponent> FirstGun;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Depot") TObjectPtr<USkeletalMeshComponent> WorldGun;
+	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 100)) float SprintSpeed = 650;
+	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 0.1)) float SlideDuration = .58f;
+	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 100)) float SlideSpeed = 850;
+	UPROPERTY(BlueprintReadOnly, Category = "Depot") int32 MaxHealth = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Depot") int32 HP = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Depot") int32 Ammo = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Depot") float Reload = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Depot") float Slide = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Depot") bool Aim = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Depot") float LowReady = 0;
 #if WITH_EDITOR
-    FHitResult LastPlayerShot;
+	FHitResult LastPlayerShot;
 #endif
-    int32 ScopePower=3;
-    FVector SightPoint() const;
-    float SightBlend() const { return Zoom*(1-LowReady); }
-    float Wait=0,Shield=0,Hurt=0,Hit=0,Frag=0,Kick=0;
+	int32 ScopePower = 3;
+	float Wait = 0, Shield = 0, Hurt = 0, Hit = 0, Frag = 0, Kick = 0;
+
 private:
-    FTimerHandle RespawnTimer;
-    float Zoom=0,Stride=0,SlideLock=0,CameraDrop=0;
-    FVector SlideDir=FVector::ZeroVector;
-    int32 LastPose=-1,LastArmPose=-1;
-    FHitResult TraceSight(FVector Start,FVector Direction,float Range) const;
-    FHitResult CrosshairTrace(APlayerController& PC) const;
-    void UpdateLowReady(const FHitResult& Sight,float Dt);
-    void ResolveShot(const FHitResult& Sight);
-    void SetupMeshes();
-    void MountRifle(USkeletalMeshComponent* Gun,USkeletalMeshComponent* Body);
-    TWeakObjectPtr<UStaticMeshComponent> ScopeFront;
-    void MountSight(USkeletalMeshComponent* Gun);
-    void AlignViewModel();
-    const UInputAction* FindInputAction(const TCHAR* Name) const;
-    bool IsInputDown(APlayerController& PC,const TCHAR* Name) const;
-    FVector2D InputAxis2D(APlayerController& PC,const TCHAR* Name) const;
-    float InputAxis1D(APlayerController& PC,const TCHAR* Name) const;
-    FTransform SightPose=FTransform::Identity;
-    FTransform ReloadPose=FTransform::Identity;
-    float AimTime=0,ReloadBlend=0;
-    bool bLastFire=false;
-    bool bLastCrouchSlide=false;
-    bool bLastJump=false;
-    bool bLastReload=false;
-    bool bLastRestart=false;
-    bool bLastReloadConfig=false;
-    bool bLastInteract=false;
-    bool bLastSelect1=false;
-    bool bLastSelect2=false;
-    bool bLastSelect3=false;
-    bool bLastScopeZoom=false;
-    void ReloadWeapon();
-    void ResumeWalking();
+	struct FDepotSightHousing;
+	FHitResult TraceSight(FVector Start, FVector Direction, float Range) const;
+	FHitResult CrosshairTrace(APlayerController& PC) const;
+	void UpdateLowReady(const FHitResult& Sight, float Dt);
+	void ResolveShot(const FHitResult& Sight);
+	void SetupMeshes();
+	void MountRifle(USkeletalMeshComponent* Gun, USkeletalMeshComponent* Body);
+	UStaticMeshComponent* AddRiflePart(USkeletalMeshComponent* Gun, FName Key, FVector Offset, bool bLocal);
+	void MountSight(USkeletalMeshComponent* Gun);
+	void CreateSightSection(UProceduralMeshComponent* SightComp, int32 Index, const FDepotSightHousing& Housing, FLinearColor Tint,
+							UMaterialInterface* Base);
+	void AlignViewModel();
+	const UInputAction* FindInputAction(const TCHAR* Name) const;
+	bool IsInputDown(APlayerController& PC, const TCHAR* Name) const;
+	FVector2D InputAxis2D(APlayerController& PC, const TCHAR* Name) const;
+	float InputAxis1D(APlayerController& PC, const TCHAR* Name) const;
+	void RespawnFromTimer();
+	void ReloadWeapon();
+	void ResumeWalking();
+
+private:
+	FTimerHandle RespawnTimer;
+	float Zoom = 0, Stride = 0, SlideLock = 0, CameraDrop = 0;
+	FVector SlideDir = FVector::ZeroVector;
+	int32 LastPose = -1, LastArmPose = -1;
+	TWeakObjectPtr<UStaticMeshComponent> ScopeFront;
+	FTransform SightPose = FTransform::Identity;
+	FTransform ReloadPose = FTransform::Identity;
+	float AimTime = 0, ReloadBlend = 0;
+	FDelegateHandle ArmsBoneTransformHandle;
+	bool bLastFire = false;
+	bool bLastCrouchSlide = false;
+	bool bLastJump = false;
+	bool bLastReload = false;
+	bool bLastRestart = false;
+	bool bLastReloadConfig = false;
+	bool bLastInteract = false;
+	bool bLastSelect1 = false;
+	bool bLastSelect2 = false;
+	bool bLastSelect3 = false;
+	bool bLastScopeZoom = false;
 };

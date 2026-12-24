@@ -7,172 +7,262 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
-FVector ADepotCharacter::SightPoint() const {
-    return Weapon->Stats.Scoped()?FVector(0,4,20.8):Loadout->SightCenter;
+FVector ADepotCharacter::SightPoint() const
+{
+	return Weapon->Stats.IsScoped() ? FVector(0, 4, 20.8) : Loadout->SightCenter;
 }
 
-void ADepotCharacter::MountRifle(USkeletalMeshComponent* Gun,USkeletalMeshComponent* Body){
-    TArray<USceneComponent*> Previous;
-    Gun->GetChildrenComponents(false,Previous);
-    for(auto Part:Previous)
-        if(Part->ComponentHasTag(TEXT("DepotOptic")) || Part->ComponentHasTag(TEXT("Kit"))) Part->DestroyComponent();
-    const auto& Stats=Weapon->Stats;
-    const bool SKS=Stats.Marksman && Loadout->Arsenal;
-    const bool Local=Gun==FirstGun;
-    if(Local) ScopeFront.Reset();
-    // The hand socket remains the transform root for both families.
-    const bool Tactical=Stats.Parts.Contains(TEXT("Tactical"));
-    USkeletalMesh* Rifle=Loadout->Rifle;
-    if(!SKS && Tactical && Loadout->Arsenal && Loadout->Arsenal->Original==Rifle && Loadout->Arsenal->WithoutStock)
-        Rifle=Loadout->Arsenal->WithoutStock;
-    Gun->SetSkeletalMesh(SKS?nullptr:Rifle);
-    Gun->SetMaterial(0,Loadout->RifleFinish);
-    Gun->AttachToComponent(Body,FAttachmentTransformRules::SnapToTargetNotIncludingScale,Loadout->Grip);
-    Gun->SetRelativeTransform(Loadout->GripOffset);
-    if(Loadout->OpenSight)
-        Gun->SetRelativeRotation(Loadout->GripOffset.GetRotation()*Loadout->SupportAdjustment.Quaternion());
-    auto Add=[&](FName Key,FVector Offset=FVector::ZeroVector)->UStaticMeshComponent*{
-        auto Asset=Loadout->Arsenal?Loadout->Arsenal->Parts.FindRef(Key):nullptr;
-        if(!Asset) return nullptr;
-        auto Part=NewObject<UStaticMeshComponent>(this);
-        Part->ComponentTags.Add(TEXT("Kit"));
-        Part->ComponentTags.Add(Key);
-        Part->SetupAttachment(Gun);
-        Part->SetRelativeLocation(Offset);
-        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Part->SetCanEverAffectNavigation(false);
-        Part->SetStaticMesh(Asset);
-        Part->SetOnlyOwnerSee(Local);
-        Part->SetOwnerNoSee(!Local);
-        Part->SetCastShadow(!Local);
-        Part->RegisterComponent();
-        return Part;
-    };
-    const auto& Parts=Stats.Parts;
-    const bool Long=Parts.Contains(TEXT("Long"));
-    if(SKS){
-        Add(TEXT("Action"));
-        Add(Parts.Contains(TEXT("Advanced"))?TEXT("Advanced"):TEXT("Basic"));
-        Add(Long?TEXT("Long"):TEXT("Barrel"));
-        if(!Tactical) Add(TEXT("Butt"));
-    }
-    if(Tactical) Add(TEXT("Tactical"));
-    if(Parts.Contains(TEXT("Flash"))) Add(TEXT("Flash"),{0,SKS?(Long?62.:55.):50.65,9.94});
-    if(Parts.Contains(TEXT("Vertical"))) Add(TEXT("Vertical"),{0,30,SKS?4.81:3.02});
-    if(Stats.Scoped()){
-        auto Housing=Add(TEXT("Zoom37"),SightPoint());
-        if(Local) ScopeFront=Housing;
-        Add(TEXT("Ocular"),SightPoint());
-    }else if(Stats.HasOptic()) MountSight(Gun);
+UStaticMeshComponent* ADepotCharacter::AddRiflePart(USkeletalMeshComponent* Gun, FName Key, FVector Offset, bool bLocal)
+{
+	auto Asset = Loadout->Arsenal ? Loadout->Arsenal->Parts.FindRef(Key) : nullptr;
+	if(!Asset)
+	{
+		return nullptr;
+	}
+	auto PartComp = NewObject<UStaticMeshComponent>(this);
+	PartComp->ComponentTags.Add(TEXT("Kit"));
+	PartComp->ComponentTags.Add(Key);
+	PartComp->SetupAttachment(Gun);
+	PartComp->SetRelativeLocation(Offset);
+	PartComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PartComp->SetCanEverAffectNavigation(false);
+	PartComp->SetStaticMesh(Asset);
+	PartComp->SetOnlyOwnerSee(bLocal);
+	PartComp->SetOwnerNoSee(!bLocal);
+	PartComp->SetCastShadow(!bLocal);
+	PartComp->RegisterComponent();
+	return PartComp;
+}
+
+void ADepotCharacter::MountRifle(USkeletalMeshComponent* Gun, USkeletalMeshComponent* Body)
+{
+	TArray<USceneComponent*> Previous;
+	Gun->GetChildrenComponents(false, Previous);
+	for(auto Part : Previous)
+	{
+		if(Part->ComponentHasTag(TEXT("DepotOptic")) || Part->ComponentHasTag(TEXT("Kit")))
+		{
+			Part->DestroyComponent();
+		}
+	}
+	const auto& Stats = Weapon->Stats;
+	const bool SKS = Stats.Marksman && Loadout->Arsenal;
+	const bool Local = Gun == FirstGun;
+	if(Local)
+	{
+		ScopeFront.Reset();
+	}
+	// The hand socket remains the transform root for both families.
+	const bool Tactical = Stats.Parts.Contains(TEXT("Tactical"));
+	USkeletalMesh* Rifle = Loadout->Rifle;
+	if(!SKS && Tactical && Loadout->Arsenal && Loadout->Arsenal->Original == Rifle && Loadout->Arsenal->WithoutStock)
+	{
+		Rifle = Loadout->Arsenal->WithoutStock;
+	}
+	Gun->SetSkeletalMesh(SKS ? nullptr : Rifle);
+	Gun->SetMaterial(0, Loadout->RifleFinish);
+	Gun->AttachToComponent(Body, FAttachmentTransformRules::SnapToTargetNotIncludingScale, Loadout->Grip);
+	Gun->SetRelativeTransform(Loadout->GripOffset);
+	if(Loadout->OpenSight)
+	{
+		Gun->SetRelativeRotation(Loadout->GripOffset.GetRotation() * Loadout->SupportAdjustment.Quaternion());
+	}
+	const auto& Parts = Stats.Parts;
+	const bool Long = Parts.Contains(TEXT("Long"));
+	if(SKS)
+	{
+		AddRiflePart(Gun, TEXT("Action"), FVector::ZeroVector, Local);
+		AddRiflePart(Gun, Parts.Contains(TEXT("Advanced")) ? TEXT("Advanced") : TEXT("Basic"), FVector::ZeroVector, Local);
+		AddRiflePart(Gun, Long ? TEXT("Long") : TEXT("Barrel"), FVector::ZeroVector, Local);
+		if(!Tactical)
+		{
+			AddRiflePart(Gun, TEXT("Butt"), FVector::ZeroVector, Local);
+		}
+	}
+	if(Tactical)
+	{
+		AddRiflePart(Gun, TEXT("Tactical"), FVector::ZeroVector, Local);
+	}
+	if(Parts.Contains(TEXT("Flash")))
+	{
+		AddRiflePart(Gun, TEXT("Flash"), {0, SKS ? (Long ? 62. : 55.) : 50.65, 9.94}, Local);
+	}
+	if(Parts.Contains(TEXT("Vertical")))
+	{
+		AddRiflePart(Gun, TEXT("Vertical"), {0, 30, SKS ? 4.81 : 3.02}, Local);
+	}
+	if(Stats.IsScoped())
+	{
+		auto HousingComp = AddRiflePart(Gun, TEXT("Zoom37"), SightPoint(), Local);
+		if(Local)
+		{
+			ScopeFront = HousingComp;
+		}
+		AddRiflePart(Gun, TEXT("Ocular"), SightPoint(), Local);
+	}
+	else if(Stats.HasOptic())
+	{
+		MountSight(Gun);
+	}
 }
 
 // Training loadouts share the player's arm skeleton. Keep the same pawn and health.
-void ADepotCharacter::EquipRifle(UDepotLoadout* NewGun){
-    if(!NewGun || !NewGun->Rifle || !IsPlayerControlled()) return;
-    Loadout=NewGun;
-    ConfigureWeapon();
+void ADepotCharacter::EquipRifle(UDepotLoadout* NewGun)
+{
+	if(!NewGun || !NewGun->Rifle || !IsPlayerControlled())
+	{
+		return;
+	}
+	Loadout = NewGun;
+	ConfigureWeapon();
 }
 
-void ADepotCharacter::SetupMeshes(){
-    if(GetMesh()->GetSkeletalMeshAsset()) return;
-    GetMesh()->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-    GetMesh()->SetSkeletalMesh(Team()?Loadout->RedBody:Loadout->BlueBody);
-    MountRifle(WorldGun,GetMesh());
-    if(IsPlayerControlled()){
-        Arms->SetSkeletalMesh(Loadout->FirstPerson);
-        Arms->SetForcedLOD(1);
-        if(!Loadout->HideBone.IsNone()) Arms->HideBoneByName(Loadout->HideBone,PBO_None);
-        for(int32 I=0;I<Arms->GetNumMaterials();++I)
-            if(auto Dye=Arms->CreateDynamicMaterialInstance(I))
-                Dye->SetVectorParameterValue(TEXT("Paint Tint"),FLinearColor(.026f,.035f,.04f));
+void ADepotCharacter::SetupMeshes()
+{
+	if(GetMesh()->GetSkeletalMeshAsset())
+	{
+		return;
+	}
+	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	GetMesh()->SetSkeletalMesh(Team() ? Loadout->RedBody : Loadout->BlueBody);
+	MountRifle(WorldGun, GetMesh());
+	if(IsPlayerControlled())
+	{
+		Arms->SetSkeletalMesh(Loadout->FirstPerson);
+		Arms->SetForcedLOD(1);
+		if(!Loadout->HideBone.IsNone())
+		{
+			Arms->HideBoneByName(Loadout->HideBone, PBO_None);
+		}
+		for(int32 I = 0; I < Arms->GetNumMaterials(); ++I)
+		{
+			if(auto Dye = Arms->CreateDynamicMaterialInstance(I))
+			{
+				Dye->SetVectorParameterValue(TEXT("Paint Tint"), FLinearColor(.026f, .035f, .04f));
+			}
+		}
 
-        MountRifle(FirstGun,Arms);
-        Arms->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-        Arms->RegisterOnBoneTransformsFinalizedDelegate(
-            FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this,&ADepotCharacter::AlignViewModel));
-    }
-    for(int32 I=0;I<GetMesh()->GetNumMaterials();I++){
-        if(auto Dye=GetMesh()->CreateDynamicMaterialInstance(I)){
-            Dye->SetVectorParameterValue(TEXT("Paint Tint"),I%2?FLinearColor(.045f,.055f,.065f):
-                Team()?FLinearColor(.55f,.085f,.025f):FLinearColor(.035f,.21f,.52f));
-        }
-    }
+		MountRifle(FirstGun, Arms);
+		Arms->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		ArmsBoneTransformHandle = Arms->RegisterOnBoneTransformsFinalizedDelegate(
+			FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &ADepotCharacter::AlignViewModel));
+	}
+	for(int32 I = 0; I < GetMesh()->GetNumMaterials(); I++)
+	{
+		if(auto Dye = GetMesh()->CreateDynamicMaterialInstance(I))
+		{
+			Dye->SetVectorParameterValue(TEXT("Paint Tint"), I % 2	  ? FLinearColor(.045f, .055f, .065f)
+															 : Team() ? FLinearColor(.55f, .085f, .025f)
+																	  : FLinearColor(.035f, .21f, .52f));
+		}
+	}
 }
 
-void ADepotCharacter::Visuals(float Dt){
-    float Speed=GetVelocity().Size2D();
-    int32 Pose=Reload>0?3:Speed<30?0:Speed>410?2:1;
-    if(Pose!=LastPose){
-        LastPose=Pose;
-        UAnimSequence* Clip[]={Loadout->Idle,Loadout->Walk,Loadout->Run,Loadout->ReloadClip};
-        if(Clip[Pose]){
-            for(auto Body:{GetMesh(),Arms.Get()}){
-                if(!Body->GetSkeletalMeshAsset()) continue;
-                // Full-body locomotion swings the rifle outside the first-person camera.
-                auto Selected=(Body==Arms.Get() && Pose!=3)?Loadout->Idle.Get():Clip[Pose];
-                if(!Selected) continue;
-                if(Body==Arms.Get()){
-                    const int32 ArmPose=Pose==3?3:0;
-                    if(ArmPose==LastArmPose) continue;
-                    LastArmPose=ArmPose;
-                }
-                Body->PlayAnimation(Selected,Pose!=3);
-                Body->SetPlayRate(Pose==3?Selected->GetPlayLength()/Weapon->Stats.ReloadTime:1.f);
-            }
-        }
-    }
-    if(!IsPlayerControlled()) return;
-    AimTime=FMath::FInterpConstantTo(AimTime,Aim && Reload<=0?1.f:0.f,Dt,float(1./Weapon->Stats.AdsTime));
-    Zoom=FMath::SmoothStep(0.f,1.f,AimTime);
-    const bool Scoped=Weapon->Stats.Scoped();
-    // Apply magnification about the crosshair. The viewmodel compensates for
-    // the FOV so the eyepiece diameter remains fixed while changing power.
-    const float Focus=Zoom*(1-LowReady);
-    const float TargetFov=Scoped?FMath::RadiansToDegrees(2.f*FMath::Atan(FMath::Tan(FMath::DegreesToRadians(47.f))/ScopePower)):66.f;
-    Eyes->SetFieldOfView(FMath::Lerp(94.f,TargetFov,Scoped?Focus:Zoom));
-    if(ScopeFront.IsValid()) ScopeFront->SetVisibility(Focus<.91f);
-    CameraDrop=FMath::FInterpTo(CameraDrop,bIsCrouched?30.f:0.f,Dt,16);
-    Eyes->SetRelativeLocation({0,0,65.-CameraDrop});
-    Stride+=Dt*Speed*.026f;
-    float Bob=FMath::Min(Speed/400.f,1.f)*(1-Zoom);
-    float Punch=FMath::Max(0.,Weapon->Clock.Left)/Weapon->Stats.Interval;
-    float Swap=Reload>0?FMath::Sin(PI*Reload/Weapon->Stats.ReloadTime):0;
-    float Sprint=FMath::Clamp((Speed-400.f)/250.f,0.f,1.f)*(1-Zoom);
-    FVector Window=FMath::Lerp(Loadout->HipWindow,FVector(Loadout->SightDistance,0,0),Zoom);
-    const float HalfTan=FMath::Tan(FMath::DegreesToRadians(Eyes->FieldOfView*.5f));
-    if(Scoped){
-        const float EyeDepth=FMath::Lerp(30.f,5.6f,Focus)/HalfTan;
-        Window=FVector(EyeDepth+11.55,12.8*(1-Zoom),-2.85*(1-Zoom));
-    }else Window.X/=HalfTan;
-    Window+=FVector(-Punch*(Scoped?.35:1.5),.55*Bob*sin(Stride),.44*Bob*cos(Stride*2)-Sprint*3);
-    FRotator Tilt=Loadout->HipAngles*(1-Zoom);
-    Tilt.Roll+=Bob*sin(Stride)*1.25+Sprint*3;
-    Tilt.Pitch+=Punch*(1-Zoom);
-    const FQuat Drop=FRotator(-Loadout->ViewDropDegrees*LowReady,0,0).Quaternion();
-    const FQuat Rotation=Drop*Tilt.Quaternion()*FRotator(0,-90,0).Quaternion();
-    SightPose=FTransform(Rotation,Drop.RotateVector(Window)-Rotation.RotateVector(SightPoint()));
+void ADepotCharacter::Visuals(float Dt)
+{
+	float Speed = GetVelocity().Size2D();
+	int32 Pose = Reload > 0 ? 3 : Speed < 30 ? 0 : Speed > 410 ? 2 : 1;
+	if(Pose != LastPose)
+	{
+		LastPose = Pose;
+		UAnimSequence* Clip[] = {Loadout->Idle, Loadout->Walk, Loadout->Run, Loadout->ReloadClip};
+		if(Clip[Pose])
+		{
+			for(auto Body : {GetMesh(), Arms.Get()})
+			{
+				if(!Body->GetSkeletalMeshAsset())
+				{
+					continue;
+				}
+				// Full-body locomotion swings the rifle outside the first-person camera.
+				auto Selected = (Body == Arms.Get() && Pose != 3) ? Loadout->Idle.Get() : Clip[Pose];
+				if(!Selected)
+				{
+					continue;
+				}
+				if(Body == Arms.Get())
+				{
+					const int32 ArmPose = Pose == 3 ? 3 : 0;
+					if(ArmPose == LastArmPose)
+					{
+						continue;
+					}
+					LastArmPose = ArmPose;
+				}
+				Body->PlayAnimation(Selected, Pose != 3);
+				Body->SetPlayRate(Pose == 3 ? Selected->GetPlayLength() / Weapon->Stats.ReloadTime : 1.f);
+			}
+		}
+	}
+	if(!IsPlayerControlled())
+	{
+		return;
+	}
+	AimTime = FMath::FInterpConstantTo(AimTime, Aim && Reload <= 0 ? 1.f : 0.f, Dt, float(1. / Weapon->Stats.AdsTime));
+	Zoom = FMath::SmoothStep(0.f, 1.f, AimTime);
+	const bool Scoped = Weapon->Stats.IsScoped();
+	// Apply magnification about the crosshair. The viewmodel compensates for
+	// the FOV so the eyepiece diameter remains fixed while changing power.
+	const float Focus = Zoom * (1 - LowReady);
+	const float TargetFov = Scoped ? FMath::RadiansToDegrees(2.f * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(47.f)) / ScopePower)) : 66.f;
+	Eyes->SetFieldOfView(FMath::Lerp(94.f, TargetFov, Scoped ? Focus : Zoom));
+	if(ScopeFront.IsValid())
+	{
+		ScopeFront->SetVisibility(Focus < .91f);
+	}
+	CameraDrop = FMath::FInterpTo(CameraDrop, bIsCrouched ? 30.f : 0.f, Dt, 16);
+	Eyes->SetRelativeLocation({0, 0, 65. - CameraDrop});
+	Stride += Dt * Speed * .026f;
+	float Bob = FMath::Min(Speed / 400.f, 1.f) * (1 - Zoom);
+	float Punch = FMath::Max(0., Weapon->Clock.Left) / Weapon->Stats.Interval;
+	float Swap = Reload > 0 ? FMath::Sin(PI * Reload / Weapon->Stats.ReloadTime) : 0;
+	float Sprint = FMath::Clamp((Speed - 400.f) / 250.f, 0.f, 1.f) * (1 - Zoom);
+	FVector Window = FMath::Lerp(Loadout->HipWindow, FVector(Loadout->SightDistance, 0, 0), Zoom);
+	const float HalfTan = FMath::Tan(FMath::DegreesToRadians(Eyes->FieldOfView * .5f));
+	if(Scoped)
+	{
+		const float EyeDepth = FMath::Lerp(30.f, 5.6f, Focus) / HalfTan;
+		Window = FVector(EyeDepth + 11.55, 12.8 * (1 - Zoom), -2.85 * (1 - Zoom));
+	}
+	else
+	{
+		Window.X /= HalfTan;
+	}
+	Window += FVector(-Punch * (Scoped ? .35 : 1.5), .55 * Bob * sin(Stride), .44 * Bob * cos(Stride * 2) - Sprint * 3);
+	FRotator Tilt = Loadout->HipAngles * (1 - Zoom);
+	Tilt.Roll += Bob * sin(Stride) * 1.25 + Sprint * 3;
+	Tilt.Pitch += Punch * (1 - Zoom);
+	const FQuat Drop = FRotator(-Loadout->ViewDropDegrees * LowReady, 0, 0).Quaternion();
+	const FQuat Rotation = Drop * Tilt.Quaternion() * FRotator(0, -90, 0).Quaternion();
+	SightPose = FTransform(Rotation, Drop.RotateVector(Window) - Rotation.RotateVector(SightPoint()));
 
-    // A reload must follow the hands freely rather than stabilizing the sight.
-    FVector Offset=FMath::Lerp(Loadout->HipOffset,Loadout->AimOffset,Zoom);
-    Offset+=FVector(-Punch*3+Swap*12,-Swap*21+Bob*sin(Stride),Bob*cos(Stride*2)-Sprint*3);
-    ReloadPose=FTransform(Drop*FRotator(Punch*2,-90+Zoom*2,Bob*sin(Stride)*2+Sprint*3).Quaternion(),
-                          Drop.RotateVector(Offset));
-    ReloadBlend=FMath::Clamp(Swap*4.f,0.f,1.f);
-    AlignViewModel();
+	// A reload must follow the hands freely rather than stabilizing the sight.
+	FVector Offset = FMath::Lerp(Loadout->HipOffset, Loadout->AimOffset, Zoom);
+	Offset += FVector(-Punch * 3 + Swap * 12, -Swap * 21 + Bob * sin(Stride), Bob * cos(Stride * 2) - Sprint * 3);
+	ReloadPose = FTransform(Drop * FRotator(Punch * 2, -90 + Zoom * 2, Bob * sin(Stride) * 2 + Sprint * 3).Quaternion(), Drop.RotateVector(Offset));
+	ReloadBlend = FMath::Clamp(Swap * 4.f, 0.f, 1.f);
+	AlignViewModel();
 }
 
-void ADepotCharacter::AlignViewModel(){
-    if(!Loadout || !IsPlayerControlled() || !Arms->GetSkeletalMeshAsset()) return;
+void ADepotCharacter::AlignViewModel()
+{
+	if(!Loadout || !IsPlayerControlled() || !Arms->GetSkeletalMeshAsset())
+	{
+		return;
+	}
 
-    // Solve the camera-relative arm transform from the evaluated hand grip, keeping the
-    // weapon attached throughout the transition. No change to the camera or shot ray.
-    const FTransform Grip=FirstGun->GetRelativeTransform()*Arms->GetSocketTransform(Loadout->Grip,RTS_Component);
-    FTransform Target=SightPose;
-    if(ReloadBlend>0) Target.Blend(SightPose,Grip*ReloadPose,ReloadBlend);
-    FTransform Pose=Loadout->OpenSight && ReloadBlend<1.f?Grip.Inverse()*Target:ReloadPose;
-    // Scale the complete assembly around the camera so sleeves, rifle and sight share depth.
-    constexpr double K=.24;
-    Pose.SetTranslation(Pose.GetTranslation()*K);
-    Pose.SetScale3D(FVector(K));
-    Arms->SetRelativeTransform(Pose);
+	// Solve the camera-relative arm transform from the evaluated hand grip, keeping the
+	// weapon attached throughout the transition. No change to the camera or shot ray.
+	const FTransform Grip = FirstGun->GetRelativeTransform() * Arms->GetSocketTransform(Loadout->Grip, RTS_Component);
+	FTransform Target = SightPose;
+	if(ReloadBlend > 0)
+	{
+		Target.Blend(SightPose, Grip * ReloadPose, ReloadBlend);
+	}
+	FTransform Pose = Loadout->OpenSight && ReloadBlend < 1.f ? Grip.Inverse() * Target : ReloadPose;
+	// Scale the complete assembly around the camera so sleeves, rifle and sight share depth.
+	constexpr double K = .24;
+	Pose.SetTranslation(Pose.GetTranslation() * K);
+	Pose.SetScale3D(FVector(K));
+	Arms->SetRelativeTransform(Pose);
 }

@@ -3,11 +3,13 @@
 #include "AIController.h"
 #include "DepotAI.generated.h"
 UCLASS()
-class ADepotAI : public AAIController {
-    GENERATED_BODY()
+class ADepotAI : public AAIController
+{
+	GENERATED_BODY()
 public:
-    ADepotAI();
-    virtual void Tick(float Dt) override;
+	ADepotAI();
+	virtual void Tick(float Dt) override;
+
 private:
-    float MoveTimer=0;
+	float MoveTimer = 0;
 };
