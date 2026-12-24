@@ -97,14 +97,14 @@ public:
 	}
 
 public:
-	UPROPERTY(VisibleAnywhere, Category = "Depot") TObjectPtr<UDepotWeapon> Weapon;
+	UPROPERTY(VisibleAnywhere, Category = "Depot") TObjectPtr<UDepotWeapon> WeaponComp;
 	UPROPERTY(EditDefaultsOnly, Category = "Depot", meta = (ClampMin = 1, ClampMax = 50)) float HeadZone = 29;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Depot") TObjectPtr<UDepotLoadout> Loadout;
 	UPROPERTY(EditDefaultsOnly, Category = "Input") TObjectPtr<UInputMappingContext> InputContext;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Depot") TObjectPtr<UCameraComponent> Eyes;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Depot") TObjectPtr<USkeletalMeshComponent> Arms;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Depot") TObjectPtr<USkeletalMeshComponent> FirstGun;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Depot") TObjectPtr<USkeletalMeshComponent> WorldGun;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Depot") TObjectPtr<UCameraComponent> EyesComp;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Depot") TObjectPtr<USkeletalMeshComponent> ArmsComp;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Depot") TObjectPtr<USkeletalMeshComponent> FirstGunComp;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Depot") TObjectPtr<USkeletalMeshComponent> WorldGunComp;
 	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 100)) float SprintSpeed = 650;
 	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 0.1)) float SlideDuration = .58f;
 	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 100)) float SlideSpeed = 850;
@@ -147,7 +147,7 @@ private:
 	float Zoom = 0, Stride = 0, SlideLock = 0, CameraDrop = 0;
 	FVector SlideDir = FVector::ZeroVector;
 	int32 LastPose = -1, LastArmPose = -1;
-	TWeakObjectPtr<UStaticMeshComponent> ScopeFront;
+	TWeakObjectPtr<UStaticMeshComponent> ScopeFrontComp;
 	FTransform SightPose = FTransform::Identity;
 	FTransform ReloadPose = FTransform::Identity;
 	float AimTime = 0, ReloadBlend = 0;

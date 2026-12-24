@@ -58,35 +58,35 @@ void ARangeButton::UpdateCaption(FVector Eye, bool Visible, bool Active, bool En
 {
 	if(!Visible)
 	{
-		if(Caption && Caption->IsVisible())
+		if(CaptionComp && CaptionComp->IsVisible())
 		{
-			Caption->SetVisibility(false);
+			CaptionComp->SetVisibility(false);
 		}
 		return;
 	}
-	if(!Caption)
+	if(!CaptionComp)
 	{
-		Caption = NewObject<UWidgetComponent>(this);
-		Caption->SetupAttachment(GetRootComponent());
+		CaptionComp = NewObject<UWidgetComponent>(this);
+		CaptionComp->SetupAttachment(GetRootComponent());
 		// The button mesh is a scaled cube. The label has its own world dimensions.
-		Caption->SetAbsolute(true, true, true);
-		Caption->SetWidgetSpace(EWidgetSpace::World);
-		Caption->SetBlendMode(EWidgetBlendMode::Masked);
-		Caption->SetDrawSize(CaptionPixels);
-		Caption->SetPivot({.5, .5});
-		Caption->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Caption->SetGenerateOverlapEvents(false);
-		Caption->SetCanEverAffectNavigation(false);
-		Caption->SetCastShadow(false);
-		Caption->SetManuallyRedraw(true);
-		Caption->RegisterComponent();
+		CaptionComp->SetAbsolute(true, true, true);
+		CaptionComp->SetWidgetSpace(EWidgetSpace::World);
+		CaptionComp->SetBlendMode(EWidgetBlendMode::Masked);
+		CaptionComp->SetDrawSize(CaptionPixels);
+		CaptionComp->SetPivot({.5, .5});
+		CaptionComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		CaptionComp->SetGenerateOverlapEvents(false);
+		CaptionComp->SetCanEverAffectNavigation(false);
+		CaptionComp->SetCastShadow(false);
+		CaptionComp->SetManuallyRedraw(true);
+		CaptionComp->RegisterComponent();
 	}
 	const FVector ToEye = Eye - LabelPoint();
-	Caption->SetWorldTransform(FTransform(ToEye.Rotation(), LabelPoint(), FVector(CaptionScale(ToEye.Size()))));
-	if(!Caption->IsVisible())
+	CaptionComp->SetWorldTransform(FTransform(ToEye.Rotation(), LabelPoint(), FVector(CaptionScale(ToEye.Size()))));
+	if(!CaptionComp->IsVisible())
 	{
-		Caption->SetVisibility(true);
-		Caption->RequestRenderUpdate();
+		CaptionComp->SetVisibility(true);
+		CaptionComp->RequestRenderUpdate();
 	}
 	const int32 Style = (Active ? 2 : 0) + (Enabled && Action != ERangeAction::Refresh ? 1 : 0);
 	if(Style == LastStyle)
@@ -99,6 +99,6 @@ void ARangeButton::UpdateCaption(FVector Eye, bool Visible, bool Active, bool En
 	const FString Title = Refresh ? TEXT("刷新") + Name : Name + (Action == ERangeAction::Fire ? TEXT("开火") : TEXT("移动"));
 	const FString State = Refresh ? TEXT("[E] 归位") : Enabled ? TEXT("已开  [E] 关") : TEXT("已关  [E] 开");
 	const FLinearColor Color = Team ? FLinearColor(1, .31f, .13f) : FLinearColor(.12f, .73f, 1);
-	Caption->SetSlateWidget(MakeCaption(Title, State, Color, Active));
-	Caption->RequestRenderUpdate();
+	CaptionComp->SetSlateWidget(MakeCaption(Title, State, Color, Active));
+	CaptionComp->RequestRenderUpdate();
 }

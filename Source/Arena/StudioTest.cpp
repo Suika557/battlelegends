@@ -26,7 +26,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		PC.InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), K, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f, false,
 									   FPlatformTime::Cycles64()));
 	};
-	auto& Gun = Player.Weapon->Stats;
+	auto& Gun = Player.WeaponComp->Stats;
 	if(Frame == 4)
 	{
 		for(int FPS : {30, 45, 60, 120, 144})
@@ -148,8 +148,8 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 54)
 	{
-		CheckParts(Player.FirstGun, 8);
-		CheckParts(Player.WorldGun, 8);
+		CheckParts(Player.FirstGunComp, 8);
+		CheckParts(Player.WorldGunComp, 8);
 		ensureAlways(Gun.Marksman && Gun.IsScoped() && Gun.Magazine == 20 && Gun.Damage == 54);
 		ensureAlways(FMath::IsNearlyEqual(Gun.AdsTime, .3465, 1.e-6));
 		ensureAlways(FMath::IsNearlyEqual(Gun.AimKick, .48, 1.e-6));
@@ -164,8 +164,8 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 			{
 				continue;
 			}
-			USkeletalMeshComponent* Body = Actor == &Player ? Actor->Arms.Get() : Actor->GetMesh();
-			auto Rifle = Actor == &Player ? Actor->FirstGun.Get() : Actor->WorldGun.Get();
+			USkeletalMeshComponent* Body = Actor == &Player ? Actor->ArmsComp.Get() : Actor->GetMesh();
+			auto Rifle = Actor == &Player ? Actor->FirstGunComp.Get() : Actor->WorldGunComp.Get();
 			const auto Index = Rifle->GetComponentTransform().InverseTransformPosition(Body->GetSocketLocation(TEXT("index_01_l")));
 			ensureAlways(FMath::Abs(Index.Y - 32.) < 2. && FMath::Abs(Index.Z - 2.) < 2.);
 			break;
@@ -181,8 +181,8 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 89 || Frame == 109)
 	{
-		const auto Local = Player.Eyes->GetComponentTransform().InverseTransformPosition(
-			Player.FirstGun->GetComponentTransform().TransformPosition(Player.SightPoint()));
+		const auto Local = Player.EyesComp->GetComponentTransform().InverseTransformPosition(
+			Player.FirstGunComp->GetComponentTransform().TransformPosition(Player.SightPoint()));
 		ensureAlways(FMath::Abs(Local.Y) + FMath::Abs(Local.Z) < .01);
 		ensureAlways(Player.ScopePower == (Frame == 89 ? 3 : 7));
 		Capture(Frame == 89 ? TEXT("SKS-3x") : TEXT("SKS-7x"));
@@ -231,7 +231,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		{
 			if(Bot != &Player)
 			{
-				CheckParts(Bot->WorldGun, 8);
+				CheckParts(Bot->WorldGunComp, 8);
 				const FVector Position = Player.GetActorLocation() + FVector(131, 0, 0);
 				Bot->SetActorLocationAndRotation(Position, FRotator(0, 90, 0));
 				Bot->GetController()->SetControlRotation(FRotator(0, 90, 0));
@@ -256,8 +256,9 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		Preset.Parts = {TEXT("Flash"), TEXT("Tactical"), TEXT("Zoom37"), TEXT("Vertical")};
 		Preset.EquippedParts = {TEXT("optic-37")};
 		Player.ConfigureWeapon();
-		CheckParts(Player.FirstGun, 5);
-		ensureAlways(Player.FirstGun->GetSkeletalMeshAsset() && Player.FirstGun->GetSkeletalMeshAsset() == Player.Loadout->Arsenal->WithoutStock);
+		CheckParts(Player.FirstGunComp, 5);
+		ensureAlways(Player.FirstGunComp->GetSkeletalMeshAsset() &&
+					 Player.FirstGunComp->GetSkeletalMeshAsset() == Player.Loadout->Arsenal->WithoutStock);
 		ensureAlways(!Gun.Marksman && Gun.IsScoped());
 	}
 	if(Frame == 299)
@@ -278,9 +279,9 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	if(Frame == 303)
 	{
 		ensureAlways(Gun.Marksman && !Gun.IsScoped());
-		CheckParts(Player.FirstGun, 4);
+		CheckParts(Player.FirstGunComp, 4);
 		int32 Sights = 0;
-		for(auto Part : Player.FirstGun->GetAttachChildren())
+		for(auto Part : Player.FirstGunComp->GetAttachChildren())
 		{
 			Sights += Part->ComponentHasTag(TEXT("DepotOptic")) ? 1 : 0;
 		}
@@ -301,7 +302,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 317)
 	{
-		CheckParts(Player.FirstGun, 8);
+		CheckParts(Player.FirstGunComp, 8);
 		ensureAlways(Gun.Marksman && Gun.IsScoped());
 		auto& Base = Mode->Balance.Weapons.FindChecked(Mode->Balance.Range[0]);
 		Base.Parts = {TEXT("Flash"), TEXT("Tactical"), TEXT("Zoom37"), TEXT("Vertical")};
@@ -312,7 +313,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 			if(Bot != &Player)
 			{
 				Bot->ConfigureWeapon();
-				CheckParts(Bot->WorldGun, 5);
+				CheckParts(Bot->WorldGunComp, 5);
 			}
 		}
 		PC.SetControlRotation(FRotator(-7, 17, 0));

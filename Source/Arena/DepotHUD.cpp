@@ -66,7 +66,7 @@ void AYardHUD::DrawHUD()
 	int32 Goal = Match->Goal;
 	float X = Canvas->SizeX * .5f, Y = Canvas->SizeY * .5f;
 	FLinearColor Blue(.09f, .64f, 1), Dark(.012f, .03f, .055f, .92f), Red(1, .2f, .06f), White = FLinearColor::White;
-	const bool Scope = A->Weapon->Stats.IsScoped() && A->SightBlend() > .91f;
+	const bool Scope = A->WeaponComp->Stats.IsScoped() && A->SightBlend() > .91f;
 	if(Scope)
 	{
 		const FLinearColor Ink(.002f, .003f, .005f, .95f);
@@ -134,9 +134,9 @@ void AYardHUD::DrawHUD()
 	DrawCenteredText(FString::Printf(TEXT("HP %03d    K %d   D %d"), A->HP, Stats->Kills, Stats->Deaths), 142, 2 * Y - 61, 1.24f, White);
 	DrawRect(A->Hurt > 0 ? Red : Blue, 38, 2 * Y - 42, 200.f * A->HP / A->MaxHealth, 7);
 	DrawRect(Dark, 2 * X - 202, 2 * Y - 84, 180, 60);
-	DrawCenteredText(A->Reload > 0 ? FString(TEXT("RELOAD")) : FString::Printf(TEXT("%02d / %d"), A->Ammo, A->Weapon->Stats.Magazine), 2 * X - 112,
-					 2 * Y - 55, 2, White);
-	if(Scope || (A->Weapon->Stats.HasOptic() && !A->Weapon->Stats.IsScoped() && A->SightBlend() > .82f))
+	DrawCenteredText(A->Reload > 0 ? FString(TEXT("RELOAD")) : FString::Printf(TEXT("%02d / %d"), A->Ammo, A->WeaponComp->Stats.Magazine),
+					 2 * X - 112, 2 * Y - 55, 2, White);
+	if(Scope || (A->WeaponComp->Stats.HasOptic() && !A->WeaponComp->Stats.IsScoped() && A->SightBlend() > .82f))
 	{
 		float Radius = FMath::Max(1.05f, Canvas->SizeX * .0011f);
 		DrawRect(FLinearColor(1, .015f, .001f, .28f), X - Radius - 1, Y - Radius - 1, Radius * 2 + 2, Radius * 2 + 2);
@@ -186,7 +186,7 @@ void AYardHUD::DrawRange(ADepotRange& Range, ADepotCharacter& Player)
 	const float W = Canvas->SizeX, H = Canvas->SizeY, S = FMath::Min(W / 1440.f, H / 810.f);
 	const FLinearColor Paper(.95f, .98f, 1), Ink(.006f, .016f, .03f, .92f), Mint(.22f, 1, .7f);
 	const FLinearColor Team[] = {FLinearColor(.08f, .65f, 1), FLinearColor(1, .27f, .1f)};
-	const auto& Gun = Player.Weapon->Stats;
+	const auto& Gun = Player.WeaponComp->Stats;
 	DrawRangePanel(226 * S, 55 * S, 404 * S, 66 * S, Mint);
 	DrawRangeText(FString::Printf(TEXT("[1 / 2 / 3]   %s    F6 重载"), *Gun.Name.Left(12)), 226 * S, 41 * S, 20 * S, Paper);
 	DrawRangeText(FString::Printf(TEXT("%d 发每分    伤害 %d    弹量 %d    开镜 %d ms"), FMath::RoundToInt32(60. / Gun.Interval), Gun.Damage,

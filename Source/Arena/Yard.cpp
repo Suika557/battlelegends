@@ -225,7 +225,7 @@ void AYardMode::StartPlay()
 void AYardMode::Respawn(ADepotCharacter* Fighter)
 {
 	auto State = GetGameState<ADepotMatch>();
-	if(!State || !IsValid(Fighter) || State->Finished())
+	if(!State || !IsValid(Fighter) || State->IsFinished())
 	{
 		return;
 	}
@@ -239,7 +239,7 @@ void AYardMode::Respawn(ADepotCharacter* Fighter)
 void AYardMode::Eliminate(ADepotCharacter* Victim, ADepotCharacter* Killer)
 {
 	auto Match = GetGameState<ADepotMatch>();
-	if(!Match || Match->Finished() || !IsValid(Victim) || !IsValid(Killer) || !Victim->GetPlayerState<ADepotScore>() ||
+	if(!Match || Match->IsFinished() || !IsValid(Victim) || !IsValid(Killer) || !Victim->GetPlayerState<ADepotScore>() ||
 	   !Killer->GetPlayerState<ADepotScore>() || Victim->Team() == Killer->Team())
 	{
 		return;
@@ -250,7 +250,7 @@ void AYardMode::Eliminate(ADepotCharacter* Victim, ADepotCharacter* Killer)
 	Killer->Frag = 1;
 	Victim->Wait = RespawnSeconds;
 	Victim->Fall();
-	if(Match->Finished())
+	if(Match->IsFinished())
 	{
 		for(auto F : Fighters)
 		{

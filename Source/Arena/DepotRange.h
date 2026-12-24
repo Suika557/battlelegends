@@ -42,7 +42,7 @@ private:
 
 private:
 	static const FVector2D CaptionPixels;
-	UPROPERTY(Transient) TObjectPtr<class UWidgetComponent> Caption;
+	UPROPERTY(Transient) TObjectPtr<class UWidgetComponent> CaptionComp;
 	int32 LastStyle = INDEX_NONE;
 };
 
@@ -51,7 +51,7 @@ class ADepotRange : public AYardMode
 {
 	GENERATED_BODY()
 public:
-	UFUNCTION(BlueprintCallable, Category = "Range") void Activate(ARangeButton* Button);
+	void Activate(ARangeButton* Button);
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual void StartPlay() override;
 	virtual void Eliminate(ADepotCharacter* Victim, ADepotCharacter* Killer) override;

@@ -70,7 +70,7 @@ void ADepotCharacter::MountSight(USkeletalMeshComponent* Gun)
 	SightComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	SightComp->SetCanEverAffectNavigation(false);
 	SightComp->SetCastShadow(false);
-	bool Local = Gun == FirstGun;
+	bool Local = Gun == FirstGunComp;
 	SightComp->SetOnlyOwnerSee(Local);
 	SightComp->SetOwnerNoSee(!Local);
 

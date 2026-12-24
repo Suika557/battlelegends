@@ -36,7 +36,7 @@ class ADepotMatch : public AGameStateBase
 {
 	GENERATED_BODY()
 public:
-	UFUNCTION(BlueprintPure, Category = "Depot") bool Finished() const
+	bool IsFinished() const
 	{
 		return Blue >= Goal || Red >= Goal;
 	}

@@ -22,7 +22,7 @@ void ADepotAI::Tick(float Dt)
 	{
 		return;
 	}
-	if(!State || State->Finished())
+	if(!State || State->IsFinished())
 	{
 		return;
 	}

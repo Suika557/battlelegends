@@ -11,7 +11,7 @@
 #include "Camera/CameraComponent.h"
 
 // Standalone editor smoke test. No synthetic input during normal play.
-void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished)
+void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool IsFinished)
 {
 	static int32 Frame = 0;
 	static bool Restart = false;
@@ -25,7 +25,7 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished
 	{
 		return;
 	}
-	if(Finished)
+	if(IsFinished)
 	{
 		Key(EKeys::Enter, true);
 		Restart = true;
@@ -51,7 +51,7 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished
 	}
 	if(Frame == 24 || Frame == 40)
 	{
-		auto InCamera = Player.FirstGun->GetComponentTransform().GetRelativeTransform(Player.Eyes->GetComponentTransform());
+		auto InCamera = Player.FirstGunComp->GetComponentTransform().GetRelativeTransform(Player.EyesComp->GetComponentTransform());
 		FVector Center = InCamera.TransformPosition(Player.Loadout->SightCenter);
 		UE_LOG(LogTemp, Display, TEXT("DepotTest %s window %s"), Frame == 24 ? TEXT("hip") : TEXT("ADS"), *Center.ToString());
 		if(Player.Loadout->OpenSight && Frame == 40)
@@ -127,7 +127,7 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool Finished
 		UE_LOG(LogTemp, Display, TEXT("DepotTest wall hit %d distance %.2f off-axis %.4f ammo %d"), Impact.bBlockingHit, Impact.Distance, Lateral,
 			   Player.Ammo);
 		ensureAlways(Impact.bBlockingHit && FMath::IsNearlyEqual(Impact.Distance, 42.5f, .25f) && Ray.X > .9999 && Lateral < .1 &&
-					 Player.Ammo < Player.Weapon->Stats.Magazine);
+					 Player.Ammo < Player.WeaponComp->Stats.Magazine);
 		Key(EKeys::LeftMouseButton, false);
 		Key(EKeys::R, true);
 		break;

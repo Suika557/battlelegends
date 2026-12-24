@@ -82,11 +82,11 @@ void UDepotBodyMesh::PositionSleeve(TArray<FTransform>& InOutPose, const FRefere
 // animation. The reload clip must be free to reach for the magazine.
 void UDepotBodyMesh::HoldVertical(ADepotCharacter& Owner, TArray<FTransform>& InOutPose, const FReferenceSkeleton& Skel)
 {
-	if(!Owner.Weapon || Owner.Reload > 0 || !Owner.Weapon->Stats.Parts.Contains(TEXT("Vertical")))
+	if(!Owner.WeaponComp || Owner.Reload > 0 || !Owner.WeaponComp->Stats.Parts.Contains(TEXT("Vertical")))
 	{
 		return;
 	}
-	auto Gun = Owner.Arms == this ? Owner.FirstGun.Get() : Owner.WorldGun.Get();
+	auto Gun = Owner.ArmsComp == this ? Owner.FirstGunComp.Get() : Owner.WorldGunComp.Get();
 	const FName Socket = Owner.Loadout->Grip;
 	const int32 Right = GetBoneIndex(GetSocketBoneName(Socket));
 	const int32 Left = GetBoneIndex(TEXT("hand_l")), Elbow = GetBoneIndex(TEXT("lowerarm_l"));
@@ -96,7 +96,7 @@ void UDepotBodyMesh::HoldVertical(ADepotCharacter& Owner, TArray<FTransform>& In
 	}
 	const FTransform Rifle = Gun->GetRelativeTransform() * GetSocketTransform(Socket, RTS_ParentBoneSpace) * InOutPose[Right];
 	const FVector Palm = Rifle.TransformPosition({0, 36, 2});
-	const FVector Target = Rifle.TransformPosition({.45, 31.6, Owner.Weapon->Stats.Marksman ? -.7 : -2.49});
+	const FVector Target = Rifle.TransformPosition({.45, 31.6, Owner.WeaponComp->Stats.Marksman ? -.7 : -2.49});
 	const FQuat Rotate(Rifle.GetUnitAxis(EAxis::X), FMath::DegreesToRadians(38.));
 	const FVector OldWrist = InOutPose[Left].GetLocation();
 	const FVector NewWrist = Target + Rotate.RotateVector(OldWrist - Palm);
@@ -126,7 +126,7 @@ void UDepotBodyMesh::FinalizeBoneTransform()
 	auto Character = Cast<ADepotCharacter>(GetOwner());
 	auto Asset = GetSkeletalMeshAsset();
 	// Only touch freshly evaluated poses. Socket children update after the buffer swap.
-	const bool View = Character && Character->Arms == this;
+	const bool View = Character && Character->ArmsComp == this;
 	if(bNeedToFlipSpaceBaseBuffers && Character && Asset && Character->Loadout)
 	{
 		HoldVertical(*Character, GetEditableComponentSpaceTransforms(), Asset->GetRefSkeleton());

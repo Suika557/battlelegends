@@ -106,9 +106,9 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		ensureAlways(Range->Fighters.Num() == 1);
 		CheckSigns(true);
-		for(auto Weapon : Range->Weapons)
+		for(auto WeaponComp : Range->Weapons)
 		{
-			ensureAlways(Weapon && Weapon->Rifle);
+			ensureAlways(WeaponComp && WeaponComp->Rifle);
 		}
 	}
 	if(Frame == 20 || Frame == 33 || Frame == 65 || Frame == 108 || Frame == 350 || Frame == 390 || Frame == 377)
@@ -155,11 +155,11 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 215)
 	{
-		ensureAlways(Blue->Ammo < Blue->Weapon->Stats.Magazine && Red->Ammo == Red->Weapon->Stats.Magazine);
+		ensureAlways(Blue->Ammo < Blue->WeaponComp->Stats.Magazine && Red->Ammo == Red->WeaponComp->Stats.Magazine);
 	}
 	if(Frame == 260)
 	{
-		ensureAlways(Red->Ammo < Red->Weapon->Stats.Magazine && Player.HP == 100);
+		ensureAlways(Red->Ammo < Red->WeaponComp->Stats.Magazine && Player.HP == 100);
 	}
 	if(Frame == 271)
 	{
@@ -195,7 +195,7 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 339)
 	{
-		ensureAlways(Player.Ammo == 20 && Range->Selected == 1 && Player.Weapon->Stats.Marksman);
+		ensureAlways(Player.Ammo == 20 && Range->Selected == 1 && Player.WeaponComp->Stats.Marksman);
 	}
 	if(Frame == 342)
 	{

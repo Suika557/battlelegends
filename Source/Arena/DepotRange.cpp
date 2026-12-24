@@ -46,7 +46,7 @@ void ADepotRange::StartPlay()
 		}
 	}
 	Fighters.Add(Human);
-	Human->Weapon->Slot = 0;
+	Human->WeaponComp->Slot = 0;
 	if(auto Home = ChoosePlayerStart(Human->GetController()))
 	{
 		SafeLine = Home->GetActorLocation().X + 300;
@@ -239,7 +239,7 @@ void ADepotRange::Equip(ADepotCharacter& Player, int32 Index)
 		return;
 	}
 	Selected = Index;
-	Player.Weapon->Slot = Index;
+	Player.WeaponComp->Slot = Index;
 	HitUntil = 0;
 	Player.ConfigureWeapon();
 }
