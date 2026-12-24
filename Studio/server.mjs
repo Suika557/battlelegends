@@ -4,6 +4,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {validate,limits} from './public/model.mjs';
+import {playerRootForBalanceDir,resetPlayerProfile,syncPlayerEquipment} from '../PlayerWorkbench/lib/studio-sync.mjs';
+import {readPlayerSizes,savePlayerSizes} from '../PlayerWorkbench/lib/sizes-editor.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
@@ -14,6 +16,7 @@ const types={'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.sv
 export function service(dir){
     const file=path.join(dir,'active.json');
     const history=path.join(dir,'history');
+    const playerRoot=playerRootForBalanceDir(dir);
     const list=()=>fs.existsSync(history)?fs.readdirSync(history).filter(k=>/^\d+\.json$/.test(k)).sort().reverse():[];
     const revision=()=>fs.existsSync(file)?String(fs.statSync(file,{bigint:true}).mtimeNs):'0';
     const current=()=>fs.existsSync(file)?validate(read(file)):defaults;
@@ -37,10 +40,14 @@ export function service(dir){
                     return send(200,{data,warning,revision:revision(),history:list()});
                 }
                 if(req.url==='/api/default')return send(200,defaults);
+                if(req.url==='/api/sizes'){
+                    if(!playerRoot)return send(409,{error:'当前目录不是工程存档目录，不能读取玩家物品尺寸'});
+                    return send(200,{ok:true,...readPlayerSizes(playerRoot)});
+                }
                 if(/^\/api\/history\/\d+\.json$/.test(req.url))
                     return send(200,validate(read(path.join(history,path.basename(req.url)))));
             }
-            if(req.method!=='POST'||req.url!=='/api/save')return send(404,{error:'未找到内容'});
+            if(req.method!=='POST'||!['/api/save','/api/player/reset','/api/sizes'].includes(req.url))return send(404,{error:'未找到内容'});
             if(req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')
                 return send(403,{error:'请从工作台保存'});
             let len=0, chunks=[];
@@ -49,7 +56,17 @@ export function service(dir){
                 if(len>limits.maxFileBytes)return send(413,{error:'文件不能超过 1 MB'});
                 chunks.push(chunk);
             }
-            const {data,revision:base}=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+            if(req.url==='/api/player/reset'){
+                if(!playerRoot)return send(409,{error:'当前目录不是工程存档目录，不能重置玩家资料'});
+                resetPlayerProfile(playerRoot);
+                return send(200,{ok:true});
+            }
+            const parsed=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+            if(req.url==='/api/sizes'){
+                if(!playerRoot)return send(409,{error:'当前目录不是工程存档目录，不能保存玩家物品尺寸'});
+                return send(200,{ok:true,...savePlayerSizes(playerRoot,parsed)});
+            }
+            const {data,revision:base}=parsed;
             const output=validate(data);
             if(base!==revision())return send(409,{error:'其他窗口已更改配置。请先导出草稿，再刷新页面。'});
             const body=JSON.stringify(output,null,2)+'\n';
@@ -59,7 +76,12 @@ export function service(dir){
             const tmp=file+'.'+process.pid+'.tmp';
             fs.writeFileSync(tmp,body,'utf8');
             fs.renameSync(tmp,file);
-            return send(200,{revision:revision(),history:list()});
+            let playerWarning='';
+            if(playerRoot){
+                try{syncPlayerEquipment(playerRoot);}
+                catch(error){playerWarning=error.code==='PLAYER_RESET_REQUIRED'?'玩家存档损坏，未更新 equipment.json。请使用「重置玩家资料」。':'玩家装备文件同步失败：'+error.message;}
+            }
+            return send(200,{revision:revision(),history:list(),playerWarning,playerSynced:!!playerRoot&&!playerWarning});
         }catch(e){return send(400,{error:e.message})}
     });
 }

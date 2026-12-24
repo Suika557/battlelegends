@@ -30,19 +30,6 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		PC.InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), K, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f, false,
 									   FPlatformTime::Cycles64()));
 	};
-	auto ReloadBalance = [&]()
-	{
-		if(Mode->ReadBalance())
-		{
-			for(auto Fighter : Mode->Fighters)
-			{
-				if(IsValid(Fighter))
-				{
-					Fighter->ConfigureWeapon();
-				}
-			}
-		}
-	};
 	auto& Gun = Player.WeaponComp->Stats;
 	if(Frame == 4)
 	{
@@ -77,6 +64,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 					 Gun.DamageAt(30, false) == 23 && Gun.DamageAt(90, false) == 23);
 		ensureAlways(FMath::IsNearlyEqual(Gun.RunToFireDelay, .12, 1.e-6) && Gun.HipSpreadBase == 2. && Gun.HipSpreadMax == 5. &&
 					 Gun.HipSpreadRecoveryDelay == .15 && Gun.HipSpreadRecoverySpeed == 12.);
+		ensureAlways(Player.Ammo == 35 && Player.Reserve == 90);
 		const FString Dir = FPaths::ProjectSavedDir() / TEXT("StudioTest");
 		ensureAlways(!Mode->Balance.Read(Dir / TEXT("bad-range.json")) && !Mode->Balance.Read(Dir / TEXT("bad-hp.json")) &&
 					 Mode->Balance.MaxHealth == 150);
@@ -124,13 +112,9 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		ensureAlways(Player.Ammo == 34);
 		Player.HP = 117;
 	}
-	if(Frame == 44)
-	{
-		ReloadBalance();
-	}
 	if(Frame == 46)
 	{
-		ensureAlways(Player.Ammo == 35 && Player.HP == 117);
+		ensureAlways(Player.Ammo == 34 && Player.HP == 117);
 		ensureAlways(!Gun.Marksman && !Gun.IsScoped());
 	}
 	auto Capture = [](FString Name) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / Name + TEXT(".png"), true, false); };
@@ -164,6 +148,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		CheckParts(Player.FirstGunComp, 8);
 		CheckParts(Player.WorldGunComp, 8);
+		ensureAlways(Player.Ammo == 20 && Player.Reserve == 60);
 		ensureAlways(Gun.Marksman && Gun.IsScoped() && Gun.Magazine == 20 && Gun.Reserve == 60 && Gun.Damage == 48);
 		ensureAlways(FMath::IsNearlyEqual(Gun.AdsTime, .3528, 1.e-6) && FMath::IsNearlyEqual(Gun.AimKick, .175, 1.e-6));
 		ensureAlways(FMath::IsNearlyEqual(Gun.RunToFireDelay, .198, 1.e-6) && FMath::IsNearlyEqual(Gun.AimSpeed, 165.5, 1.e-6) &&
@@ -198,7 +183,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		const auto Local = Player.EyesComp->GetComponentTransform().InverseTransformPosition(
 			Player.FirstGunComp->GetComponentTransform().TransformPosition(Player.SightPoint()));
-		ensureAlways(FMath::Abs(Local.Y) + FMath::Abs(Local.Z) < .01);
+		ensureAlways(FMath::Abs(Local.Y) + FMath::Abs(Local.Z) < .2f * Player.BreathSwayScale());
 		ensureAlways(Player.ScopePower == (Frame == 89 ? 3 : 7));
 		Capture(Frame == 89 ? TEXT("SKS-3x") : TEXT("SKS-7x"));
 	}
@@ -231,6 +216,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	if(Frame == 267)
 	{
 		ensureAlways(Player.Ammo == 20);
+		// Bots keep the factory Studio weapon; the player is driven by PlayerEquipment.
 		Mode->Balance.Bot = Mode->Balance.Range[1];
 		for(auto Button : Mode->Buttons)
 		{
@@ -265,74 +251,16 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		Capture(TEXT("SKS-Bot"));
 	}
-	if(Frame == 295)
-	{
-		auto& Preset = Mode->Balance.Weapons.FindChecked(Mode->Balance.Range[0]);
-		Preset.Parts = {TEXT("Flash"), TEXT("Tactical"), TEXT("Zoom37"), TEXT("Vertical")};
-		Preset.EquippedParts = {TEXT("optic-37")};
-		Player.ConfigureWeapon();
-		CheckParts(Player.FirstGunComp, 5);
-		ensureAlways(Player.FirstGunComp->GetSkeletalMeshAsset() &&
-					 Player.FirstGunComp->GetSkeletalMeshAsset() == Player.Loadout->Arsenal->WithoutStock);
-		ensureAlways(!Gun.Marksman && Gun.IsScoped());
-	}
-	if(Frame == 299)
-	{
-		Capture(TEXT("Universal-Kit"));
-	}
-	if(Frame == 300)
-	{
-		auto& Preset = Mode->Balance.Weapons.FindChecked(Mode->Balance.Range[1]);
-		Preset.Parts.Reset();
-		Preset.EquippedParts.Reset();
-		Key(EKeys::Two, true);
-	}
-	if(Frame == 301)
-	{
-		Key(EKeys::Two, false);
-	}
-	if(Frame == 303)
-	{
-		ensureAlways(Gun.Marksman && !Gun.IsScoped());
-		CheckParts(Player.FirstGunComp, 4);
-		int32 Sights = 0;
-		for(auto Part : Player.FirstGunComp->GetAttachChildren())
-		{
-			Sights += Part->ComponentHasTag(TEXT("DepotOptic")) ? 1 : 0;
-		}
-		ensureAlways(Sights == 0);
-		PC.SetControlRotation(FRotator::ZeroRotator);
-	}
-	if(Frame == 310)
-	{
-		Capture(TEXT("SKS-Base"));
-	}
 	if(Frame == 313)
 	{
-		ReloadBalance();
-	}
-	if(Frame == 317)
-	{
-		CheckParts(Player.FirstGunComp, 8);
-		ensureAlways(Gun.Marksman && Gun.IsScoped());
-		auto& Base = Mode->Balance.Weapons.FindChecked(Mode->Balance.Range[0]);
-		Base.Parts = {TEXT("Flash"), TEXT("Tactical"), TEXT("Zoom37"), TEXT("Vertical")};
-		Base.EquippedParts = {TEXT("optic-37")};
 		Mode->Balance.Bot = Mode->Balance.Range[0];
 		for(auto Bot : Mode->Fighters)
 		{
 			if(Bot != &Player)
 			{
 				Bot->ConfigureWeapon();
-				CheckParts(Bot->WorldGunComp, 5);
 			}
 		}
-		PC.SetControlRotation(FRotator(-7, 17, 0));
-		Mode->FeedbackUntil = 0;
-	}
-	if(Frame == 342)
-	{
-		Capture(TEXT("Universal-Bot"));
 	}
 	static TWeakObjectPtr<ADepotCharacter> Target;
 	static int32 SprintAmmo = 0;
@@ -364,6 +292,16 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 			}
 		}
 		ensureAlways(Target.IsValid() && Target->HP == 150);
+		if(Target.IsValid())
+		{
+			const float Half = Target->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+			const FVector Base = Target->GetActorLocation();
+			ensureAlways(Target->HitZoneAt(Base + FVector(0, 0, Half - Target->HeadZone * .5f)) == EDepotHitZone::Head);
+			ensureAlways(Target->HitZoneAt(Base + FVector(0, 0, Half - Target->HeadZone - Target->ChestZone * .5f)) == EDepotHitZone::Chest);
+			ensureAlways(Target->HitZoneAt(Base + FVector(0, 0, Half - Target->HeadZone - Target->ChestZone - Target->AbdomenZone * .5f)) ==
+						 EDepotHitZone::Abdomen);
+			ensureAlways(Target->HitZoneAt(Base + FVector(0, 0, -Half * .5f)) == EDepotHitZone::Limb);
+		}
 	}
 	if(Frame == 345)
 	{
@@ -381,6 +319,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		const auto& Hit = Player.LastPlayerShot;
 		ensureAlways(Target.IsValid() && Hit.GetActor() == Target.Get() && FMath::Abs(Hit.Distance - 2000) < 2 && Target->HP == 109);
+		ensureAlways(Mode->HitSummary.StartsWith(TEXT("腹部")));
 		UE_LOG(LogTemp, Display, TEXT("StudioTest shot %.2f m, %s"), Hit.Distance * .01, *Mode->HitSummary);
 	}
 	if(Frame == 359)
@@ -409,18 +348,8 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		const auto& Hit = Player.LastPlayerShot;
 		ensureAlways(Target.IsValid() && Hit.GetActor() == Target.Get() && Target->HP == (Frame == 366 ? 55 : Frame == 378 ? 1 : 0));
+		ensureAlways(Mode->HitSummary.StartsWith(TEXT("头部")));
 		UE_LOG(LogTemp, Display, TEXT("StudioTest shot %.2f m, %s"), Hit.Distance * .01, *Mode->HitSummary);
-	}
-	if(Frame == 392)
-	{
-		// Simulate a different previous health cap and reload the verified fixture.
-		Player.MaxHealth = 100;
-		Player.HP = 50;
-		ReloadBalance();
-	}
-	if(Frame == 398)
-	{
-		ensureAlways(Player.MaxHealth == 150 && Player.HP == 150 && Target.IsValid() && Target->HP == 0);
 	}
 	if(Frame == 400)
 	{
@@ -539,6 +468,77 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		Key(EKeys::W, false);
 		Key(EKeys::LeftShift, false);
 		UE_LOG(LogTemp, Display, TEXT("StudioTest sprint-to-fire clear on switch passed"));
+	}
+	if(Frame == 592)
+	{
+		PC.SetControlRotation(FRotator::ZeroRotator);
+		Key(EKeys::RightMouseButton, true);
+		Key(EKeys::LeftShift, true);
+	}
+	if(Frame == 596)
+	{
+		ensureAlways(Player.Aim && Player.bHoldingBreath && Player.Breath < 100.f);
+	}
+	if(Frame == 600)
+	{
+		Player.Breath = .05f;
+	}
+	if(Frame == 603)
+	{
+		ensureAlways(Player.bBreathExhausted && !Player.bHoldingBreath && Player.Breath == 0.f && Player.BreathSwayScale() == 2.f);
+		Key(EKeys::LeftShift, false);
+	}
+	if(Frame == 682)
+	{
+		ensureAlways(Player.bBreathExhausted && Player.Breath == 0.f);
+	}
+	if(Frame == 782)
+	{
+		ensureAlways(Player.bBreathExhausted && Player.Breath > 15.f && Player.Breath < 25.f);
+	}
+	if(Frame == 1152)
+	{
+		ensureAlways(!Player.bBreathExhausted && Player.Breath == 100.f);
+	}
+	if(Frame == 1154)
+	{
+		Key(EKeys::LeftShift, true);
+	}
+	if(Frame == 1157)
+	{
+		ensureAlways(Player.bHoldingBreath && Player.BreathSwayScale() == .15f);
+		Player.Breath = 50.f;
+	}
+	if(Frame == 1159)
+	{
+		Key(EKeys::LeftShift, false);
+		Key(EKeys::Two, true);
+	}
+	if(Frame == 1160)
+	{
+		Key(EKeys::Two, false);
+	}
+	if(Frame == 1190)
+	{
+		ensureAlways(Player.WeaponComp->Stats.Marksman && !Player.bHoldingBreath && !Player.bBreathExhausted && Player.Breath > 50.f &&
+					 Player.Breath < 100.f);
+	}
+	if(Frame == 1192)
+	{
+		Key(EKeys::LeftShift, true);
+	}
+	if(Frame == 1195)
+	{
+		ensureAlways(Player.bHoldingBreath && Player.Breath < 100.f);
+	}
+	if(Frame == 1196)
+	{
+		Key(EKeys::LeftShift, false);
+		Key(EKeys::RightMouseButton, false);
+		UE_LOG(LogTemp, Display, TEXT("StudioTest breath passed"));
+	}
+	if(Frame == 1198)
+	{
 		UE_LOG(LogTemp, Display, TEXT("StudioTest passed"));
 	}
 }

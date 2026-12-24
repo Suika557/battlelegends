@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle Legends 玩家工作台</title>
+<link rel="stylesheet" href="/style.css"><link rel="icon" href="/sks.svg">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ac9aff" d="M1 30 14 5h8L9 30zM13 30 26 5h8L21 30z"/><path fill="white" d="m25 30 5-10 5 10z"/></svg>
+    <div>BATTLE LEGENDS<small>玩家工作台</small></div>
+  </div>
+  <nav id="tabs" aria-label="主导航"></nav>
+  <div class="wallet"><span>金币</span><b id="balance">—</b></div>
+</header>
+<main id="view" class="page">正在读取玩家存档…</main>
+<dialog id="modal" class="modal" aria-label="对话框"></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/app.mjs"></script>
+</body></html>

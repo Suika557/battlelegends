@@ -108,11 +108,8 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	if(Frame == 19)
 	{
 		ensureAlways(Range->Fighters.Num() == 1);
+		ensureAlways(Player.HasWeapon() && Range->PlayerEquipment.Slots[0].IsValid() && Range->PlayerEquipment.Slots[1].IsValid());
 		CheckSigns(true);
-		for(auto WeaponComp : Range->Weapons)
-		{
-			ensureAlways(WeaponComp && WeaponComp->Rifle);
-		}
 	}
 	if(Frame == 20 || Frame == 33 || Frame == 65 || Frame == 108 || Frame == 350 || Frame == 390 || Frame == 377)
 	{
@@ -205,15 +202,10 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	if(Frame == 336)
 	{
 		ensureAlways(!Player.IsSwitching() && Player.Ammo == 10 && Range->Selected == 1 && Player.WeaponComp->Stats.Marksman);
-		Key(EKeys::Three, true);
-	}
-	if(Frame == 337)
-	{
-		Key(EKeys::Three, false);
 	}
 	if(Frame == 361)
 	{
-		ensureAlways(Player.Ammo == 30 && Range->Selected == 2 && Range->Fighters.Num() == 7);
+		ensureAlways(Player.Ammo == 10 && Range->Selected == 1 && Range->Fighters.Num() == 7);
 		AimAt(Red->GetActorLocation() + FVector(0, 0, 10));
 	}
 	if(Frame == 361)
@@ -224,11 +216,11 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		Key(EKeys::RightMouseButton, false);
 	}
-	if(Frame == 372 || Frame == 397)
+	if(Frame == 380 || Frame == 397)
 	{
 		Key(EKeys::LeftMouseButton, true);
 	}
-	if(Frame == 373 || Frame == 398)
+	if(Frame == 381 || Frame == 398)
 	{
 		Key(EKeys::LeftMouseButton, false);
 	}
@@ -238,17 +230,17 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 382)
 	{
-		ensureAlways(Red->HP == 61);
+		ensureAlways(Red->HP == 52);
 	}
 	if(Frame == 400)
 	{
 		AimAt(Red->GetActorLocation() + FVector(0, 0, 10));
 	}
-	if(Frame == 402)
+	if(Frame == 404)
 	{
 		Key(EKeys::LeftMouseButton, true);
 	}
-	if(Frame == 403)
+	if(Frame == 405)
 	{
 		Key(EKeys::LeftMouseButton, false);
 	}

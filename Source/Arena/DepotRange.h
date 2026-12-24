@@ -53,6 +53,10 @@ class ADepotRange : public AYardMode
 	GENERATED_BODY()
 public:
 	void Activate(ARangeButton* Button, ADepotCharacter* Player = nullptr);
+	virtual bool AllowsUnarmed() const override
+	{
+		return true;
+	}
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual void StartPlay() override;
 	virtual void Eliminate(ADepotCharacter* Victim, ADepotCharacter* Killer) override;
@@ -64,6 +68,7 @@ public:
 	bool IsSafe(const ADepotCharacter& Player) const;
 
 public:
+	// Legacy blueprint data; the test range player uses AYardMode::PlayerEquipment.
 	UPROPERTY(EditDefaultsOnly, Category = "Range") TArray<TObjectPtr<UDepotLoadout>> Weapons;
 	int32 Selected = 0;
 	FString Feedback;

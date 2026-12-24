@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "guns": {
+    "standard": [5, 2],
+    "heavy": [5, 2],
+    "sks": [5, 2]
+  },
+  "slots": {
+    "body": [2, 1],
+    "barrel": [2, 1],
+    "stock": [2, 1],
+    "muzzle": [1, 1],
+    "grip": [1, 1],
+    "rearGrip": [1, 1],
+    "mag": [1, 1],
+    "optic": [1, 1]
+  },
+  "parts": {}
+}

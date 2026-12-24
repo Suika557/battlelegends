@@ -35,6 +35,15 @@ enum class EDepotSwitchPhase : uint8
 	Equip
 };
 
+UENUM(BlueprintType)
+enum class EDepotHitZone : uint8
+{
+	Head,
+	Chest,
+	Abdomen,
+	Limb
+};
+
 // Shared art library. Mesh pivots are in the hand socket's rifle space (+Y forward).
 UCLASS(BlueprintType)
 class UDepotArsenal : public UDataAsset
@@ -113,7 +122,7 @@ public:
 	void InputFrame(float Dt);
 	void StartSlide();
 	void EquipRifle(UDepotLoadout* NewGun);
-	void BeginSwitch(int32 TargetSlot);
+	bool BeginSwitch(int32 TargetSlot);
 	void SupplyReserve();
 	bool ReloadWeapon();
 	void HandleReloadNotify(USkeletalMeshComponent* MeshComp, FName Event);
@@ -123,6 +132,16 @@ public:
 	}
 	int32 Team() const;
 	FVector SightPoint() const;
+	bool HasWeapon() const
+	{
+		return !WeaponComp->Stats.Id.IsEmpty();
+	}
+	EDepotHitZone HitZoneAt(const FVector& Point) const;
+	float BreathSwayScale() const;
+	float BreathAlpha() const
+	{
+		return Breath / DepotBreathMax;
+	}
 	float SightBlend() const
 	{
 		return Zoom * (1 - LowReady);
@@ -130,7 +149,13 @@ public:
 
 public:
 	UPROPERTY(VisibleAnywhere, Category = "Depot") TObjectPtr<UDepotWeapon> WeaponComp;
+	// Capsule-height bands are a placeholder until bone-based limb classification exists.
 	UPROPERTY(EditDefaultsOnly, Category = "Depot", meta = (ClampMin = 1, ClampMax = 50)) float HeadZone = 29;
+	UPROPERTY(EditDefaultsOnly, Category = "Depot", meta = (ClampMin = 0, ClampMax = 80)) float ChestZone = 30;
+	UPROPERTY(EditDefaultsOnly, Category = "Depot", meta = (ClampMin = 0, ClampMax = 80)) float AbdomenZone = 30;
+	// Placeholder viewmodel sway; it does not affect shot direction or spread.
+	UPROPERTY(EditDefaultsOnly, Category = "Depot", meta = (ClampMin = 0)) float BreathSwayDegrees = .55f;
+	UPROPERTY(EditDefaultsOnly, Category = "Depot", meta = (ClampMin = 0)) float BreathSwayRate = 1.4f;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Depot") TObjectPtr<UDepotLoadout> Loadout;
 	UPROPERTY(EditDefaultsOnly, Category = "Input") TObjectPtr<UInputMappingContext> InputContext;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Depot") TObjectPtr<UCameraComponent> EyesComp;
@@ -150,6 +175,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") float Slide = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") bool Aim = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") float LowReady = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Depot") float Breath = 100;
+	UPROPERTY(BlueprintReadOnly, Category = "Depot") bool bBreathExhausted = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Depot") bool bHoldingBreath = false;
 #if WITH_EDITOR
 	FHitResult LastPlayerShot;
 #endif
@@ -189,17 +217,27 @@ private:
 	void AdvanceSwitch(float Dt);
 	void AdvanceReload(float Dt);
 	void StartReload(EDepotReloadPhase FromPhase);
+	void UpdateBreath(float Dt);
+	void ExhaustBreath();
 	bool ReloadClipHasEvents() const;
 	bool CancelClipHasEvents() const;
 	void CompleteMagOut();
 	void CompleteMagIn();
 	void FinishReload();
 	void FinishReloadCancel();
+	void DismountRifle(USkeletalMeshComponent* Gun);
 
 private:
 	static constexpr float DepotReloadMagOutFraction = .35f;
 	static constexpr float DepotReloadMagInFraction = .75f;
 	static constexpr float DepotReloadCancelSeconds = .18f;
+	static constexpr float DepotBreathMax = 100.f;
+	static constexpr float DepotBreathRecovery = 10.f;
+	static constexpr float DepotBreathRecoveryDelay = 2.f;
+	static constexpr float DepotBreathDisorderSeconds = DepotBreathRecoveryDelay * 2.f;
+	static constexpr float DepotBreathFullSeconds = DepotBreathRecoveryDelay + DepotBreathMax / DepotBreathRecovery;
+	static constexpr float DepotBreathSwayHeld = .15f;
+	static constexpr float DepotBreathSwayDisorder = 2.f;
 	struct FDepotWeaponState
 	{
 		int32 Ammo = 0;
@@ -215,6 +253,8 @@ private:
 	FTransform ReloadPose = FTransform::Identity;
 	float AimTime = 0, ReloadBlend = 0;
 	float HipSpreadDelay = 0;
+	float BreathExhaustedElapsed = 0;
+	float BreathPhase = 0;
 	float SwitchRemaining = 0, ReloadCancelRemaining = 0;
 	int32 SwitchTargetSlot = INDEX_NONE;
 	FString SwitchTargetId;

@@ -15,13 +15,14 @@ const icons={
  edit:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
  target:'M12 2v5m0 10v5M2 12h5m10 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 12h.1',
  move:'M3 12h18m-4-4 4 4-4 4M7 8l-4 4 4 4M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4',
+ sizes:'M3 6h18M3 12h18M3 18h18M8 3v6m8 6v6M8 17v4',
  bot:'M4 7h16v12H4zM12 3v4M8 11v3m8-3v3M1 11v4m22-4v4',
  chart:'M3 3v18h18M8 16v-5m5 5V6m5 10V9'
 };
 const icon=k=>k?`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[k]}"/></svg>`:'';
 const btn=(action,title,i='',cls='',id='')=>`<button type="button" class="${cls}" data-action="${action}" data-id="${esc(id)}" title="${esc(title)}">${icon(i)}${title}</button>`;
 const options=(obj,current)=>Object.entries(obj).map(([k,v])=>`<option value="${esc(k)}" ${current===k?'selected':''}>${esc(v)}</option>`).join('');
-const pages={gun:'武器配置',parts:'配件库',settings:'游戏分配',history:'版本记录'};
+const pages={gun:'武器配置',parts:'配件库',settings:'游戏分配',sizes:'物品尺寸',history:'版本记录'};
 const tabs={base:'基础属性',kit:'配件装配',compare:'数值对比'};
 const groupsV3=[
     ['target','火力参数',['damage','head','interval','mag','reserve']],
@@ -31,7 +32,7 @@ const groupsV3=[
     ['target','腰射散布',['hipSpreadBase','hipSpreadPerShot','hipSpreadMax','hipSpreadRecoveryDelay','hipSpreadRecoverySpeed']],
     ['bot','AI 开火',['aiInterval','spread']]
 ];
-let data,revision,historyList,saved,selected,page='gun',tab='base',past=[],future=[],timer,callback,working=false,defaultData;
+let data,revision,historyList,saved,selected,page='gun',tab='base',past=[],future=[],timer,callback,working=false,defaultData,sizesEditor=null,sizesError='';
 const activeFields=()=>fields;
 const activeKeys=()=>keys;
 const groups=()=>groupsV3;
@@ -75,7 +76,7 @@ function status(){
 }
 function based(g){
     const a=data.range.flatMap((v,i)=>v===g.id?[String(i+1)]:[]);
-    return [a.length?'测试场 '+a.join(' / '):'',g.id===data.match?'正式对局':'',g.id===data.bot?'AI':''].filter(Boolean).join(' · ')||'未分配';
+    return [a.length?'旧测试夹具 '+a.join(' / '):'',g.id===data.match?'旧测试夹具（正式对局）':'',g.id===data.bot?'AI 工厂武器':''].filter(Boolean).join(' · ')||'未分配';
 }
 function head(title,desc,buttons=''){
     return `<div class="head"><div><h1>${title}</h1><p>${desc}</p></div><div class="toolbar">${buttons}</div></div>`;
@@ -90,7 +91,7 @@ function render(){
         return `<button data-action="category" data-id="${key}" class="${active?'active':''}">
             <b>${key==='sks'?'DMR':'AR'}</b><span>${name}</span><small>${members.length}</small></button>`;
     }).join('');
-    $('view').innerHTML=({gun:weaponPage,parts:partsPage,settings:settingsPage,history:versions})[page]();
+    $('view').innerHTML=({gun:weaponPage,parts:partsPage,settings:settingsPage,sizes:sizesPage,history:versions})[page]();
     status();
     if($('plot')||$('preview'))redraw();
 }
@@ -229,12 +230,102 @@ function settingsPage(){
     const posture=`<div class="panel box"><h2>腰射姿态倍率（全局）</h2>
     ${Object.entries(hipSpreadPosture).map(([k,[label]])=>`<div class="slot"><label for="posture-${k}">${label}</label><div class="posture"><input type="number" min="1" max="500" step="any" id="posture-${k}" data-posture="${k}" value="${data.hipSpreadPosture?.[k]??''}"><span class="unit">%</span></div></div>`).join('')}
     <small>百分比（%），范围 1 至 500。六个姿态共用一套全局倍率，作用于腰射散布。默认：${Object.values(hipSpreadPosture).map(([label,value])=>label+' '+value+'%').join('、')}。</small></div><br>`;
-    return head('游戏分配','将武器配置分配给测试场快捷键、正式对局玩家和 AI。')+
+    const ai=`<div class="panel box"><h2>AI 工厂武器</h2>
+    <div class="slot"><label for="bind4">全部 AI</label><select data-bind="4" id="bind4">${options(choices,data.bot)}</select></div>
+    <small>AI 继续使用策划配置的工厂武器和数值，不读取玩家装备。玩家测试场与正式对局的两把主武器由 PlayerWorkbench 提供，不再使用下方的旧测试夹具。</small></div>`;
+    const oldFixtureRows=[
+        ['bind0','旧测试夹具：测试场按键 1',data.range[0]],
+        ['bind1','旧测试夹具：测试场按键 2',data.range[1]],
+        ['bind2','旧测试夹具：测试场按键 3',data.range[2]],
+        ['bind3','旧测试夹具：5v5 玩家',data.match]
+    ].map(([id,label,value])=>`<div class="slot"><label for="${id}">${label}</label><select data-bind="${id.slice(4)}" id="${id}">${options(choices,value)}</select></div>`).join('');
+    const legacy=`<div class="panel box"><h2>旧测试夹具（不再用于玩家）</h2>
+    <p>以下 range / match 字段仅为旧测试夹具和数据结构兼容保留；玩家测试场与正式对局已从 PlayerWorkbench 的 Saved / Player / equipment.json 读取两把主武器，这些选择不再决定玩家武器。</p>
+    ${oldFixtureRows}
+    <small>保留这些控件只为旧测试夹具与数据结构兼容，修改它们不会改变玩家在测试场或正式对局使用的枪。</small></div>`;
+    const player=`<div class="panel box"><h2>玩家资料</h2>
+    <p>玩家仓库、主武器、方案、收藏和交易记录保存在独立的玩家工作台（PlayerWorkbench.bat）。保存上方调参配置后会自动重算并写入 Saved / Player / equipment.json。</p>
+    <p>重置会清空玩家仓库、主武器、方案、收藏、交易记录和金币，并恢复初始状态；不会修改上方调参配置。</p>
+    <p>玩家物品尺寸在独立的「物品尺寸」页逐件编辑，保存到 PlayerWorkbench/sizes.json；尺寸变化会触发玩家工作台重新整理仓库。</p>
+    <div class="toolbar">${btn('page','玩家物品尺寸','sizes','','sizes')}${btn('resetPlayer','重置玩家资料','trash','danger')}</div></div>`;
+    return head('游戏分配','AI 工厂武器仍在本页配置；玩家测试场与正式对局的两把主武器来自 PlayerWorkbench，旧测试夹具不再决定玩家武器。')+
     posture+`<div class="panel box"><h2>角色生命值</h2>
     <div class="health"><label for="maxHealth">玩家与 AI 共同上限</label><input type="number" min="1" max="1000" step="1" id="maxHealth" value="${data.maxHealth??''}"><span>HP</span></div>
-    <small>默认 100，范围 1 至 1000。上限变化时，测试场中存活的角色恢复满血。击杀目标仍为 100。</small></div>
-    <br><div class="panel box">${[...data.range,data.match,data.bot].map((k,i)=>`<div class="slot"><label for="bind${i}">${['按键 1','按键 2','按键 3','5v5 玩家','全部 AI'][i]}</label><select data-bind="${i}" id="bind${i}">${options(choices,k)}</select></div>`).join('')}</div>
-    <br><div class="panel box"><h2>如何应用</h2><p>保存配置后，重新进入测试场或开始正式对局时读取生效，运行中的对局不会更新。武器数值跟随分配。标有「网页预览」的外观只在 Studio 中显示。SKS 为半自动，开镜后滚轮调节倍率。</p><br><p class="muted">本机配置文件　Saved / Balance / active.json</p></div>`;
+    <small>默认 100，范围 1 至 1000。上限变化时，测试场中存活的角色恢复满血。击杀目标仍为 100。</small></div>`+
+    `<br>${ai}<br>${legacy}<br>${player}
+    <br><div class="panel box"><h2>如何应用</h2><p>保存调参配置后，重新进入测试场或开始正式对局时读取生效，运行中的对局不会更新。玩家测试场与正式对局的两把主武器由 PlayerWorkbench 的 Saved / Player / equipment.json 提供；AI 工厂武器仍由本页「AI 工厂武器」决定。旧测试夹具不影响玩家。标有「网页预览」的外观只在 Studio 中显示。SKS 为半自动，开镜后滚轮调节倍率。</p><br><p class="muted">本机配置文件　Saved / Balance / active.json</p></div>`;
+}
+function sizeRow(item){
+    const type=item.kind==='gun'?'枪械':(slots[item.slot]??'配件');
+    return `<div class="size-row" data-size-item="${item.kind}:${esc(item.id)}">
+        <span class="pill">${esc(type)}</span>
+        <span class="size-main"><b>${esc(item.name)}</b><code>${esc(item.id)}</code><small class="size-default">默认 ${item.defaultWidth}×${item.defaultHeight}</small></span>
+        <span class="size-fields">
+            <label>宽 <input type="number" min="1" max="10" step="1" inputmode="numeric" aria-label="${esc(item.name)} 宽" data-size-kind="${item.kind}" data-size-id="${esc(item.id)}" data-size-dim="w" value="${item.width}"></label>
+            <label>高 <input type="number" min="1" max="5" step="1" inputmode="numeric" aria-label="${esc(item.name)} 高" data-size-kind="${item.kind}" data-size-id="${esc(item.id)}" data-size-dim="h" value="${item.height}"></label>
+            <span class="unit">格</span>
+        </span>
+    </div>`;
+}
+async function loadSizesEditor(){
+    try{
+        sizesEditor=await api('sizes');
+        sizesError='';
+    }catch(error){
+        sizesEditor=null;
+        sizesError=error.message;
+    }
+}
+async function saveSizesEditor(){
+    if(!sizesEditor)throw Error('尚未读取物品尺寸');
+    const originals=new Map(sizesEditor.items.map(item=>[item.kind+':'+item.id,item]));
+    const rows=new Map();
+    for(const input of document.querySelectorAll('#view input[data-size-kind]')){
+        const kind=input.dataset.sizeKind,id=input.dataset.sizeId,dim=input.dataset.sizeDim;
+        const key=kind+':'+id;
+        const row=rows.get(key)??{kind,id};
+        const n=input.valueAsNumber;
+        if(!Number.isInteger(n))throw Error('宽高必须为整数');
+        if(dim==='w'){
+            if(n<1||n>10)throw Error('宽必须在 1 至 10 格之间');
+            row.width=n;
+        }else{
+            if(n<1||n>5)throw Error('高必须在 1 至 5 格之间');
+            row.height=n;
+        }
+        rows.set(key,row);
+    }
+    const updates={guns:{},parts:{}};
+    let count=0;
+    for(const row of rows.values()){
+        const original=originals.get(row.kind+':'+row.id);
+        if(!original||!Number.isInteger(row.width)||!Number.isInteger(row.height))throw Error('请填写完整的整数宽高');
+        if(original.width===row.width&&original.height===row.height)continue;
+        updates[row.kind==='gun'?'guns':'parts'][row.id]=[row.width,row.height];
+        count++;
+    }
+    if(!count){toast('没有修改任何物品尺寸');return}
+    const result=await api('sizes',{method:'POST',headers:{'Content-Type':'application/json'},body:json(updates)});
+    sizesEditor=result;
+    sizesError='';
+    toast((result.changed?'物品尺寸已保存；玩家工作台已按新尺寸整理仓库。':'物品尺寸已保存。')+(result.warning?' '+result.warning:''));
+    if(page==='sizes')render();
+}
+function sizesPage(){
+    const actions=btn('reloadSizes','重新读取','history')+(sizesEditor?btn('saveSizes','保存物品尺寸','save','primary'):'');
+    const title=head('物品尺寸','按当前生效的调参配置列出枪械和 Studio 配件，逐件设置仓库占用的宽×高。宽 1–10 格、高 1–5 格；保存写入 PlayerWorkbench/sizes.json。',actions);
+    if(!sizesEditor){
+        return title+`<div class="panel box">${sizesError?'无法读取物品尺寸：'+esc(sizesError):'正在读取物品尺寸…'}</div>`;
+    }
+    const guns=sizesEditor.items.filter(item=>item.kind==='gun');
+    const parts=sizesEditor.items.filter(item=>item.kind==='part');
+    const rows=list=>list.length?list.map(sizeRow).join(''):'<div class="muted">当前没有物品</div>';
+    const warning=sizesEditor.warning?`<br><div class="panel box"><small>${esc(sizesEditor.warning)}</small></div>`:'';
+    return title+warning+
+    `<div class="panel"><div class="panelTop"><span>枪械（${guns.length}）</span><span class="muted">每页仓库为 10×5 格</span></div><div class="box">${rows(guns)}</div></div>
+    <br><div class="panel"><div class="panelTop"><span>配件（${parts.length}）</span><span class="muted">未单独设置的配件沿用槽位默认</span></div><div class="box">${rows(parts)}</div></div>
+    <div class="help">保存只写入相对当前生效尺寸发生变化的条目；槽位默认值和当前配置中未列出的历史项都会保留。新添加的枪械/配件请先保存调参配置，再回到本页「重新读取」。保存后若尺寸签名变化，玩家工作台会按新尺寸重排整个仓库；玩家主档与备份都损坏时会给出提示而不会覆盖主档。宽高必须为整数，宽 1–10、高 1–5。</div>
+    <div class="toolbar" style="justify-content:flex-end;margin-top:14px">${actions}</div>`;
 }
 function versions(){
     return head('版本记录','恢复操作会先载入草稿，确认后再保存到本机。',btn('default','载入初始配置','history'))+
@@ -246,6 +337,15 @@ function modal(title,body,submit,label='确定'){
     $('confirm').textContent=label;
     callback=submit;
     $('modal').showModal();
+}
+function resetPlayer(){
+    modal('重置玩家资料','<p>将清空玩家仓库、主武器、方案、收藏和交易记录，金币恢复为 100000。调参配置保持不变。</p><p>此操作无法撤销，请确认没有需要保留的玩家物品。</p>',()=>{
+        setTimeout(()=>modal('再次确认','<p>确定要清空玩家资料并恢复初始状态吗？</p>',()=>{
+            api('player/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+                .then(()=>toast('玩家资料已重置，equipment.json 已同步。'))
+                .catch(error=>notice('重置失败：'+error.message));
+        },'确认重置'),0);
+    },'继续');
 }
 function nameBox(value){
     return `<label>名称<input required type="text" name="name" maxlength="24" value="${esc(value)}" autofocus></label>`;
@@ -317,7 +417,7 @@ async function save(){
         const result=await api('save',{method:'POST',headers:{'Content-Type':'application/json'},body:json({data,revision})});
         revision=result.revision;historyList=result.history;saved=pending;
         if(page==='history')render();
-        toast('配置已保存。重新进入测试场或开始正式对局后生效。');
+        toast((result.playerSynced?'配置已保存，玩家装备文件已同步。':'配置已保存。')+'重新进入测试场或开始正式对局后生效。'+(result.playerWarning?' '+result.playerWarning:''));
     }finally{working=false;status()}
 }
 function download(){
@@ -331,7 +431,9 @@ async function action(a,id,el){
     const w=gun(),p=find(data.parts,id);
     switch(a){
         case 'tab':tab=id;render();break;
-        case 'page':page=id;render();break;
+        case 'page':
+            if(id==='sizes')await loadSizesEditor();
+            page=id;render();break;
         case 'kit':page='gun';tab='kit';render();break;
         case 'category':{
             const first=data.weapons.find(x=>family(x)===id);
@@ -368,6 +470,9 @@ async function action(a,id,el){
         case 'import':$('upload').click();break;
         case 'restore':loadDraft(await api('history/'+id));break;
         case 'default':loadDraft(defaultData);break;
+        case 'resetPlayer':resetPlayer();break;
+        case 'saveSizes':await saveSizesEditor();break;
+        case 'reloadSizes':await loadSizesEditor();if(page==='sizes')render();break;
         case 'save':await save();break;
     }
 }

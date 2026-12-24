@@ -189,7 +189,8 @@ void TickRuntimeTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		if(!Player.IsSwitching())
 		{
-			if(Player.WeaponComp->Stats.Id != Range->Balance.Range[1])
+			if(Player.WeaponComp->Stats.Instance != Range->PlayerEquipment.Slots[1].Stats.Instance ||
+			   Player.WeaponComp->Stats.Id != Range->PlayerEquipment.Slots[0].Stats.Id)
 			{
 				Fail(TEXT("switch to second weapon"));
 				return;
@@ -217,6 +218,54 @@ void TickRuntimeTest(ADepotCharacter& Player, APlayerController& PC)
 			if(Player.Ammo != Loaded || Player.Reserve != Left)
 			{
 				Fail(TEXT("stage two finish"));
+				return;
+			}
+			Step = 113;
+		}
+	}
+	else if(Step == 113)
+	{
+		Player.BeginSwitch(1);
+		Step = 114;
+	}
+	else if(Step == 114)
+	{
+		if(!Player.IsSwitching())
+		{
+			if(Player.WeaponComp->Stats.Instance != Range->PlayerEquipment.Slots[1].Stats.Instance ||
+			   Player.Ammo != Player.WeaponComp->Stats.Magazine || Player.Reserve != Player.WeaponComp->Stats.Reserve ||
+			   !Player.WeaponComp->Stats.EquippedParts.Contains(TEXT("mag-ext")) || Player.WeaponComp->Stats.Parts.Contains(TEXT("Extended")))
+			{
+				Fail(TEXT("second same-model weapon fresh"));
+				return;
+			}
+			Player.Ammo = 7;
+			Player.Reserve = 3;
+			Player.BeginSwitch(0);
+			Step = 115;
+		}
+	}
+	else if(Step == 115)
+	{
+		if(!Player.IsSwitching())
+		{
+			if(Player.WeaponComp->Stats.Instance != Range->PlayerEquipment.Slots[0].Stats.Instance || Player.Ammo != Loaded ||
+			   Player.Reserve != Left)
+			{
+				Fail(TEXT("first same-model weapon state"));
+				return;
+			}
+			Player.BeginSwitch(1);
+			Step = 116;
+		}
+	}
+	else if(Step == 116)
+	{
+		if(!Player.IsSwitching())
+		{
+			if(Player.WeaponComp->Stats.Instance != Range->PlayerEquipment.Slots[1].Stats.Instance || Player.Ammo != 7 || Player.Reserve != 3)
+			{
+				Fail(TEXT("second same-model weapon state"));
 				return;
 			}
 			Step = 999;

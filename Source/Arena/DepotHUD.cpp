@@ -51,6 +51,15 @@ void AYardHUD::DrawHUD()
 		DrawFatalLine(TEXT("请检查 Studio 默认配置后重新启动"), H * .63f, 1.1f, FLinearColor(.6f, .8f, 1));
 		return;
 	}
+	if(Mode && Mode->IsMatchEntryBlocked())
+	{
+		const float W = Canvas->SizeX, H = Canvas->SizeY;
+		DrawRect(FLinearColor(.012f, .03f, .055f, .97f), 0, 0, W, H);
+		DrawFatalLine(TEXT("未装备主武器"), H * .42f, 2.4f, FLinearColor(1, .2f, .06f));
+		DrawFatalLine(TEXT("主武器槽 1 与槽 2 均为空，无法进入正式对局"), H * .55f, 1.3f, FLinearColor::White);
+		DrawFatalLine(TEXT("请在玩家工作台装备枪械后重新开始"), H * .63f, 1.1f, FLinearColor(.6f, .8f, 1));
+		return;
+	}
 	auto A = Cast<ADepotCharacter>(GetOwningPawn());
 	auto Match = GetWorld()->GetGameState<ADepotMatch>();
 	if(!GEngine || !A || !Match || !A->Loadout)
@@ -133,25 +142,39 @@ void AYardHUD::DrawHUD()
 	DrawRect(Dark, 22, 2 * Y - 84, 240, 60);
 	DrawCenteredText(FString::Printf(TEXT("HP %03d    K %d   D %d"), A->HP, Stats->Kills, Stats->Deaths), 142, 2 * Y - 61, 1.24f, White);
 	DrawRect(A->Hurt > 0 ? Red : Blue, 38, 2 * Y - 42, 200.f * A->HP / A->MaxHealth, 7);
-	DrawRect(Dark, 2 * X - 202, 2 * Y - 84, 180, 60);
-	DrawCenteredText(FString::Printf(TEXT("%02d / %d"), A->Ammo, A->Reserve), 2 * X - 112, 2 * Y - 55, 2, White);
-	if(A->ReloadPhase != EDepotReloadPhase::None)
+	if(A->HasWeapon())
 	{
-		DrawCenteredText(TEXT("RELOAD"), 2 * X - 112, 2 * Y - 77, .8f, FLinearColor::Yellow);
-	}
-	if(Scope || (A->WeaponComp->Stats.HasOptic() && !A->WeaponComp->Stats.IsScoped() && A->SightBlend() > .82f))
-	{
-		float Radius = FMath::Max(1.05f, Canvas->SizeX * .0011f);
-		DrawRect(FLinearColor(1, .015f, .001f, .28f), X - Radius - 1, Y - Radius - 1, Radius * 2 + 2, Radius * 2 + 2);
-		DrawRect(A->Hit > 0 ? White : FLinearColor(1, .03f, .008f), X - Radius, Y - Radius, Radius * 2, Radius * 2);
-	}
-	else
-	{
-		for(int S : {-1, 1})
+		DrawRect(Dark, 2 * X - 202, 2 * Y - 84, 180, 60);
+		DrawCenteredText(FString::Printf(TEXT("%02d / %d"), A->Ammo, A->Reserve), 2 * X - 112, 2 * Y - 55, 2, White);
+		if(A->ReloadPhase != EDepotReloadPhase::None)
 		{
-			float Gap = 4 + A->Kick * 3;
-			DrawLine(X + Gap * S, Y, X + (Gap + 8) * S, Y, A->Hit > 0 ? Red : White, 2);
-			DrawLine(X, Y + Gap * S, X, Y + (Gap + 8) * S, A->Hit > 0 ? Red : White, 2);
+			DrawCenteredText(TEXT("RELOAD"), 2 * X - 112, 2 * Y - 77, .8f, FLinearColor::Yellow);
+		}
+		if(A->Aim || A->bBreathExhausted || A->bHoldingBreath)
+		{
+			const FLinearColor Color = A->bBreathExhausted ? Red : A->bHoldingBreath ? FLinearColor(.3f, 1, .55f) : FLinearColor(.75f, .9f, 1);
+			DrawRect(Dark, 2 * X - 202, 2 * Y - 104, 180, 10);
+			DrawRect(Color, 2 * X - 200, 2 * Y - 102, 176.f * A->BreathAlpha(), 6);
+			DrawCenteredText(A->bBreathExhausted ? TEXT("屏息耗尽") : A->bHoldingBreath ? TEXT("屏息") : TEXT("呼吸恢复"), 2 * X - 112, 2 * Y - 114,
+							 .8f, Color);
+		}
+	}
+	if(A->HasWeapon())
+	{
+		if(Scope || (A->WeaponComp->Stats.HasOptic() && !A->WeaponComp->Stats.IsScoped() && A->SightBlend() > .82f))
+		{
+			float Radius = FMath::Max(1.05f, Canvas->SizeX * .0011f);
+			DrawRect(FLinearColor(1, .015f, .001f, .28f), X - Radius - 1, Y - Radius - 1, Radius * 2 + 2, Radius * 2 + 2);
+			DrawRect(A->Hit > 0 ? White : FLinearColor(1, .03f, .008f), X - Radius, Y - Radius, Radius * 2, Radius * 2);
+		}
+		else
+		{
+			for(int S : {-1, 1})
+			{
+				float Gap = 4 + A->Kick * 3;
+				DrawLine(X + Gap * S, Y, X + (Gap + 8) * S, Y, A->Hit > 0 ? Red : White, 2);
+				DrawLine(X, Y + Gap * S, X, Y + (Gap + 8) * S, A->Hit > 0 ? Red : White, 2);
+			}
 		}
 	}
 	if(A->Frag > 0)
@@ -191,10 +214,18 @@ void AYardHUD::DrawRange(ADepotRange& Range, ADepotCharacter& Player)
 	const FLinearColor Team[] = {FLinearColor(.08f, .65f, 1), FLinearColor(1, .27f, .1f)};
 	const auto& Gun = Player.WeaponComp->Stats;
 	DrawRangePanel(226 * S, 55 * S, 404 * S, 66 * S, Mint);
-	DrawRangeText(FString::Printf(TEXT("[1 / 2 / 3]   %s"), *Gun.Name.Left(12)), 226 * S, 41 * S, 20 * S, Paper);
-	DrawRangeText(FString::Printf(TEXT("%d 发每分    伤害 %d    备弹 %d    开镜 %d ms"), FMath::RoundToInt32(60. / Gun.Interval), Gun.Damage,
-								  Gun.Reserve, FMath::RoundToInt32(1000. * Gun.AdsTime)),
-				  226 * S, 69 * S, 18 * S, Mint);
+	if(Player.HasWeapon())
+	{
+		DrawRangeText(FString::Printf(TEXT("[1 / 2]   %s"), *Gun.Name.Left(12)), 226 * S, 41 * S, 20 * S, Paper);
+		DrawRangeText(FString::Printf(TEXT("%d 发每分    伤害 %d    备弹 %d    开镜 %d ms"), FMath::RoundToInt32(60. / Gun.Interval), Gun.Damage,
+									  Gun.Reserve, FMath::RoundToInt32(1000. * Gun.AdsTime)),
+					  226 * S, 69 * S, 18 * S, Mint);
+	}
+	else
+	{
+		DrawRangeText(TEXT("空手"), 226 * S, 41 * S, 20 * S, Paper);
+		DrawRangeText(TEXT("未装备主武器    可移动、冲刺、跳跃、蹲伏"), 226 * S, 69 * S, 18 * S, Mint);
+	}
 	DrawRangePanel(W - 179 * S, 55 * S, 310 * S, 66 * S, Range.IsSafe(Player) ? Mint : Team[1]);
 	DrawRangeText(FString::Printf(TEXT("友军  %d      /      敌军  %d"), Range.Alive(0), Range.Alive(1)), W - 179 * S, 41 * S, 22 * S, Paper);
 	DrawRangeText(Range.IsSafe(Player) ? TEXT("安全区    越过黄线可受伤") : TEXT("交战区    返回黄线后方进入安全区"), W - 179 * S, 69 * S, 18 * S,

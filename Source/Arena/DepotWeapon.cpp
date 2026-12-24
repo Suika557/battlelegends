@@ -521,6 +521,199 @@ class FDepotBalanceParser
 		return OutBalance.Weapons.Contains(OutBalance.Match) && OutBalance.Weapons.Contains(OutBalance.Bot);
 	}
 
+	static bool ReadStringArray(const FObject& Obj, const TCHAR* Key, TArray<FString>& OutValues)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+		if(!Obj->TryGetArrayField(Key, Values) || !Values)
+		{
+			return false;
+		}
+		OutValues.Reset();
+		for(auto& Value : *Values)
+		{
+			FString Text;
+			if(!Value->TryGetString(Text) || Text.IsEmpty() || OutValues.Contains(Text))
+			{
+				return false;
+			}
+			OutValues.Add(Text);
+		}
+		return true;
+	}
+
+	static bool IsSecondsField(const FString& Id)
+	{
+		return Id == TEXT("interval") || Id == TEXT("reload") || Id == TEXT("ads") || Id == TEXT("runToFireDelay") ||
+			   Id == TEXT("aiInterval") || Id == TEXT("hipSpreadRecoveryDelay");
+	}
+
+	static bool ReadEquipmentStats(const FObject& Obj, const FSchema& Schema, FDepotStats& OutStats)
+	{
+		const TCHAR* const RequiredFields[] = {TEXT("damage"),
+											   TEXT("head"),
+											   TEXT("mag"),
+											   TEXT("reserve"),
+											   TEXT("interval"),
+											   TEXT("reload"),
+											   TEXT("ads"),
+											   TEXT("runToFireDelay"),
+											   TEXT("kick"),
+											   TEXT("aimKick"),
+											   TEXT("yaw"),
+											   TEXT("speed"),
+											   TEXT("aimSpeed"),
+											   TEXT("aiInterval"),
+											   TEXT("spread"),
+											   TEXT("falloffFirst"),
+											   TEXT("falloffSecond"),
+											   TEXT("retentionNear"),
+											   TEXT("retentionMid"),
+											   TEXT("retentionFar"),
+											   TEXT("hipSpreadBase"),
+											   TEXT("hipSpreadPerShot"),
+											   TEXT("hipSpreadMax"),
+											   TEXT("hipSpreadRecoveryDelay"),
+											   TEXT("hipSpreadRecoverySpeed")};
+		if(Schema.Fields.Num() != UE_ARRAY_COUNT(RequiredFields))
+		{
+			return false;
+		}
+		TMap<FString, double> Values;
+		for(auto Id : RequiredFields)
+		{
+			const FFieldRule* Rule = Schema.RulesById.Find(Id);
+			double Raw;
+			if(!Rule)
+			{
+				return false;
+			}
+			const double Scale = IsSecondsField(Id) ? .001 : 1.;
+			if(!ReadNumber(Obj, Id, Raw) || Raw < Rule->Min * Scale || Raw > Rule->Max * Scale || (Rule->Whole && FMath::RoundToDouble(Raw) != Raw))
+			{
+				return false;
+			}
+			Values.Add(Id, Raw);
+		}
+		if(Values.FindChecked(TEXT("falloffFirst")) >= Values.FindChecked(TEXT("falloffSecond")) ||
+		   Values.FindChecked(TEXT("hipSpreadBase")) > Values.FindChecked(TEXT("hipSpreadMax")))
+		{
+			return false;
+		}
+		OutStats.Damage = int32(Values.FindChecked(TEXT("damage")));
+		OutStats.HeadDamage = int32(Values.FindChecked(TEXT("head")));
+		OutStats.Magazine = int32(Values.FindChecked(TEXT("mag")));
+		OutStats.Reserve = int32(Values.FindChecked(TEXT("reserve")));
+		OutStats.Interval = Values.FindChecked(TEXT("interval"));
+		OutStats.ReloadTime = Values.FindChecked(TEXT("reload"));
+		OutStats.AdsTime = Values.FindChecked(TEXT("ads"));
+		OutStats.RunToFireDelay = Values.FindChecked(TEXT("runToFireDelay"));
+		OutStats.Kick = Values.FindChecked(TEXT("kick"));
+		OutStats.AimKick = Values.FindChecked(TEXT("aimKick"));
+		OutStats.Yaw = Values.FindChecked(TEXT("yaw"));
+		OutStats.Speed = Values.FindChecked(TEXT("speed"));
+		OutStats.AimSpeed = Values.FindChecked(TEXT("aimSpeed"));
+		OutStats.AIInterval = Values.FindChecked(TEXT("aiInterval"));
+		OutStats.Spread = Values.FindChecked(TEXT("spread"));
+		OutStats.FalloffFirst = Values.FindChecked(TEXT("falloffFirst"));
+		OutStats.FalloffSecond = Values.FindChecked(TEXT("falloffSecond"));
+		OutStats.RetentionNear = Values.FindChecked(TEXT("retentionNear"));
+		OutStats.RetentionMid = Values.FindChecked(TEXT("retentionMid"));
+		OutStats.RetentionFar = Values.FindChecked(TEXT("retentionFar"));
+		OutStats.HipSpreadBase = Values.FindChecked(TEXT("hipSpreadBase"));
+		OutStats.HipSpreadPerShot = Values.FindChecked(TEXT("hipSpreadPerShot"));
+		OutStats.HipSpreadMax = Values.FindChecked(TEXT("hipSpreadMax"));
+		OutStats.HipSpreadRecoveryDelay = Values.FindChecked(TEXT("hipSpreadRecoveryDelay"));
+		OutStats.HipSpreadRecoverySpeed = Values.FindChecked(TEXT("hipSpreadRecoverySpeed"));
+		OutStats.BreathTime = 20;
+		const TCHAR* BreathKey = Obj->HasField(TEXT("breath")) ? TEXT("breath")
+								 : Obj->HasField(TEXT("breathDuration")) ? TEXT("breathDuration")
+																		  : nullptr;
+		if(BreathKey)
+		{
+			double Breath = 0;
+			if(!ReadNumber(Obj, BreathKey, Breath) || Breath <= 0)
+			{
+				return false;
+			}
+			OutStats.BreathTime = Breath;
+		}
+		return true;
+	}
+
+	static bool ParseEquipment(const FObject& Root, const FSchema& Schema, FDepotEquipment& OutEquipment)
+	{
+		double Version;
+		const TArray<TSharedPtr<FJsonValue>>* Primary = nullptr;
+		if(!Root || !ReadNumber(Root, TEXT("version"), Version) || Version != 1 ||
+		   !Root->TryGetArrayField(TEXT("primary"), Primary) || Primary->Num() != 2)
+		{
+			return false;
+		}
+		FDepotEquipment Next;
+		TSet<FString> Instances;
+		for(int32 I = 0; I < 2; ++I)
+		{
+			const TSharedPtr<FJsonValue>& Value = (*Primary)[I];
+			if(!Value.IsValid())
+			{
+				return false;
+			}
+			if(Value->Type == EJson::Null)
+			{
+				continue;
+			}
+			if(Value->Type != EJson::Object)
+			{
+				return false;
+			}
+			const FObject& Entry = Value->AsObject();
+			FString Instance, Weapon, Name;
+			if(!Entry->TryGetStringField(TEXT("instance"), Instance) || Instance.IsEmpty() || Instance.Len() > Schema.Limits.MaxIdLength ||
+			   Instances.Contains(Instance) ||
+			   !Entry->TryGetStringField(TEXT("weapon"), Weapon) ||
+			   (Weapon != TEXT("standard") && Weapon != TEXT("heavy") && Weapon != TEXT("sks")))
+			{
+				return false;
+			}
+			if(!Entry->TryGetStringField(TEXT("name"), Name))
+			{
+				Name = Weapon;
+			}
+			if(Name.TrimStartAndEnd().IsEmpty())
+			{
+				return false;
+			}
+			TArray<FString> Equipped, Visuals;
+			const FObject* StatsObj = nullptr;
+			if(!ReadStringArray(Entry, TEXT("equipped"), Equipped) || !ReadStringArray(Entry, TEXT("visuals"), Visuals) ||
+			   !Entry->TryGetObjectField(TEXT("stats"), StatsObj) || !StatsObj)
+			{
+				return false;
+			}
+			FDepotStats Stats;
+			Stats.Id = Weapon;
+			Stats.Name = Name;
+			Stats.Instance = Instance;
+			Stats.Marksman = Weapon == TEXT("sks");
+			if(!ReadEquipmentStats(*StatsObj, Schema, Stats))
+			{
+				return false;
+			}
+			for(auto& Id : Equipped)
+			{
+				Stats.EquippedParts.Add(FName(*Id));
+			}
+			for(auto& Id : Visuals)
+			{
+				Stats.Parts.Add(FName(*Id));
+			}
+			Instances.Add(Instance);
+			Next.Slots[I].Stats = Stats;
+		}
+		OutEquipment = MoveTemp(Next);
+		return true;
+	}
+
 public:
 	static bool Read(const FString& Path, FDepotBalance& OutBalance)
 	{
@@ -546,6 +739,27 @@ public:
 		OutBalance = MoveTemp(Next);
 		return true;
 	}
+
+	static bool ReadEquipment(const FString& Path, FDepotEquipment& OutEquipment)
+	{
+		FSchema Schema;
+		if(!ReadSchema(Schema) || IFileManager::Get().FileSize(*Path) > Schema.Limits.MaxFileBytes)
+		{
+			return false;
+		}
+		FObject Root;
+		if(!ReadFile(Path, Root))
+		{
+			return false;
+		}
+		FDepotEquipment Next;
+		if(!ParseEquipment(Root, Schema, Next))
+		{
+			return false;
+		}
+		OutEquipment = MoveTemp(Next);
+		return true;
+	}
 };
 
 int32 FDepotStats::DamageAt(double Meters, bool Head) const
@@ -559,6 +773,48 @@ int32 FDepotStats::DamageAt(double Meters, bool Head) const
 bool FDepotBalance::Read(const FString& Path)
 {
 	return FDepotBalanceParser::Read(Path, *this);
+}
+
+bool FDepotEquipment::Read(const FString& Path)
+{
+	FDepotEquipment Next;
+	if(!FDepotBalanceParser::ReadEquipment(Path, Next))
+	{
+		return false;
+	}
+	*this = MoveTemp(Next);
+	return true;
+}
+
+bool FDepotEquipment::IsEmpty() const
+{
+	return !Slots[0].IsValid() && !Slots[1].IsValid();
+}
+
+int32 FDepotEquipment::FirstSlot() const
+{
+	if(Slots[0].IsValid())
+	{
+		return 0;
+	}
+	return Slots[1].IsValid() ? 1 : INDEX_NONE;
+}
+
+const FDepotStats* FDepotEquipment::Find(int32 Slot) const
+{
+	return Slots[Slot].IsValid() ? &Slots[Slot].Stats : nullptr;
+}
+
+const FDepotStats* FDepotEquipment::FindByInstance(const FString& Instance) const
+{
+	for(const auto& Entry : Slots)
+	{
+		if(Entry.IsValid() && Entry.Stats.Instance == Instance)
+		{
+			return &Entry.Stats;
+		}
+	}
+	return nullptr;
 }
 
 const FDepotStats* FDepotBalance::Find(int32 Slot, bool AI) const
@@ -576,4 +832,10 @@ void UDepotWeapon::Configure(const FDepotBalance& Balance, bool AI)
 	}
 	Stats = {};
 	UE_LOG(LogTemp, Error, TEXT("Depot weapon config missing for slot %d"), Slot);
+}
+
+void UDepotWeapon::ConfigureStats(const FDepotStats* Entry)
+{
+	Clock = {};
+	Stats = Entry ? *Entry : FDepotStats();
 }

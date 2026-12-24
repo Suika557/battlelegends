@@ -45,6 +45,7 @@ void ADepotCharacter::MountRifle(USkeletalMeshComponent* Gun, USkeletalMeshCompo
 			Part->DestroyComponent();
 		}
 	}
+	Gun->SetVisibility(true);
 	const auto& Stats = WeaponComp->Stats;
 	const bool SKS = Stats.Marksman && Loadout->Arsenal;
 	const bool Local = Gun == FirstGunComp;
@@ -106,6 +107,29 @@ void ADepotCharacter::MountRifle(USkeletalMeshComponent* Gun, USkeletalMeshCompo
 	}
 }
 
+void ADepotCharacter::DismountRifle(USkeletalMeshComponent* Gun)
+{
+	if(!Gun)
+	{
+		return;
+	}
+	TArray<USceneComponent*> Previous;
+	Gun->GetChildrenComponents(false, Previous);
+	for(auto Part : Previous)
+	{
+		if(Part->ComponentHasTag(TEXT("DepotOptic")) || Part->ComponentHasTag(TEXT("Kit")))
+		{
+			Part->DestroyComponent();
+		}
+	}
+	Gun->SetSkeletalMesh(nullptr);
+	Gun->SetVisibility(false);
+	if(Gun == FirstGunComp)
+	{
+		ScopeFrontComp.Reset();
+	}
+}
+
 // Training loadouts share the player's arm skeleton. Keep the same pawn and health.
 void ADepotCharacter::EquipRifle(UDepotLoadout* NewGun)
 {
@@ -125,7 +149,14 @@ void ADepotCharacter::SetupMeshes()
 	}
 	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	GetMesh()->SetSkeletalMesh(Team() ? Loadout->RedBody : Loadout->BlueBody);
-	MountRifle(WorldGunComp, GetMesh());
+	if(HasWeapon())
+	{
+		MountRifle(WorldGunComp, GetMesh());
+	}
+	else
+	{
+		DismountRifle(WorldGunComp);
+	}
 	if(IsPlayerControlled())
 	{
 		ArmsComp->SetSkeletalMesh(Loadout->FirstPerson);
@@ -142,7 +173,14 @@ void ADepotCharacter::SetupMeshes()
 			}
 		}
 
-		MountRifle(FirstGunComp, ArmsComp);
+		if(HasWeapon())
+		{
+			MountRifle(FirstGunComp, ArmsComp);
+		}
+		else
+		{
+			DismountRifle(FirstGunComp);
+		}
 		ArmsComp->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 		ArmsBoneTransformHandle = ArmsComp->RegisterOnBoneTransformsFinalizedDelegate(
 			FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &ADepotCharacter::AlignViewModel));
@@ -282,7 +320,7 @@ void ADepotCharacter::Visuals(float Dt)
 		return;
 	}
 	AimTime = FMath::FInterpConstantTo(AimTime, Aim && ReloadPhase == EDepotReloadPhase::None && SwitchPhase == EDepotSwitchPhase::None ? 1.f : 0.f,
-									   Dt, float(1. / WeaponComp->Stats.AdsTime));
+									   Dt, float(1. / FMath::Max(.001, WeaponComp->Stats.AdsTime)));
 	Zoom = FMath::SmoothStep(0.f, 1.f, AimTime);
 	const bool Scoped = WeaponComp->Stats.IsScoped();
 	// Apply magnification about the crosshair. The viewmodel compensates for
@@ -298,7 +336,7 @@ void ADepotCharacter::Visuals(float Dt)
 	EyesComp->SetRelativeLocation({0, 0, 65. - CameraDrop});
 	Stride += Dt * Speed * .026f;
 	float Bob = FMath::Min(Speed / 400.f, 1.f) * (1 - Zoom);
-	float Punch = FMath::Max(0., WeaponComp->Clock.Left) / WeaponComp->Stats.Interval;
+	float Punch = WeaponComp->Stats.Interval > 0 ? FMath::Max(0., WeaponComp->Clock.Left) / WeaponComp->Stats.Interval : 0.f;
 	float Swap = bReloadPose && SwitchPhase == EDepotSwitchPhase::None ? FMath::Sin(PI * Reload / WeaponComp->Stats.ReloadTime) : 0;
 	float Sprint = FMath::Clamp((Speed - 400.f) / 250.f, 0.f, 1.f) * (1 - Zoom);
 	FVector Window = FMath::Lerp(Loadout->HipWindow, FVector(Loadout->SightDistance, 0, 0), Zoom);
@@ -319,6 +357,16 @@ void ADepotCharacter::Visuals(float Dt)
 	const FQuat Drop = FRotator(-Loadout->ViewDropDegrees * LowReady, 0, 0).Quaternion();
 	const FQuat Rotation = Drop * Tilt.Quaternion() * FRotator(0, -90, 0).Quaternion();
 	SightPose = FTransform(Rotation, Drop.RotateVector(Window) - Rotation.RotateVector(SightPoint()));
+	if(HasWeapon() && Zoom > 0)
+	{
+		BreathPhase += Dt * BreathSwayRate;
+		const float Sway = BreathSwayScale() * Zoom;
+		const FRotator SwayRot(FMath::Sin(BreathPhase) * BreathSwayDegrees * Sway,
+							   FMath::Sin(BreathPhase * .63f + 1.3f) * BreathSwayDegrees * .75f * Sway,
+							   FMath::Sin(BreathPhase * .47f + .6f) * BreathSwayDegrees * .5f * Sway);
+		const FVector Pivot = SightPose.TransformPosition(SightPoint());
+		SightPose = FTransform(SwayRot.Quaternion(), Pivot - SwayRot.RotateVector(Pivot)) * SightPose;
+	}
 
 	// A reload must follow the hands freely rather than stabilizing the sight.
 	FVector Offset = FMath::Lerp(Loadout->HipOffset, Loadout->AimOffset, Zoom);
