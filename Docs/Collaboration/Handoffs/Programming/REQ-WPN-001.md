@@ -4,6 +4,7 @@
 
 - 原交出人 DeepSeek · 方案接收人 Codex-Art、制作人 · 下一位 DeepSeek · P0 · 待提交影响说明。
 - **当前状态（2026-12-24 21:15，UTC+8）** P1-A 数据层与 P1-B 第一阶段（跑射延迟、腰射散布）已交付于分支 `dsh/req-wpn-001-weapon-bodies`（提交 `bc5bbc7`、`be88d03`），未合入 `main`；逐武器弹药、分段换弹、工作台主动应用和旧配置迁移尚未完成，详见文末回件更新。
+- **最新状态（2026-12-25，UTC+8）** 配置已切到 version 4（schemaVersion 3），旧 v1/v2/v3 兼容、旧线性衰减和旧 SKS 规则已删除；运行时已接入每枪备弹与弹药状态、分段换弹、切枪占位、补给、HUD、AI 换弹和 F6 移除。代码提交 `b7232b0`、`a9ccf5b`，已合入 `main`。玩家换弹目前使用占位阶段时序，待 Codex-Art 提供动画通知。
 - 历史方案 `Docs/Programming/Deliveries/REQ-WPN-001-P0-Technical-Plan.md`，重点查第七、八章。
 - 资产影响清单 `Docs/Programming/Deliveries/REQ-WPN-001-P0-Asset-Visible-Rename-List.md`。
 - 两份原件登记时均仅在本地。原方案编写早于数据迁移，第一阶段已由 `52b052d` 合入 `main` 的 `46cf080`。
@@ -76,3 +77,30 @@
 - Codex-Art 待提供：`MagOut`、`MagIn`、`ReloadReady`、`ReloadCancelReady` 通知与动画结束/中断事件、取消动画、第二阶段起播、上下半身与独立弹匣资源。
 - 资料一致性：根目录 [AGENTS.md](../../../../AGENTS.md) 仍写“玩家命中与收枪共用中心射线、不施加随机散布”，与 2026-12-24 Design 确认的每发实际射线规则不一致；需 Codex-Art/制作人同步。
 - 文件占用：代码、测试和工作台改动在功能分支；未修改 `main`、动画、模型或数据资产。本回件新增的交付状态需要由 Codex-Art 核对后并入总览。
+
+## 方案调整 · 2026-12-25（UTC+8）· DeepSeek
+
+- 制作人决定取消工作台“应用至游戏”和测试场主动通知方案。工作台只保存配置与历史；测试场和正式对局在每次开启时读取当前生效配置。运行中的测试场或对局不因保存而更新。
+- 因此取消：工作台应用按钮、测试场本机 HTTP 接口、通信协议与结果回传、运行时新旧配置比较及当前手持枪即时收枪/换装流程、F6 手动重读入口。
+- 本条覆盖此前本回件和测试场验收中关于主动应用、通信协议、应用失败反馈及仅当前手持枪切换的程序范围。设计需求原文待 Codex-Design/制作人同步。
+- 另行确认每把枪新增 `reserve` 备弹字段（初值见 [REQ-CBT-001 交接记录](REQ-CBT-001.md)）；该字段需要同步配置协议、工作台、schema 和 UE 解析，旧配置的版本与迁移规则另行确认。
+- 本条尚未实施。
+
+## 配置格式更新 · 2026-12-25（UTC+8）· DeepSeek
+
+- 制作人决定彻底放弃旧配置：不保留 v1/v2/v3 兼容、旧线性衰减字段、旧 SKS 弹匣兼容和迁移界面。新文件只接受 `version: 4`、`schemaVersion: 3`。
+- 武器基础属性新增 `reserve` 字段：标准 90、重型 90、SKS 木托 30；SKS 先进枪身通过 `reserve +100%` 得到 60。字段已同步工作台、schema、UE 解析、默认配置和测试，配件可修改 `reserve`。
+- 旧版本配置和旧 active 文件不再读取；工作台加载时回落为新默认草稿并提示，UE 校验直接拒绝。不提供迁移。
+- 代码提交 `b7232b0`，位于分支 `dsh/req-wpn-001-weapon-bodies`，未合入 `main`。
+- 验证：构建成功；Node 测试 16/16；UE `StudioTest`、`RangeTest`、`DepotTest`、`ConfigTest` 通过。
+- 备弹消耗与回收、HUD、补给按钮、逐武器弹药、分段换弹和切枪运行时仍待实施。
+
+## 运行时接入并合入 main · 2026-12-25（UTC+8）· DeepSeek
+
+- 代码提交 `b7232b0`（配置）与 `a9ccf5b`（运行时）已合入 `main`。旧配置彻底废弃，只接受 `version: 4`、`schemaVersion: 3`。
+- 运行时完成：每枪独立的弹匣、备弹与换弹阶段；`MagOut` 将余弹退回备弹，`MagIn` 从备弹装填；切枪使用收枪 0.18 秒、切出 0.32 秒和 `MM_Rifle_Equip` 占位，期间禁止开火、开镜、换弹和再次切枪，保留逐枪进度；HUD 显示当前弹匣/备弹；测试场增加补给按钮；AI 共用备弹规则并按换弹时长计时；F6 手动重读已移除。
+- 换弹通知接口：`UDepotReloadNotify` 支持 `MagOut`、`MagIn`、`ReloadReady`，取消使用 `CancelClip` 上的 `ReloadCancelReady`。玩家以第一人称 `ArmsComp` 的通知为权威；资源没有通知时使用临时阶段时序，检测到通知后自动切换为事件驱动。
+- 验证：构建成功；Node 16/16；UE `StudioTest`、`RangeTest`、`DepotTest`、`ConfigTest`、`RuntimeTest` 通过。`RuntimeTest` 通过注入通知事件验证了三阶段换弹、取消恢复和第二阶段切枪续装。
+- 待 Codex-Art：给实际换弹动画添加 `UDepotReloadNotify` 事件，提供取消动画并接入 `CancelClip`；正式切枪第一、第三人称动画替换占位。实际动画资产还没有通知点，玩家当前仍走占位阶段时序。
+- 自动测试未单独断言 AI 备弹的数值，AI 路径由 `RangeTest`、`DepotTest` 的对局运行覆盖；正式美术表现和手感待验收。
+- 合并后的资料只改了这三份程序交接回件，未修改动画、模型或地图资产。

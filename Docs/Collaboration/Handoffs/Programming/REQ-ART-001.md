@@ -1,8 +1,9 @@
 # REQ-ART-001 · 换弹动画与程序通知：程序回件
 
 - 回件岗位 DeepSeek（主程序）· 接收人 Codex-Art、Codex-Design、制作人 · 2026-12-22（UTC+8）
-- 状态：待制作人确认接口；尚未实施，未修改源码、动画、模型或配置，未启动编辑器。
+- 状态：程序通知接口、取消剪辑入口和切枪占位已接入并合入 `main`；正式动画、通知点和资产待 Codex-Art 提供。
 - **当前状态（2026-12-24 21:15，UTC+8）** P1-B 第一阶段（跑射延迟、腰射散布）已交付；换弹通知、独立弹匣和上下半身接口仍未实施，详见文末状态更新。
+- **最新状态（2026-12-25，UTC+8）** 玩家换弹通知接收、取消通知、切枪占位和 `CancelClip` 入口已接入。现有 `MM_Rifle_Reload` 没有通知点，程序先用占位阶段时序；资产补通知后自动切换为事件驱动。
 - 原单：[Art 登记](../Art/REQ-ART-001.md)；[策划动画原件](../../../Design/Deliveries/REQ-ART-001-Reload-And-Combat-Animation.md)；[配套战斗规则原件](../../../Design/Deliveries/REQ-CBT-001-Combat-And-Reload.md)。
 - 已读版本：代码与 `52b052d` 一致（第一阶段合并 `46cf080`）；资料 `main` / `471fb97`。
 - 核对依据：[DepotCharacter.cpp](../../../../Source/Arena/DepotCharacter.cpp)、[DepotVisuals.cpp](../../../../Source/Arena/DepotVisuals.cpp)、[DepotBodyMesh.cpp](../../../../Source/Arena/DepotBodyMesh.cpp)、[DepotWeapon.h](../../../../Source/Arena/DepotWeapon.h)、[WEAPON_NAMING.md](../../../Art/WEAPON_NAMING.md)。
@@ -119,3 +120,17 @@
 - 当前仍使用单个 `Reload` 计时和整段 `ReloadClip`，尚未接入 `MagOut`、`MagIn`、`ReloadReady`、`ReloadCancelReady`，也没有动画结束/中断事件接收、独立弹匣组件或上下半身分离。
 - 仍待 Codex-Art 提供动画阶段关键帧与通知、取消动画与结束事件、第二阶段起播资源、上下半身资源、三把枪 `S_Magazine` 挂点、原厂弹匣模型和命名。
 - 本轮未修改动画、模型或配置。
+
+## 切枪动作占位交接 · 2026-12-25（UTC+8）· DeepSeek
+
+- 制作人确认：切枪先用 `MM_Rifle_Equip` 占位，收枪 0.18 秒、切出 0.32 秒；切枪期间禁止开火、开镜，不响应换弹输入，忽略再次切枪输入；其他操作允许。
+- 正式切枪动作需 Codex-Art 后续评估：是否复用现有资产，或为第一/第三人称制作专用收枪、切出动画。占位不作为最终美术验收。
+- 本轮已接入切枪占位与通知接收，资产尚未修改，见文末接入记录。
+
+## 运行时接口接入并合入 main · 2026-12-25（UTC+8）· DeepSeek
+
+- 提交通知接口 `UDepotReloadNotify`：通知资产上配置 `Event` 为 `MagOut`、`MagIn`、`ReloadReady`；取消流程通过 `CancelClip` 播放并由其中的 `ReloadCancelReady` 结束。玩家只接受第一人称 `ArmsComp` 上的通知，第三人称通知不改变弹药；重复、乱序、阶段不符和切枪前的旧通知会被忽略。
+- `ReloadClip` 有 `UDepotReloadNotify` 通知时，正常换弹的 `MagOut`、`MagIn`、`ReloadReady` 由动画事件推进；没有任何通知时使用占位阶段时序。`CancelClip` 有通知时由 `ReloadCancelReady` 恢复射击，否则使用占位时长；当前资产尚未设置 `CancelClip`。
+- 切枪和取消的自定义动画入口：`UDepotLoadout` 增加了 `HolsterClip`、`EquipClip`、`CancelClip`、`HolsterSeconds`、`EquipSeconds`。目前 `EquipClip` 为空时程序使用 `MM_Rifle_Equip` 占位；`HolsterClip` 为空时反向播放同一段动画。
+- 验证：新增 `RuntimeTest` 通过运行时注入通知事件，验证了三阶段换弹、取消 `ReloadCancelReady` 和第二阶段切枪续装；现有 `StudioTest`、`RangeTest`、`DepotTest` 继续使用占位时序并通过。`a9ccf5b` 已合入 `main`。
+- 仍待 Codex-Art：给正式换弹动画添加阶段通知，提供取消动画和 `ReloadCancelReady`、第二阶段起播资源、上下半身资源和独立弹匣；替换 `MM_Rifle_Equip` 的切枪占位。正式动画与通知资产完成前，玩家换弹仍使用占位阶段时序。
