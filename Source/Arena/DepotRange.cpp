@@ -27,7 +27,6 @@ void ADepotRange::StartPlay(){
     Human->Weapon->Slot=0;
     if(auto Home=ChoosePlayerStart(Human->GetController())) SafeLine=Home->GetActorLocation().X+300;
     Respawn(Human);
-    if(!Weapons.IsEmpty() && Weapons[0]!=Human->Loadout) Human->EquipRifle(Weapons[0]);
     UE_LOG(LogTemp,Display,TEXT("Range ready: %d buttons, %d stations, %d weapons"),Buttons.Num(),Stations.Num(),Weapons.Num());
 }
 
@@ -134,11 +133,11 @@ void ADepotRange::ControlBot(ADepotAI& Brain,ADepotCharacter& Bot,ADepotCharacte
 }
 
 void ADepotRange::Equip(ADepotCharacter& Player,int32 Index){
-    if(Selected==Index || !Weapons.IsValidIndex(Index) || !Weapons[Index] || !Weapons[Index]->Rifle) return;
+    if(Selected==Index || !Balance.Range.IsValidIndex(Index)) return;
     Selected=Index;
     Player.Weapon->Slot=Index;
     HitUntil=0;
-    Player.EquipRifle(Weapons[Index]);
+    Player.ConfigureWeapon();
 }
 
 void ADepotRange::HandleInput(APlayerController& PC,ADepotCharacter& Player,const FHitResult& Hit){

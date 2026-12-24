@@ -55,6 +55,13 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Animation") TObjectPtr<UAnimSequence> ReloadClip;
 };
 
+UCLASS(BlueprintType)
+class UDepotLoadoutCatalog : public UDataAsset {
+    GENERATED_BODY()
+public:
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Model") TMap<FName,TObjectPtr<UDepotLoadout>> Loadouts;
+};
+
 UCLASS()
 class ADepotCharacter : public ACharacter {
     GENERATED_BODY()

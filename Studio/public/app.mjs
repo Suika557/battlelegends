@@ -85,7 +85,7 @@ function weaponPage(){
     const picker=siblings.length===1?'':`<div class="weapon-picker" role="group" aria-label="选择武器">
        ${siblings.map(x=>`<button data-action="select" data-id="${x.id}" aria-pressed="${x===w}">${esc(x.name)}</button>`).join('')}
     </div>`;
-    const actions=btn('rename','重命名','edit')+btn('copy','复制','copy')+btn('remove','删除','trash','danger')+btn('newGun','新增武器','plus');
+    const actions=btn('rename','重命名','edit')+btn('remove','删除','trash','danger');
     const title=`<span class="row">${esc(w.name)}<span class="pill">${based(w)}</span></span>`;
     const nav=`<div class="tabs">${Object.entries(tabs).map(([k,t])=>btn('tab',t,k==='base'?'settings':k==='compare'?'chart':'parts',k===tab?'active':'',k)).join('')}</div>`;
     const content=tab==='compare'?compare():tab==='kit'?kit(w):params(w);
@@ -139,7 +139,7 @@ function kit(w){
         const all=data.parts.filter(p=>p.slot===slot&&fits(w,p));
         const current=all.find(p=>w.equipped.includes(p.id));
         const choices=Object.fromEntries(all.map(p=>[p.id,p.name]));
-        const empty=slot==='body'?'原厂木托':'无配件';
+        const empty=slot==='body'?'原厂枪身':'无配件';
         return `<div class="slot"><label for="kit-${slot}">${slots[slot]}</label>
             <select id="kit-${slot}" data-slot="${slot}">${options({'':empty,...choices},current?.id||'')}</select>
             ${current?'<small class="chips">'+mods(current)+'</small>':''}</div>`;
@@ -200,12 +200,12 @@ function redraw(){
     ${Object.entries(stats).map(([k,[label,u]])=>`<tr><td>${label} <small>${u}</small></td>${rows.map((s,i)=>`<td class="${data.weapons[i]===gun()?'selected':''}">${s[k]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function partsPage(){
-    return head('配件库','通用配件可跨枪型使用。编辑后会同步影响已装配的武器。',btn('newPart','新增配件','plus','primary')+btn('kit','返回配装'))+
+    return head('配件库','通用配件可跨枪型使用。编辑后会同步影响已装配的武器。',btn('kit','返回配装'))+
     '<div class="grid">'+data.parts.map(p=>`<div class="card panel">
         <div class="line"><h2>${esc(p.name)}</h2><span class="pill">${slots[p.slot]}</span></div>
         <small>${exclusive(p)?'SKS 专属':'通用'} · ${visuals[p.visual]?.[1]??(p.preview?previews[p.preview][1]+'（网页预览）':'仅数值')} · 已装配到 ${data.weapons.filter(w=>w.equipped.includes(p.id)).length} 把武器</small>
         <div class="chips">${mods(p)||'无数值变化'}</div>
-        <div class="toolbar">${btn('editPart','编辑','edit','',p.id)}${btn('copyPart','复制','','',p.id)}${btn('removePart','删除','','danger',p.id)}</div></div>`).join('')+'</div>';
+        <div class="toolbar">${btn('editPart','编辑','edit','',p.id)}${btn('removePart','删除','','danger',p.id)}</div></div>`).join('')+'</div>';
 }
 function settingsPage(){
     const choices=Object.fromEntries(data.weapons.map(w=>[w.id,w.name+' · '+w.id]));
@@ -235,26 +235,12 @@ function getName(){
     if(!s)throw Error('请输入名称');
     return s;
 }
-function weaponForm(action,category=family(gun())){
-    const w=gun(),editing=action==='rename';
-    const templates=defaultData.weapons.filter(x=>family(x)===category);
-    const choose=action==='newGun'?'<label>原厂枪身<select id="template">'+options(Object.fromEntries(templates.map(x=>[x.id,x.name])),platform(w))+'</select></label>':'';
-    if(!editing&&data.weapons.length>=limits.maxWeapons)return toast('武器库最多 '+limits.maxWeapons+' 把');
-    modal(editing?'重命名':action==='copy'?'复制武器':'新增武器',nameBox(editing?w.name:action==='copy'?(w.name.slice(0,20)+' 副本'):'')+choose+
-        (!editing?'<small>创建后前往「游戏分配」绑定测试场快捷键。</small>':''),()=>{
+function weaponForm(){
+    const w=gun();
+    modal('重命名',nameBox(w.name),()=>{
         const name=getName();
-        if(data.weapons.some(x=>x.name===name&&(!editing||x!==w)))throw Error('名称已存在');
-        change(()=>{
-            if(editing)w.name=name;
-            else{
-                selected=uid('w');
-                const template=action==='newGun'?find(templates,$('template').value):w;
-                const entry={...clone(template),id:selected,name};
-                if(family(entry)==='rifle')entry.frame=platform(template);
-                data.weapons.push(entry);
-                tab='base';page='gun';
-            }
-        });
+        if(data.weapons.some(x=>x.name===name&&x!==w))throw Error('名称已存在');
+        change(()=>{w.name=name});
     });
 }
 function addMod(key='',value=0){
@@ -267,11 +253,9 @@ function addMod(key='',value=0){
     ${btn('drop','×','','danger')}`;
     $('mods').append(row);
 }
-function partForm(part,copy=false){
-    const editing=part&&!copy;
-    if(!editing&&data.parts.length>=limits.maxParts)return toast('配件库最多 '+limits.maxParts+' 个');
-    modal(editing?'编辑配件':'新增配件',nameBox(copy?part.name.slice(0,20)+' 副本':part?.name||'')+
-    `<label>安装槽位<select id="partSlot" ${editing?'disabled':''}>${options(slots,part?.slot||'muzzle')}</select></label>
+function partForm(part){
+    modal('编辑配件',nameBox(part.name)+
+    `<label>安装槽位<select id="partSlot" disabled>${options(slots,part.slot)}</select></label>
     <label>配件外观<select id="partVisual"></select></label>
     <div class="line"><h3>属性修正（%）</h3>${btn('addMod','添加属性','plus','link')}</div>
     <div id="mods"></div><p class="muted">输入 -15 表示减少 15%，输入 10 表示增加 10%。</p>`,()=>{
@@ -282,21 +266,21 @@ function partForm(part,copy=false){
             mods[k]=row.querySelector('input').valueAsNumber;
         }
         const look=$('partVisual').value;
-        const p={id:editing?part.id:uid('p'),name:getName(),slot:$('partSlot').value,mods};
+        const p={id:part.id,name:getName(),slot:part.slot,mods};
         if(look)p[Object.hasOwn(visuals,look)?'visual':'preview']=look;
         if(data.weapons.some(w=>w.equipped.includes(p.id)&&!fits(w,p)))throw Error('请先从其他枪型上卸下此配件');
         if(data.parts.some(x=>x.name===p.name&&x.id!==p.id)) throw Error('名称已存在');
-        change(()=>editing?data.parts.splice(data.parts.indexOf(part),1,p):data.parts.push(p));
+        change(()=>data.parts.splice(data.parts.indexOf(part),1,p));
     });
     const showVisuals=()=>{
         const slot=$('partSlot').value;
         const choices=Object.entries({...visuals,...previews}).filter(([,v])=>v[0]===slot);
         const names=Object.fromEntries(choices.map(([k,v])=>[k,v[1]+(Object.hasOwn(previews,k)?' · 网页预览':'')]));
-        $('partVisual').innerHTML=options(slot==='body'?names:{'':'仅修改数值',...names},part?.visual||part?.preview||'');
+        $('partVisual').innerHTML=options(slot==='body'?names:{'':'仅修改数值',...names},part.visual||part.preview||'');
     };
     $('partSlot').onchange=showVisuals;
     showVisuals();
-    if(part)Object.entries(part.mods).forEach(([k,v])=>addMod(k,v));else addMod('kick',-10);
+    Object.entries(part.mods).forEach(([k,v])=>addMod(k,v));
 }
 function loadDraft(d){
     d=upgrade(d);
@@ -330,14 +314,14 @@ async function action(a,id,el){
         case 'kit':page='gun';tab='kit';render();break;
         case 'category':{
             const first=data.weapons.find(x=>family(x)===id);
-            if(!first)return weaponForm('newGun',id);
+            if(!first)return toast('该类别没有武器');
             if(family(w)!==id)selected=first.id;
             page='gun';render();break;
         }
         case 'select':selected=id;page='gun';render();break;
         case 'undo':travel(past,future);break;
         case 'redo':travel(future,past);break;
-        case 'newGun':case 'rename':case 'copy':weaponForm(a);break;
+        case 'rename':weaponForm();break;
         case 'remove':{
             if(data.weapons.length===1)return toast('请保留至少一把武器');
             const other=data.weapons.find(x=>x!==w&&family(x)===family(w))??data.weapons.find(x=>x!==w);
@@ -347,9 +331,7 @@ async function action(a,id,el){
                 data.weapons=data.weapons.filter(x=>x!==w);selected=other.id;
             }),'删除');break;
         }
-        case 'newPart':partForm();break;
         case 'editPart':partForm(p);break;
-        case 'copyPart':partForm(p,true);break;
         case 'removePart':{
             if(p.slot==='body'&&data.weapons.some(g=>g.equipped.includes(id)))return toast('请先将使用该枪身的武器恢复为木托');
             if(p.slot==='body'&&data.parts.filter(x=>x.visual==='Advanced').length===1)return toast('请保留一种 SKS 先进枪身');

@@ -5,10 +5,13 @@
 
 // Gameplay is per instance. No shared DataAsset is edited on equip or reload.
 struct FDepotStats {
+    FString Id;
     FString Name;
     bool Marksman=false;
+    TSet<FName> EquippedParts;
     TSet<FName> Parts;
-    bool Scoped() const { return Parts.Contains(TEXT("Zoom37")); }
+    bool Scoped() const { return EquippedParts.Contains(TEXT("optic-37")); }
+    bool HasOptic() const { return Scoped() || EquippedParts.Contains(TEXT("optic-redDot")) || EquippedParts.Contains(TEXT("optic-scope")); }
     int32 Damage=0, HeadDamage=0, Magazine=0;
     double FalloffStart=0, FalloffEnd=0, Retention=0;
     int32 DamageAt(double Meters,bool Head) const;

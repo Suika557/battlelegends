@@ -206,6 +206,7 @@ bool Parse(const FObject& Root,const FSchema& Schema,FDepotBalance& Out){
         if(!Identity(Gun,Schema,Id,S.Name) || Out.Weapons.Contains(Id) ||
            !Gun->TryGetObjectField(TEXT("base"),Base) ||
            !Gun->TryGetArrayField(TEXT("equipped"),Equipped)) return false;
+        S.Id=Id;
         if(Gun->HasField(TEXT("model")) &&
            (!Gun->TryGetStringField(TEXT("model"),Model) || (Model!=TEXT("sks") && Model!=TEXT("rifle")))) return false;
         S.Marksman=Model==TEXT("sks");
@@ -228,6 +229,7 @@ bool Parse(const FObject& Root,const FSchema& Schema,FDepotBalance& Out){
             if(!Item->TryGetString(Key)) return false;
             const FPart* Part=Catalog.Find(Key);
             if(!Part || Used.Contains(Part->Slot)) return false;
+            S.EquippedParts.Add(FName(*Key));
             if(!S.Marksman && (Part->Slot==TEXT("body") || Part->Visual==TEXT("Long"))) return false;
             if(!Part->Visual.IsEmpty()) S.Parts.Add(FName(*Part->Visual));
             if(Part->Slot==TEXT("body") && Part->Visual==TEXT("Advanced")) Advanced=true;

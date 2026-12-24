@@ -28,7 +28,7 @@ export function gameSchema(){
 }
 export const families={rifle:'突击步枪',sks:'精确射手步枪'};
 export const family=w=>w.model||'rifle';
-export const platform=w=>family(w)==='sks'?'sks':(w.frame??(w.id==='heavy'?'heavy':'standard'));
+export const platform=w=>family(w)==='sks'?'sks':(w.id==='heavy'?'heavy':'standard');
 export const exclusive=p=>p.slot==='body'||p.visual==='Long';
 export const fits=(w,p)=>!exclusive(p)||family(w)==='sks';
 export const advanced=(w,parts)=>family(w)==='sks'&&parts.some(p=>p.visual==='Advanced'&&w.equipped.includes(p.id));
@@ -100,7 +100,6 @@ export function validate(d){
     for(const w of d.weapons){
         require(w.model===undefined||['sks','rifle'].includes(w.model),'未知枪型');
         require(!has(fixed,w.id)||family(w)===fixed[w.id],'内置武器与枪型不一致');
-        require(w.frame===undefined||(family(w)==='rifle'&&['standard','heavy'].includes(w.frame)&&(!has(fixed,w.id)||w.frame===w.id)),'枪身与武器不匹配');
         const used=new Set();
         require(obj(w.base)&&Object.keys(w.base).length===keys.length&&Array.isArray(w.equipped),'武器数据不完整');
         const allowed=openSlots(w,d.parts);

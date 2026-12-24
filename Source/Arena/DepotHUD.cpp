@@ -92,7 +92,7 @@ void AYardHUD::DrawHUD(){
  DrawRect(A->Hurt>0?Red:Blue,38,2*Y-42,200.f*A->HP/A->MaxHealth,7);
  DrawRect(Dark,2*X-202,2*Y-84,180,60);
  Label(A->Reload>0?FString(TEXT("RELOAD")):FString::Printf(TEXT("%02d / %d"),A->Ammo,A->Weapon->Stats.Magazine),2*X-112,2*Y-55,2,White);
- if(Scope || (A->Loadout->OpenSight && A->SightBlend()>.82f)){
+ if(Scope || (A->Weapon->Stats.HasOptic() && !A->Weapon->Stats.Scoped() && A->SightBlend()>.82f)){
   float Radius=FMath::Max(1.05f,Canvas->SizeX*.0011f);
   DrawRect(FLinearColor(1,.015f,.001f,.28f),X-Radius-1,Y-Radius-1,Radius*2+2,Radius*2+2);
   DrawRect(A->Hit>0?White:FLinearColor(1,.03f,.008f),X-Radius,Y-Radius,Radius*2,Radius*2);

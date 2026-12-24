@@ -48,9 +48,10 @@ int32 ADepotCharacter::Team() const {
 }
 
 void ADepotCharacter::Deploy(const FTransform& Spawn){
-    if(!Loadout || !Controller) return;
+    if(!Controller) return;
     GetWorldTimerManager().ClearTimer(RespawnTimer);
     ConfigureWeapon();
+    if(!Loadout) return;
     HP=MaxHealth;
     LowReady=Wait=Reload=Slide=SlideLock=Kick=Hurt=Hit=AimTime=Zoom=CameraDrop=0;
     Aim=false; Shield=1.2f; LastPose=LastArmPose=-1;
@@ -80,12 +81,15 @@ void ADepotCharacter::Fall(){
 
 void ADepotCharacter::ConfigureWeapon(){
     auto Mode=GetWorld()->GetAuthGameMode<AYardMode>();
-    if(!Mode || !Loadout) return;
+    if(!Mode) return;
     if(MaxHealth!=Mode->Balance.MaxHealth){
         MaxHealth=Mode->Balance.MaxHealth;
         if(HP>0) HP=MaxHealth;
     }
     Weapon->Configure(Mode->Balance,!IsPlayerControlled());
+    if(auto Mapped=Mode->ResolveLoadout(Weapon->Stats)) Loadout=Mapped;
+    else UE_LOG(LogTemp,Warning,TEXT("No loadout mapping for weapon %s"),*Weapon->Stats.Id);
+    if(!Loadout) return;
     ScopePower=3;
     if(GetMesh()->GetSkeletalMeshAsset()){
         MountRifle(WorldGun,GetMesh());

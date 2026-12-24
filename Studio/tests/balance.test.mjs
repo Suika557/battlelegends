@@ -10,7 +10,7 @@ const base=()=>JSON.parse(fs.readFileSync(new URL('../default.json',import.meta.
 test('standard rifle and shared attachment arithmetic',()=>{
     const d=base(),w=d.weapons[0];
     assert.deepEqual(metrics(resolve(validate(d),w)),{rpm:632,dps:379,shots:3,ttk:190});
-    w.equipped=['comp','grip','ext'];
+    w.equipped=['muzzle-comp','grip-vertical','mag-ext'];
     const v=resolve(validate(d),w);
     assert.equal(v.kick,.277);
     assert.equal(v.aimKick,.158);
@@ -22,9 +22,9 @@ test('invalid values, slots and references cannot be applied',()=>{
     for(const change of [
         d=>d.bot='unknown',d=>d.version=3,d=>d.weapons[0].base.mag=1.5,
         d=>d.weapons[1].base.interval=0,d=>d.parts[0].mods.kick=Infinity,
-        d=>d.parts[0].mods.bad=10,d=>d.weapons[1].equipped=['comp','comp'],
+        d=>d.parts[0].mods.bad=10,d=>d.weapons[1].equipped=['muzzle-comp','muzzle-comp'],
         d=>d.weapons[0].equipped=['missing'],d=>d.weapons[1].id='standard',
-        d=>{d.parts[0].mods.ads=-95;d.weapons[0].equipped=['comp']}
+        d=>{d.parts[0].mods.ads=-95;d.weapons[0].equipped=['muzzle-comp']}
     ]){
         const d=base();change(d);assert.throws(()=>validate(d));
     }
@@ -69,8 +69,8 @@ test('legacy active is upgraded in memory and history is preserved until save',a
     const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bl-legacy-'));
     const active=base();
     active.version=1;
-    active.weapons[1].equipped.push('rear-rubber');
-    active.parts.find(p=>p.id==='rear-rubber').mods={kick:-11,ads:4};
+    active.weapons[1].equipped.push('rearGrip-rubber');
+    active.parts.find(p=>p.id==='rearGrip-rubber').mods={kick:-11,ads:4};
     const activePath=path.join(dir,'active.json');
     fs.writeFileSync(activePath,JSON.stringify(active,null,2));
     const before=fs.readFileSync(activePath);
@@ -104,16 +104,16 @@ test('SKS factory preset, family and universal attachments',()=>{
     assert.equal(sks.model,'sks');
     assert.deepEqual(sks.equipped,[]);
     assert.deepEqual(resolve(validate(d),sks),sks.base);
-    sks.equipped=['sks-frame','sks-long','optic37','grip','tactical','flash'];
+    sks.equipped=['body-advanced-sks','barrel-long-sks','optic-37','grip-vertical','stock-tactical','muzzle-flash'];
     assert.deepEqual(resolve(validate(d),sks),{damage:54,head:112,mag:20,interval:200,reload:2350,ads:346.5,kick:.86,aimKick:.48,yaw:.14,speed:360,aimSpeed:190,aiInterval:400,spread:1.421,falloffStart:15,falloffEnd:45,retention:100});
-    rifle.equipped=['flash','tactical','optic37','grip'];
+    rifle.equipped=['muzzle-flash','stock-tactical','optic-37','grip-vertical'];
     validate(d);
-    for(const id of ['sks-frame','sks-long']){
+    for(const id of ['body-advanced-sks','barrel-long-sks']){
         rifle.equipped=[id];
         assert.throws(()=>validate(d),/仅适用于/);
     }
     rifle.equipped=[];
-    d.parts.find(p=>p.id==='flash').visual='Zoom37';
+    d.parts.find(p=>p.id==='muzzle-flash').visual='Zoom37';
     assert.throws(()=>validate(d),/槽位/);
 });
 
@@ -136,7 +136,7 @@ test('shared distance, attachment and HP rules match StudioTest',()=>{
     const d=base(),w=d.weapons[0];
     d.maxHealth=150;
     Object.assign(w.base,{damage:45,falloffStart:8,falloffEnd:30,retention:50});
-    w.equipped=['comp'];
+    w.equipped=['muzzle-comp'];
     d.parts[0].mods.falloffStart=25;
     const s=resolve(validate(d),w);
     assert.equal(s.falloffStart,10);
@@ -154,30 +154,29 @@ test('invalid HP and inconsistent falloff are rejected before and after attachme
     for(const patch of [{falloffStart:45},{falloffEnd:91},{retention:null},{retention:101},{retention:0}]){
         const d=base();Object.assign(d.weapons[0].base,patch);assert.throws(()=>validate(d));
     }
-    const d=base();d.weapons[0].equipped=['comp'];d.parts[0].mods.falloffStart=200;
+    const d=base();d.weapons[0].equipped=['muzzle-comp'];d.parts[0].mods.falloffStart=200;
     assert.throws(()=>validate(d),/配装后衰减/);
     delete d.weapons[0].base.falloffEnd;assert.throws(()=>validate(d));
 });
 
-test('factory frames, chassis restrictions and undoable removal',()=>{
+test('factory bodies, chassis restrictions and undoable removal',()=>{
     const d=validate(base()),[standard,sks,heavy]=d.weapons;
     assert.deepEqual(d.weapons.map(platform),['standard','sks','heavy']);
-    assert.equal(platform({...heavy,id:'copy',frame:platform(heavy)}),'heavy');
     assert.equal(openSlots(standard,d.parts).length,7);
     assert.deepEqual(openSlots(sks,d.parts),['muzzle','optic']);
-    assert.throws(()=>switchPart(sks,d.parts,'grip','grip'),/先进枪身/);
-    for(const id of ['grip','ext','rear-rubber','sks-long','stub','tactical']){
+    assert.throws(()=>switchPart(sks,d.parts,'grip','grip-vertical'),/先进枪身/);
+    for(const id of ['grip-vertical','mag-ext','rearGrip-rubber','barrel-long-sks','barrel-stub','stock-tactical']){
         sks.equipped=[id];
         assert.throws(()=>validate(d),/先进枪身/);
     }
-    sks.equipped=['flash','red-dot'];
-    sks.equipped=switchPart(sks,d.parts,'body','sks-frame').equipped;
+    sks.equipped=['muzzle-flash','optic-redDot'];
+    sks.equipped=switchPart(sks,d.parts,'body','body-advanced-sks').equipped;
     assert.equal(openSlots(sks,d.parts).length,7);
-    sks.equipped.push('sks-long','grip','rear-rubber','tactical','ext');
+    sks.equipped.push('barrel-long-sks','grip-vertical','rearGrip-rubber','stock-tactical','mag-ext');
     validate(d);
     const next=switchPart(sks,d.parts,'body','');
     assert.equal(next.removed.length,5);
-    assert.deepEqual(next.equipped,['flash','red-dot']);
+    assert.deepEqual(next.equipped,['muzzle-flash','optic-redDot']);
     assert.equal(sks.equipped.length,8);
     sks.equipped=next.equipped;
     validate(d);
@@ -187,9 +186,9 @@ test('factory frames, chassis restrictions and undoable removal',()=>{
 
 test('rear grip modifiers and all v1 layouts migrate without double counting',()=>{
     const d=base(),w=d.weapons[1];
-    d.parts.find(p=>p.id==='rear-rubber').mods={kick:-11,ads:4};
-    w.equipped=['grip','rear-rubber','optic37','sks-frame','ext'];
-    d.weapons[0].equipped=['comp','grip'];
+    d.parts.find(p=>p.id==='rearGrip-rubber').mods={kick:-11,ads:4};
+    w.equipped=['grip-vertical','rearGrip-rubber','optic-37','body-advanced-sks','mag-ext'];
+    d.weapons[0].equipped=['muzzle-comp','grip-vertical'];
     const raw={...structuredClone(d),version:1};
     const migrated=upgrade(raw);
     assert.equal(migrated.version,2);

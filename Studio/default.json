@@ -81,7 +81,7 @@
   ],
   "parts": [
     {
-      "id": "comp",
+      "id": "muzzle-comp",
       "name": "制退器",
       "slot": "muzzle",
       "mods": {
@@ -92,7 +92,7 @@
       "preview": "Brake"
     },
     {
-      "id": "stub",
+      "id": "barrel-stub",
       "name": "短枪管",
       "slot": "barrel",
       "mods": {
@@ -103,7 +103,7 @@
       "preview": "Short"
     },
     {
-      "id": "grip",
+      "id": "grip-vertical",
       "name": "垂直握把",
       "slot": "grip",
       "mods": {
@@ -114,7 +114,7 @@
       "visual": "Vertical"
     },
     {
-      "id": "light",
+      "id": "stock-light",
       "name": "轻型枪托",
       "slot": "stock",
       "mods": {
@@ -124,7 +124,7 @@
       "preview": "Light"
     },
     {
-      "id": "ext",
+      "id": "mag-ext",
       "name": "扩容弹匣",
       "slot": "mag",
       "mods": {
@@ -134,7 +134,7 @@
       "preview": "Extended"
     },
     {
-      "id": "scope",
+      "id": "optic-scope",
       "name": "轻量瞄具",
       "slot": "optic",
       "mods": {
@@ -143,7 +143,7 @@
       "preview": "Dot"
     },
     {
-      "id": "sks-frame",
+      "id": "body-advanced-sks",
       "name": "SKS 先进枪身",
       "slot": "body",
       "visual": "Advanced",
@@ -153,7 +153,7 @@
       }
     },
     {
-      "id": "sks-long",
+      "id": "barrel-long-sks",
       "name": "SKS 长枪管",
       "slot": "barrel",
       "visual": "Long",
@@ -163,7 +163,7 @@
       }
     },
     {
-      "id": "optic37",
+      "id": "optic-37",
       "name": "3–7 倍光学瞄准镜",
       "slot": "optic",
       "visual": "Zoom37",
@@ -172,7 +172,7 @@
       }
     },
     {
-      "id": "tactical",
+      "id": "stock-tactical",
       "name": "战术枪托",
       "slot": "stock",
       "visual": "Tactical",
@@ -182,7 +182,7 @@
       }
     },
     {
-      "id": "flash",
+      "id": "muzzle-flash",
       "name": "消焰器",
       "slot": "muzzle",
       "visual": "Flash",
@@ -191,14 +191,14 @@
       }
     },
     {
-      "id": "rear-rubber",
+      "id": "rearGrip-rubber",
       "name": "橡胶后握把",
       "slot": "rearGrip",
       "preview": "Rubber",
       "mods": {}
     },
     {
-      "id": "red-dot",
+      "id": "optic-redDot",
       "name": "红点瞄具",
       "slot": "optic",
       "preview": "Dot",

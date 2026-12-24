@@ -174,6 +174,7 @@ void TickStudioTest(ADepotCharacter& Player,APlayerController& PC){
     if(Frame==295){
         auto& Preset=Mode->Balance.Weapons.FindChecked(Mode->Balance.Range[0]);
         Preset.Parts={TEXT("Flash"),TEXT("Tactical"),TEXT("Zoom37"),TEXT("Vertical")};
+        Preset.EquippedParts={TEXT("optic-37")};
         Player.ConfigureWeapon();
         CheckParts(Player.FirstGun,5);
         ensureAlways(Player.FirstGun->GetSkeletalMeshAsset() && Player.FirstGun->GetSkeletalMeshAsset()==Player.Loadout->Arsenal->WithoutStock);
@@ -183,6 +184,7 @@ void TickStudioTest(ADepotCharacter& Player,APlayerController& PC){
     if(Frame==300){
         auto& Preset=Mode->Balance.Weapons.FindChecked(Mode->Balance.Range[1]);
         Preset.Parts.Reset();
+        Preset.EquippedParts.Reset();
         Key(EKeys::Two,true);
     }
     if(Frame==301) Key(EKeys::Two,false);
@@ -191,7 +193,7 @@ void TickStudioTest(ADepotCharacter& Player,APlayerController& PC){
         CheckParts(Player.FirstGun,4);
         int32 Sights=0;
         for(auto Part:Player.FirstGun->GetAttachChildren()) Sights+=Part->ComponentHasTag(TEXT("DepotOptic"))?1:0;
-        ensureAlways(Sights==1);
+        ensureAlways(Sights==0);
         PC.SetControlRotation(FRotator::ZeroRotator);
     }
     if(Frame==310) Capture(TEXT("SKS-Base"));
@@ -202,6 +204,7 @@ void TickStudioTest(ADepotCharacter& Player,APlayerController& PC){
         ensureAlways(Gun.Marksman && Gun.Scoped());
         auto& Base=Mode->Balance.Weapons.FindChecked(Mode->Balance.Range[0]);
         Base.Parts={TEXT("Flash"),TEXT("Tactical"),TEXT("Zoom37"),TEXT("Vertical")};
+        Base.EquippedParts={TEXT("optic-37")};
         Mode->Balance.Bot=Mode->Balance.Range[0];
         for(auto Bot:Mode->Fighters) if(Bot!=&Player){
             Bot->ConfigureWeapon();

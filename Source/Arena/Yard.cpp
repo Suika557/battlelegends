@@ -18,6 +18,19 @@ AYardMode::AYardMode(){
     HUDClass=AYardHUD::StaticClass();
 }
 
+UDepotLoadout* AYardMode::ResolveLoadout(const FDepotStats& Stats) const {
+    if(!LoadoutCatalog) return nullptr;
+    FName Key;
+    if(Stats.Marksman){
+        Key=Stats.EquippedParts.Contains(TEXT("body-advanced-sks"))?TEXT("sksAdvanced"):TEXT("sksWood");
+    }else if(Stats.Id==TEXT("heavy")){
+        Key=TEXT("heavyRifle");
+    }else if(Stats.Id==TEXT("standard")){
+        Key=TEXT("standardRifle");
+    }else return nullptr;
+    return LoadoutCatalog->Loadouts.FindRef(Key);
+}
+
 void AYardMode::InitGame(const FString& Map,const FString& Options,FString& Error){
     Super::InitGame(Map,Options,Error);
     LoadStartupBalance();

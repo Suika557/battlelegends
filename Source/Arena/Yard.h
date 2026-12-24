@@ -9,6 +9,8 @@
 #include "Yard.generated.h"
 
 class ADepotCharacter;
+class UDepotLoadout;
+class UDepotLoadoutCatalog;
 
 UCLASS()
 class ADepotStart : public APlayerStart {
@@ -55,7 +57,9 @@ public:
     UPROPERTY(EditDefaultsOnly,Category="Rules",meta=(ClampMin=1)) int32 KillLimit=100;
     UPROPERTY(EditDefaultsOnly,Category="Rules",meta=(ClampMin=0.1)) float RespawnSeconds=2.5f;
     UPROPERTY(EditDefaultsOnly,Category="Rules") TSubclassOf<ADepotCharacter> BotClass;
+    UPROPERTY(EditDefaultsOnly,Category="Depot") TObjectPtr<UDepotLoadoutCatalog> LoadoutCatalog;
     UPROPERTY() TArray<TObjectPtr<ADepotCharacter>> Fighters;
+    UDepotLoadout* ResolveLoadout(const FDepotStats& Stats) const;
     virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
     virtual void StartPlay() override;
     virtual void Eliminate(ADepotCharacter* Victim, ADepotCharacter* Killer);

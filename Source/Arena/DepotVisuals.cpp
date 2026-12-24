@@ -63,7 +63,7 @@ void ADepotCharacter::MountRifle(USkeletalMeshComponent* Gun,USkeletalMeshCompon
         auto Housing=Add(TEXT("Zoom37"),SightPoint());
         if(Local) ScopeFront=Housing;
         Add(TEXT("Ocular"),SightPoint());
-    }else MountSight(Gun);
+    }else if(Stats.HasOptic()) MountSight(Gun);
 }
 
 // Training loadouts share the player's arm skeleton. Keep the same pawn and health.
