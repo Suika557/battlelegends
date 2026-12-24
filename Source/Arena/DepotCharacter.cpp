@@ -179,6 +179,8 @@ void ADepotCharacter::RespawnFromTimer()
 
 void ADepotCharacter::ConfigureWeapon()
 {
+	ClearSprintShot();
+	bSprinting = false;
 	auto Mode = GetWorld()->GetAuthGameMode<AYardMode>();
 	if(!Mode)
 	{
@@ -193,6 +195,7 @@ void ADepotCharacter::ConfigureWeapon()
 		}
 	}
 	WeaponComp->Configure(Mode->Balance, !IsPlayerControlled());
+	ResetSpread();
 	if(auto Mapped = Mode->ResolveLoadout(WeaponComp->Stats))
 	{
 		Loadout = Mapped;
@@ -219,12 +222,15 @@ void ADepotCharacter::ConfigureWeapon()
 	LastPose = LastArmPose = -1;
 }
 
-void ADepotCharacter::ReloadWeapon()
+bool ADepotCharacter::ReloadWeapon()
 {
 	if(Reload <= 0 && Ammo < WeaponComp->Stats.Magazine)
 	{
 		Reload = WeaponComp->Stats.ReloadTime;
+		ClearSprintShot();
+		return true;
 	}
+	return false;
 }
 
 FHitResult ADepotCharacter::TraceSight(FVector Start, FVector Direction, float Range) const
@@ -248,6 +254,77 @@ FHitResult ADepotCharacter::CrosshairTrace(APlayerController& PC) const
 	}
 	// Start at the camera, even for surfaces closer than the projection near plane.
 	return TraceSight(Origin, Direction, 9000.f);
+}
+
+bool ADepotCharacter::IsFullyAimed() const
+{
+	return Aim && Reload <= 0.f && AimTime >= .999f;
+}
+
+float ADepotCharacter::SpreadPostureMultiplier() const
+{
+	auto Mode = GetWorld()->GetAuthGameMode<AYardMode>();
+	if(!Mode)
+	{
+		return 1.f;
+	}
+	const FDepotBalance& Balance = Mode->Balance;
+	if(Slide > 0.f)
+	{
+		return Balance.HipSpreadSlide;
+	}
+	if(!GetCharacterMovement()->IsMovingOnGround())
+	{
+		return Balance.HipSpreadAir;
+	}
+	const bool bMoving = GetVelocity().Size2D() > 30.f;
+	if(bIsCrouched)
+	{
+		return bMoving ? Balance.HipSpreadCrouchMoving : Balance.HipSpreadCrouchStill;
+	}
+	return bMoving ? Balance.HipSpreadMoving : Balance.HipSpreadStanding;
+}
+
+FHitResult ADepotCharacter::PlayerShotTrace(const FHitResult& Sight, bool bFullyAimed) const
+{
+	if(bFullyAimed)
+	{
+		return Sight;
+	}
+	const float Spread = FMath::DegreesToRadians(HipSpread * SpreadPostureMultiplier());
+	if(Spread <= .001f)
+	{
+		return Sight;
+	}
+	const FVector Direction = (Sight.TraceEnd - Sight.TraceStart).GetSafeNormal();
+	return TraceSight(Sight.TraceStart, FMath::VRandCone(Direction, Spread), 9000.f);
+}
+
+void ADepotCharacter::ResetSpread()
+{
+	HipSpread = WeaponComp->Stats.HipSpreadBase;
+	HipSpreadDelay = 0.f;
+}
+
+void ADepotCharacter::UpdateSpread(float Dt)
+{
+	const float Base = WeaponComp->Stats.HipSpreadBase;
+	const float Max = FMath::Max(Base, WeaponComp->Stats.HipSpreadMax);
+	if(HipSpreadDelay > 0.f)
+	{
+		HipSpreadDelay = FMath::Max(0.f, HipSpreadDelay - Dt);
+	}
+	else if(HipSpread > Base)
+	{
+		HipSpread = FMath::Max(Base, HipSpread - WeaponComp->Stats.HipSpreadRecoverySpeed * Dt);
+	}
+	HipSpread = FMath::Clamp(HipSpread, Base, Max);
+}
+
+void ADepotCharacter::ClearSprintShot()
+{
+	SprintToFire = 0.f;
+	bSprintShotPending = false;
 }
 
 void ADepotCharacter::UpdateLowReady(const FHitResult& Sight, float Dt)
@@ -282,26 +359,26 @@ void ADepotCharacter::FireAI(FVector Start, FVector Direction)
 	ResolveShot(TraceSight(Start, FMath::VRandCone(Direction, FMath::DegreesToRadians(WeaponComp->Stats.Spread)), 9000.f));
 }
 
-void ADepotCharacter::ResolveShot(const FHitResult& H)
+bool ADepotCharacter::ResolveShot(const FHitResult& H)
 {
 	auto Mode = GetWorld()->GetAuthGameMode<AYardMode>();
 	auto State = Mode ? Mode->GetGameState<ADepotMatch>() : nullptr;
 	if(!State || State->IsFinished())
 	{
-		return;
+		return false;
 	}
 	if(!Controller || !HP)
 	{
-		return;
+		return false;
 	}
 	if(Reload > 0 || !WeaponComp->Clock.IsReady())
 	{
-		return;
+		return false;
 	}
 	if(Ammo <= 0)
 	{
 		ReloadWeapon();
-		return;
+		return false;
 	}
 	--Ammo;
 	Shield = 0;
@@ -362,6 +439,7 @@ void ADepotCharacter::ResolveShot(const FHitResult& H)
 	{
 		DrawDebugPoint(GetWorld(), End + H.ImpactNormal * .5f, 5.f, FColor::Orange, false, .09f);
 	}
+	return true;
 }
 
 void ADepotCharacter::Tick(float Dt)
@@ -408,6 +486,8 @@ void ADepotCharacter::Tick(float Dt)
 	}
 	if(!HP)
 	{
+		ClearSprintShot();
+		bSprinting = false;
 		Wait = FMath::Max(0.f, Wait - Dt);
 		return;
 	}
@@ -485,6 +565,19 @@ void ADepotCharacter::InputFrame(float Dt)
 	bLastCrouchSlide = bCrouchSlideKey;
 	bLastJump = bJumpKey;
 	bLastReload = bReloadKey;
+	if(bFirePressed && bSprinting && Reload <= 0.f && WeaponComp->Stats.RunToFireDelay > 0.f && SprintToFire <= 0.f)
+	{
+		SprintToFire = WeaponComp->Stats.RunToFireDelay;
+		if(WeaponComp->Stats.Marksman)
+		{
+			bSprintShotPending = true;
+		}
+	}
+	if(SprintToFire > 0.f)
+	{
+		SprintToFire = FMath::Max(0.f, SprintToFire - Dt);
+	}
+	UpdateSpread(Dt);
 	Aim = bAimKey && Reload <= 0;
 	const bool Scoped = Aim && WeaponComp->Stats.IsScoped();
 	if(Scoped)
@@ -505,7 +598,7 @@ void ADepotCharacter::InputFrame(float Dt)
 	R.Yaw += Look.X * Sens;
 	PC->SetControlRotation(R);
 	bool Fire = bFire;
-	bool Sprint = bSprintKey && !Aim && !Fire;
+	bool Sprint = bSprintKey && !Aim && !Fire && SprintToFire <= 0.f && !bSprintShotPending;
 	Move->MaxWalkSpeed = Sprint ? SprintSpeed : Aim ? WeaponComp->Stats.AimSpeed : WeaponComp->Stats.Speed;
 	if(bCrouchPressed)
 	{
@@ -540,11 +633,12 @@ void ADepotCharacter::InputFrame(float Dt)
 			Jump();
 		}
 	}
+	bSprinting = Sprint && !bIsCrouched && Move->IsMovingOnGround() && GetVelocity().Size2D() > 30.f;
 	if(bReloadPressed)
 	{
 		ReloadWeapon();
 	}
-	// The visible reticle selects a single hit before recoil. Pose never feeds back into aiming.
+	// The visible reticle still drives low-ready and test-range interaction. Every bullet traces its own shot.
 	const FHitResult Sight = CrosshairTrace(*PC);
 	const bool bReloadConfigKey = IsInputDown(*PC, TEXT("IA_ReloadConfig"));
 	const bool bInteractKey = IsInputDown(*PC, TEXT("IA_Interact"));
@@ -566,14 +660,29 @@ void ADepotCharacter::InputFrame(float Dt)
 		Practice->HandleInput(*this, Sight, bReloadConfigPressed, bSelect1Pressed, bSelect2Pressed, bSelect3Pressed, bInteractPressed);
 	}
 	UpdateLowReady(Sight, Dt);
-	// The marksman action requires a fresh press, including after a reload.
-	const bool Trigger = WeaponComp->Stats.Marksman ? bFirePressed : Fire;
+	const bool bFullyAimed = IsFullyAimed();
+	const bool bSprintReady = SprintToFire <= 0.f;
+	bool Trigger = WeaponComp->Stats.Marksman ? bFirePressed : Fire;
+	if(bSprintShotPending && bSprintReady)
+	{
+		Trigger = true;
+		bSprintShotPending = false;
+	}
+	if(!bSprintReady)
+	{
+		Trigger = false;
+	}
 	if(Trigger && Reload <= 0)
 	{
 		// Bound catch-up after hitches. Never accumulate credit while the trigger is up.
 		for(int32 I = 0; I < (WeaponComp->Stats.Marksman ? 1 : 4) && WeaponComp->Clock.IsReady() && Ammo > 0; ++I)
 		{
-			ResolveShot(Sight);
+			const FHitResult Shot = PlayerShotTrace(Sight, bFullyAimed);
+			if(ResolveShot(Shot) && !bFullyAimed)
+			{
+				HipSpread = FMath::Min(WeaponComp->Stats.HipSpreadMax, HipSpread + WeaponComp->Stats.HipSpreadPerShot);
+				HipSpreadDelay = WeaponComp->Stats.HipSpreadRecoveryDelay;
+			}
 		}
 	}
 	else

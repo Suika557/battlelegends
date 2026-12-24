@@ -115,7 +115,6 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool IsFinish
 		FScreenshotRequest::RequestScreenshot(false);
 		break;
 	case 138:
-		Key(EKeys::RightMouseButton, false);
 		Key(EKeys::LeftMouseButton, true);
 		break;
 	case 144:
@@ -129,6 +128,7 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool IsFinish
 		ensureAlways(Impact.bBlockingHit && FMath::IsNearlyEqual(Impact.Distance, 42.5f, .25f) && Ray.X > .9999 && Lateral < .1 &&
 					 Player.Ammo < Player.WeaponComp->Stats.Magazine);
 		Key(EKeys::LeftMouseButton, false);
+		Key(EKeys::RightMouseButton, false);
 		Key(EKeys::R, true);
 		break;
 	}
@@ -142,6 +142,7 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool IsFinish
 	case 240:
 		UE_LOG(LogTemp, Display, TEXT("DepotTest reloaded %d"), Player.Ammo);
 		PC.SetControlRotation(FRotator(45, 0, 0));
+		Key(EKeys::RightMouseButton, true);
 		break;
 	case 260:
 		UE_LOG(LogTemp, Display, TEXT("DepotTest over cover %.2f"), Player.LowReady);
@@ -151,6 +152,7 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool IsFinish
 		break;
 	case 262:
 		Key(EKeys::LeftMouseButton, false);
+		Key(EKeys::RightMouseButton, false);
 		break;
 	case 265:
 	{

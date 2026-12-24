@@ -120,13 +120,21 @@ public:
 #endif
 	int32 ScopePower = 3;
 	float Wait = 0, Shield = 0, Hurt = 0, Hit = 0, Frag = 0, Kick = 0;
+	float SprintToFire = 0, HipSpread = 0;
 
 private:
 	struct FDepotSightHousing;
 	FHitResult TraceSight(FVector Start, FVector Direction, float Range) const;
 	FHitResult CrosshairTrace(APlayerController& PC) const;
 	void UpdateLowReady(const FHitResult& Sight, float Dt);
-	void ResolveShot(const FHitResult& Sight);
+	bool ResolveShot(const FHitResult& Sight);
+	bool ReloadWeapon();
+	bool IsFullyAimed() const;
+	FHitResult PlayerShotTrace(const FHitResult& Sight, bool bFullyAimed) const;
+	float SpreadPostureMultiplier() const;
+	void UpdateSpread(float Dt);
+	void ResetSpread();
+	void ClearSprintShot();
 	void SetupMeshes();
 	void MountRifle(USkeletalMeshComponent* Gun, USkeletalMeshComponent* Body);
 	UStaticMeshComponent* AddRiflePart(USkeletalMeshComponent* Gun, FName Key, FVector Offset, bool bLocal);
@@ -139,7 +147,6 @@ private:
 	FVector2D InputAxis2D(APlayerController& PC, const TCHAR* Name) const;
 	float InputAxis1D(APlayerController& PC, const TCHAR* Name) const;
 	void RespawnFromTimer();
-	void ReloadWeapon();
 	void ResumeWalking();
 
 private:
@@ -151,7 +158,10 @@ private:
 	FTransform SightPose = FTransform::Identity;
 	FTransform ReloadPose = FTransform::Identity;
 	float AimTime = 0, ReloadBlend = 0;
+	float HipSpreadDelay = 0;
 	FDelegateHandle ArmsBoneTransformHandle;
+	bool bSprinting = false;
+	bool bSprintShotPending = false;
 	bool bLastFire = false;
 	bool bLastCrouchSlide = false;
 	bool bLastJump = false;

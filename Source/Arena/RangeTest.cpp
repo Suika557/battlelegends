@@ -214,15 +214,15 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		Key(EKeys::RightMouseButton, true);
 	}
-	if(Frame == 380)
+	if(Frame == 405)
 	{
 		Key(EKeys::RightMouseButton, false);
 	}
-	if(Frame == 366 || Frame == 397)
+	if(Frame == 372 || Frame == 397)
 	{
 		Key(EKeys::LeftMouseButton, true);
 	}
-	if(Frame == 367 || Frame == 398)
+	if(Frame == 373 || Frame == 398)
 	{
 		Key(EKeys::LeftMouseButton, false);
 	}

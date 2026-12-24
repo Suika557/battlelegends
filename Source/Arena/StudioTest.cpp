@@ -332,9 +332,14 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		Capture(TEXT("Universal-Bot"));
 	}
 	static TWeakObjectPtr<ADepotCharacter> Target;
+	static int32 SprintAmmo = 0;
+	static int32 SemiAmmo = 0;
+	static float SpreadBeforeAds = 0;
+	static float SpreadAfterHip = 0;
 	if(Frame == 344)
 	{
 		Key(EKeys::One, true);
+		Key(EKeys::RightMouseButton, true);
 		for(auto Button : Mode->Buttons)
 		{
 			if(Button->Team == 1 && Button->Action == ERangeAction::Refresh)
@@ -360,21 +365,21 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		Key(EKeys::One, false);
 	}
-	if(Frame == 350)
+	if(Frame == 354)
 	{
 		Key(EKeys::LeftMouseButton, true);
 	}
-	if(Frame == 351)
+	if(Frame == 355)
 	{
 		Key(EKeys::LeftMouseButton, false);
 	}
-	if(Frame == 353)
+	if(Frame == 357)
 	{
 		const auto& Hit = Player.LastPlayerShot;
 		ensureAlways(Target.IsValid() && Hit.GetActor() == Target.Get() && FMath::Abs(Hit.Distance - 2000) < 2 && Target->HP == 109);
 		UE_LOG(LogTemp, Display, TEXT("StudioTest shot %.2f m, %s"), Hit.Distance * .01, *Mode->HitSummary);
 	}
-	if(Frame == 355)
+	if(Frame == 359)
 	{
 		Capture(TEXT("Range-Damage"));
 	}
@@ -416,6 +421,123 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	if(Frame == 398)
 	{
 		ensureAlways(Player.MaxHealth == 150 && Player.HP == 150 && Target.IsValid() && Target->HP == 0);
+	}
+	if(Frame == 400)
+	{
+		Key(EKeys::RightMouseButton, false);
+	}
+	if(Frame == 405)
+	{
+		Key(EKeys::W, true);
+		Key(EKeys::LeftShift, true);
+	}
+	if(Frame == 425)
+	{
+		SprintAmmo = Player.Ammo;
+		ensureAlways(Player.SprintToFire == 0.f && FMath::IsNearlyEqual(Player.HipSpread, Player.WeaponComp->Stats.HipSpreadBase, 1.e-4));
+	}
+	if(Frame == 426)
+	{
+		Key(EKeys::LeftMouseButton, true);
+	}
+	if(Frame == 428)
+	{
+		UE_LOG(LogTemp, Display, TEXT("StudioTest sprint delay %.3f ammo %d"), Player.SprintToFire, Player.Ammo);
+		ensureAlways(Player.SprintToFire > 0.f && Player.Ammo == SprintAmmo);
+	}
+	if(Frame == 450)
+	{
+		UE_LOG(LogTemp, Display, TEXT("StudioTest sprint shot ammo %d/%d spread %.3f/%.3f"), Player.Ammo, SprintAmmo, Player.HipSpread,
+			   Player.WeaponComp->Stats.HipSpreadBase);
+		ensureAlways(Player.Ammo < SprintAmmo && Player.HipSpread > Player.WeaponComp->Stats.HipSpreadBase);
+		SpreadAfterHip = Player.HipSpread;
+	}
+	if(Frame == 451)
+	{
+		Key(EKeys::LeftMouseButton, false);
+	}
+	if(Frame == 452)
+	{
+		Key(EKeys::W, false);
+		Key(EKeys::LeftShift, false);
+	}
+	if(Frame == 460)
+	{
+		Key(EKeys::RightMouseButton, true);
+	}
+	if(Frame == 490)
+	{
+		ensureAlways(Player.Aim && Player.HipSpread < SpreadAfterHip && Player.HipSpread >= Player.WeaponComp->Stats.HipSpreadBase);
+		SpreadBeforeAds = Player.HipSpread;
+		Key(EKeys::LeftMouseButton, true);
+	}
+	if(Frame == 492)
+	{
+		Key(EKeys::LeftMouseButton, false);
+		ensureAlways(Player.HipSpread <= SpreadBeforeAds + 1.e-4f);
+		UE_LOG(LogTemp, Display, TEXT("StudioTest sprint-to-fire and hip spread passed"));
+	}
+	if(Frame == 494)
+	{
+		Key(EKeys::RightMouseButton, false);
+	}
+	if(Frame == 496)
+	{
+		Key(EKeys::Two, true);
+	}
+	if(Frame == 497)
+	{
+		Key(EKeys::Two, false);
+	}
+	if(Frame == 505)
+	{
+		Key(EKeys::W, true);
+		Key(EKeys::LeftShift, true);
+	}
+	if(Frame == 531)
+	{
+		SemiAmmo = Player.Ammo;
+		ensureAlways(Player.WeaponComp->Stats.Marksman && Player.SprintToFire == 0.f);
+		Key(EKeys::LeftMouseButton, true);
+	}
+	if(Frame == 532)
+	{
+		Key(EKeys::LeftMouseButton, false);
+	}
+	if(Frame == 534)
+	{
+		ensureAlways(Player.SprintToFire > 0.f && Player.Ammo == SemiAmmo);
+	}
+	if(Frame == 575)
+	{
+		ensureAlways(Player.Ammo == SemiAmmo - 1);
+		UE_LOG(LogTemp, Display, TEXT("StudioTest semi-auto sprint-to-fire passed"));
+	}
+	if(Frame == 580)
+	{
+		Key(EKeys::LeftMouseButton, true);
+	}
+	if(Frame == 583)
+	{
+		UE_LOG(LogTemp, Display, TEXT("StudioTest switch pending marksman %d delay %.3f ammo %d run %.2f slide %.2f reload %.2f"),
+			   Player.WeaponComp->Stats.Marksman, Player.SprintToFire, Player.Ammo, Player.GetVelocity().Size2D(), Player.Slide, Player.Reload);
+		ensureAlways(Player.WeaponComp->Stats.Marksman && Player.SprintToFire > 0.f && Player.Ammo == SemiAmmo - 1);
+		Key(EKeys::LeftMouseButton, false);
+	}
+	if(Frame == 584)
+	{
+		Key(EKeys::One, true);
+	}
+	if(Frame == 585)
+	{
+		Key(EKeys::One, false);
+	}
+	if(Frame == 589)
+	{
+		ensureAlways(!Player.WeaponComp->Stats.Marksman && Player.Ammo == Player.WeaponComp->Stats.Magazine && Player.SprintToFire == 0.f);
+		Key(EKeys::W, false);
+		Key(EKeys::LeftShift, false);
+		UE_LOG(LogTemp, Display, TEXT("StudioTest sprint-to-fire clear on switch passed"));
 		UE_LOG(LogTemp, Display, TEXT("StudioTest passed"));
 	}
 }
