@@ -71,7 +71,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     const server=service(path.resolve(here,'../Saved/Balance'));
     server.on('error',async e=>{
         if(e.code==='EADDRINUSE'){
-            try{const r=await fetch(url+'/api/data');if((await r.json()).data.version===2){open();return}}catch{}
+            try{const r=await fetch(url+'/api/data');if([2,3].includes((await r.json()).data.version)){open();return}}catch{}
         }
         console.error(e.message);process.exitCode=1;
     });

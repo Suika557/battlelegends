@@ -51,19 +51,26 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 				UE_LOG(LogTemp, Display, TEXT("StudioTest %d fps %.3f sec %d shots"), FPS, Period, Count);
 			}
 		}
-		ensureAlways(Gun.Damage == 45 && Gun.Magazine == 35 && FMath::IsNearlyEqual(Gun.Kick, .323, 1.e-6));
-		ensureAlways(FMath::IsNearlyEqual(Gun.AdsTime, .21525, 1.e-6));
+		ensureAlways(Gun.Damage == 45 && Gun.Magazine == 35 && FMath::IsNearlyEqual(Gun.Kick, .383, 1.e-6));
+		ensureAlways(FMath::IsNearlyEqual(Gun.AdsTime, .21, 1.e-6));
 		ensureAlways(Player.HP == 150 && Player.MaxHealth == 150);
-		ensureAlways(Gun.DamageAt(10, false) == 45 && Gun.DamageAt(20, false) == 34 && Gun.DamageAt(20, true) == 83 &&
+		ensureAlways(Gun.bSteppedFalloff && Gun.FalloffFirst == 10 && Gun.FalloffSecond == 30 && Gun.RetentionNear == 100 && Gun.RetentionMid == 90 &&
+					 Gun.RetentionFar == 50);
+		ensureAlways(Gun.DamageAt(0, false) == 45 && Gun.DamageAt(10, false) == 41 && Gun.DamageAt(20, false) == 41 && Gun.DamageAt(20, true) == 54 &&
 					 Gun.DamageAt(30, false) == 23 && Gun.DamageAt(90, false) == 23);
+		ensureAlways(FMath::IsNearlyEqual(Gun.RunToFireDelay, .12, 1.e-6) && Gun.HipSpreadBase == 2. && Gun.HipSpreadMax == 5. &&
+					 Gun.HipSpreadRecoveryDelay == .15 && Gun.HipSpreadRecoverySpeed == 12.);
 		const FString Dir = FPaths::ProjectSavedDir() / TEXT("StudioTest");
 		FDepotBalance Test;
 		ensureAlways(Test.Read(Dir / TEXT("legacy.json")) && Test.MaxHealth == 100 && Test.Find(0, false) &&
 					 Test.Find(0, false)->DamageAt(90, false) == 45);
+		FDepotBalance LegacyV2;
+		ensureAlways(LegacyV2.Read(Dir / TEXT("legacy-v2.json")) && LegacyV2.MaxHealth == 150 && LegacyV2.Find(0, false) &&
+					 LegacyV2.Find(0, false)->DamageAt(90, false) == 23 && !LegacyV2.Find(0, false)->bSteppedFalloff);
 		ensureAlways(!Mode->Balance.Read(Dir / TEXT("bad-range.json")) && !Mode->Balance.Read(Dir / TEXT("bad-hp.json")) &&
 					 Mode->Balance.MaxHealth == 150);
-		const TCHAR* BadTypes[] = {TEXT("bad-mod-string.json"), TEXT("bad-mod-bool.json"), TEXT("bad-mod-null.json"), TEXT("bad-base-string.json"),
-								   TEXT("bad-version-string.json")};
+		const TCHAR* BadTypes[] = {TEXT("bad-mod-string.json"),	 TEXT("bad-mod-bool.json"),		  TEXT("bad-mod-null.json"),
+								   TEXT("bad-base-string.json"), TEXT("bad-version-string.json"), TEXT("bad-sks-mag.json")};
 		for(auto File : BadTypes)
 		{
 			ensureAlways(FPaths::FileExists(Dir / File) && !Mode->Balance.Read(Dir / File));
@@ -150,9 +157,10 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		CheckParts(Player.FirstGunComp, 8);
 		CheckParts(Player.WorldGunComp, 8);
-		ensureAlways(Gun.Marksman && Gun.IsScoped() && Gun.Magazine == 20 && Gun.Damage == 54);
-		ensureAlways(FMath::IsNearlyEqual(Gun.AdsTime, .3465, 1.e-6));
-		ensureAlways(FMath::IsNearlyEqual(Gun.AimKick, .48, 1.e-6));
+		ensureAlways(Gun.Marksman && Gun.IsScoped() && Gun.Magazine == 20 && Gun.Damage == 48);
+		ensureAlways(FMath::IsNearlyEqual(Gun.AdsTime, .3528, 1.e-6) && FMath::IsNearlyEqual(Gun.AimKick, .175, 1.e-6));
+		ensureAlways(FMath::IsNearlyEqual(Gun.RunToFireDelay, .198, 1.e-6) && FMath::IsNearlyEqual(Gun.AimSpeed, 165.5, 1.e-6) &&
+					 FMath::IsNearlyEqual(Gun.Kick, .88, 1.e-6) && Gun.FalloffFirst == 55 && Gun.FalloffSecond == 75);
 		Mode->FeedbackUntil = 0;
 		PC.SetControlRotation(FRotator::ZeroRotator);
 	}
@@ -201,11 +209,11 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		Key(EKeys::RightMouseButton, false);
 		ensureAlways(Player.Ammo == 19);
 	}
-	if(Frame == 150)
+	if(Frame == 130)
 	{
 		Key(EKeys::R, true);
 	}
-	if(Frame == 151)
+	if(Frame == 131)
 	{
 		Key(EKeys::R, false);
 	}
@@ -363,7 +371,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	if(Frame == 353)
 	{
 		const auto& Hit = Player.LastPlayerShot;
-		ensureAlways(Target.IsValid() && Hit.GetActor() == Target.Get() && FMath::Abs(Hit.Distance - 2000) < 2 && Target->HP == 116);
+		ensureAlways(Target.IsValid() && Hit.GetActor() == Target.Get() && FMath::Abs(Hit.Distance - 2000) < 2 && Target->HP == 109);
 		UE_LOG(LogTemp, Display, TEXT("StudioTest shot %.2f m, %s"), Hit.Distance * .01, *Mode->HitSummary);
 	}
 	if(Frame == 355)
@@ -375,32 +383,37 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		PC.SetControlRotation(FRotator(.14, 0, 0));
 	}
-	if(Frame == 362 || Frame == 374)
+	if(Frame == 379)
+	{
+		// Re-align after accumulated recoil so the third headshot lands.
+		PC.SetControlRotation(FRotator(.14, 0, 0));
+	}
+	if(Frame == 362 || Frame == 374 || Frame == 380)
 	{
 		Key(EKeys::LeftMouseButton, true);
 	}
-	if(Frame == 363 || Frame == 375)
+	if(Frame == 363 || Frame == 375 || Frame == 381)
 	{
 		Key(EKeys::LeftMouseButton, false);
 	}
-	if(Frame == 366 || Frame == 378)
+	if(Frame == 366 || Frame == 378 || Frame == 390)
 	{
 		const auto& Hit = Player.LastPlayerShot;
-		ensureAlways(Target.IsValid() && Hit.GetActor() == Target.Get() && Target->HP == (Frame == 366 ? 33 : 0));
+		ensureAlways(Target.IsValid() && Hit.GetActor() == Target.Get() && Target->HP == (Frame == 366 ? 55 : Frame == 378 ? 1 : 0));
 		UE_LOG(LogTemp, Display, TEXT("StudioTest shot %.2f m, %s"), Hit.Distance * .01, *Mode->HitSummary);
 	}
-	if(Frame == 382)
+	if(Frame == 392)
 	{
 		// Simulate a different previous health cap and reload the verified fixture.
 		Player.MaxHealth = 100;
 		Player.HP = 50;
 		Key(EKeys::F6, true);
 	}
-	if(Frame == 383)
+	if(Frame == 393)
 	{
 		Key(EKeys::F6, false);
 	}
-	if(Frame == 388)
+	if(Frame == 398)
 	{
 		ensureAlways(Player.MaxHealth == 150 && Player.HP == 150 && Target.IsValid() && Target->HP == 0);
 		UE_LOG(LogTemp, Display, TEXT("StudioTest passed"));

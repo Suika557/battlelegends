@@ -25,9 +25,15 @@ public:
 	TSet<FName> Parts;
 	int32 Damage = 0, HeadDamage = 0, Magazine = 0;
 	double FalloffStart = 0, FalloffEnd = 0, Retention = 0;
+	double FalloffFirst = 0, FalloffSecond = 0;
+	double RetentionNear = 0, RetentionMid = 0, RetentionFar = 0;
 	double Interval = 0, ReloadTime = 0, AdsTime = 0;
+	double RunToFireDelay = 0;
 	double Kick = 0, AimKick = 0, Yaw = 0, Speed = 0, AimSpeed = 0;
 	double AIInterval = 0, Spread = 0;
+	double HipSpreadBase = 0, HipSpreadPerShot = 0, HipSpreadMax = 0;
+	double HipSpreadRecoveryDelay = 0, HipSpreadRecoverySpeed = 0;
+	bool bSteppedFalloff = false;
 };
 
 struct FDepotBalance
@@ -41,6 +47,8 @@ public:
 	TArray<FString> Range;
 	FString Match, Bot;
 	int32 MaxHealth = 0;
+	double HipSpreadStanding = 1, HipSpreadMoving = 1.25, HipSpreadCrouchStill = .8;
+	double HipSpreadCrouchMoving = 1, HipSpreadSlide = 1.5, HipSpreadAir = 2;
 };
 
 struct FDepotCadence

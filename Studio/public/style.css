@@ -51,6 +51,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none;background:white;width:1
 .detail h3{margin-bottom:12px}.bar{height:6px;border-radius:3px;background:#eeeef6;overflow:hidden;margin:6px 0 13px}.bar i{display:block;height:100%;border-radius:3px;background:#8a75ed}
 .detail .line{font-size:13px;color:#63667b}.detail strong{color:#333648;font:600 14px Consolas}.pos{color:var(--green)}.neg{color:var(--red)}
 .box{padding:20px 22px}.slot{padding:14px 0;display:grid;grid-template-columns:68px 1fr;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.posture{display:flex;align-items:center;gap:8px}.posture input{width:95px}
 .slot small{grid-column:2}.slot select{width:100%;min-width:0}.slot:last-child{border-bottom:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
 .card{padding:20px;display:flex;flex-direction:column;gap:18px}.card .line{align-items:start}.card .toolbar{margin-top:auto}

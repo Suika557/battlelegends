@@ -195,7 +195,7 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 339)
 	{
-		ensureAlways(Player.Ammo == 20 && Range->Selected == 1 && Player.WeaponComp->Stats.Marksman);
+		ensureAlways(Player.Ammo == 10 && Range->Selected == 1 && Player.WeaponComp->Stats.Marksman);
 	}
 	if(Frame == 342)
 	{
@@ -207,7 +207,7 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 360)
 	{
-		ensureAlways(Player.Ammo == 15 && Range->Selected == 2 && Range->Fighters.Num() == 7);
+		ensureAlways(Player.Ammo == 30 && Range->Selected == 2 && Range->Fighters.Num() == 7);
 		AimAt(Red->GetActorLocation() + FVector(0, 0, 10));
 	}
 	if(Frame == 361)
@@ -232,7 +232,19 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 382)
 	{
-		ensureAlways(Red->HP == 40);
+		ensureAlways(Red->HP == 61);
+	}
+	if(Frame == 400)
+	{
+		AimAt(Red->GetActorLocation() + FVector(0, 0, 10));
+	}
+	if(Frame == 402)
+	{
+		Key(EKeys::LeftMouseButton, true);
+	}
+	if(Frame == 403)
+	{
+		Key(EKeys::LeftMouseButton, false);
 	}
 	if(Frame == 406)
 	{
