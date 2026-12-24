@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "fields": {
     "damage": {
       "min": 1,
@@ -16,6 +16,11 @@
       "max": 300,
       "whole": true
     },
+    "reserve": {
+      "min": 0,
+      "max": 1000,
+      "whole": true
+    },
     "interval": {
       "min": 35,
       "max": 2000,
@@ -28,6 +33,11 @@
     },
     "ads": {
       "min": 50,
+      "max": 2000,
+      "whole": false
+    },
+    "runToFireDelay": {
+      "min": 0,
       "max": 2000,
       "whole": false
     },
@@ -66,20 +76,81 @@
       "max": 20,
       "whole": false
     },
-    "falloffStart": {
+    "falloffFirst": {
       "min": 0,
       "max": 89.9,
       "whole": false
     },
-    "falloffEnd": {
+    "falloffSecond": {
       "min": 0.1,
       "max": 90,
       "whole": false
     },
-    "retention": {
+    "retentionNear": {
       "min": 1,
       "max": 100,
       "whole": false
+    },
+    "retentionMid": {
+      "min": 1,
+      "max": 100,
+      "whole": false
+    },
+    "retentionFar": {
+      "min": 1,
+      "max": 100,
+      "whole": false
+    },
+    "hipSpreadBase": {
+      "min": 0,
+      "max": 20,
+      "whole": false
+    },
+    "hipSpreadPerShot": {
+      "min": 0,
+      "max": 5,
+      "whole": false
+    },
+    "hipSpreadMax": {
+      "min": 0,
+      "max": 20,
+      "whole": false
+    },
+    "hipSpreadRecoveryDelay": {
+      "min": 0,
+      "max": 3000,
+      "whole": false
+    },
+    "hipSpreadRecoverySpeed": {
+      "min": 0,
+      "max": 90,
+      "whole": false
+    }
+  },
+  "hipSpreadPosture": {
+    "standing": {
+      "min": 1,
+      "max": 500
+    },
+    "moving": {
+      "min": 1,
+      "max": 500
+    },
+    "crouchStill": {
+      "min": 1,
+      "max": 500
+    },
+    "crouchMoving": {
+      "min": 1,
+      "max": 500
+    },
+    "slide": {
+      "min": 1,
+      "max": 500
+    },
+    "air": {
+      "min": 1,
+      "max": 500
     }
   },
   "slots": [
@@ -119,10 +190,6 @@
     "maxModPercent": 300,
     "minHealth": 1,
     "maxHealth": 1000,
-    "maxFileBytes": 1048576,
-    "legacyHealth": 100,
-    "legacyFalloffStart": 15,
-    "legacyFalloffEnd": 45,
-    "legacyRetention": 100
+    "maxFileBytes": 1048576
   }
 }
