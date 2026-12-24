@@ -10,4 +10,5 @@ void TickConfigTest(ADepotCharacter& Player, APlayerController& PC, const FStrin
 void TickStudioTest(ADepotCharacter& Player, APlayerController& PC);
 void TickRangeTest(ADepotCharacter& Player, APlayerController& PC);
 void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool IsFinished);
+void TickRuntimeTest(ADepotCharacter& Player, APlayerController& PC);
 #endif

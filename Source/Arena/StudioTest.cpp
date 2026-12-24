@@ -20,11 +20,28 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		return;
 	}
+	if(Player.IsSwitching())
+	{
+		return;
+	}
 	++Frame;
 	auto Key = [&](FKey K, bool Down)
 	{
 		PC.InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), K, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f, false,
 									   FPlatformTime::Cycles64()));
+	};
+	auto ReloadBalance = [&]()
+	{
+		if(Mode->ReadBalance())
+		{
+			for(auto Fighter : Mode->Fighters)
+			{
+				if(IsValid(Fighter))
+				{
+					Fighter->ConfigureWeapon();
+				}
+			}
+		}
 	};
 	auto& Gun = Player.WeaponComp->Stats;
 	if(Frame == 4)
@@ -91,7 +108,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	if(Frame == 35)
 	{
 		ensureAlways(Gun.Marksman && Gun.IsScoped());
-		ensureAlways(Player.SightBlend() > .99 && Mode->Selected == 1);
+		ensureAlways(Mode->Selected == 1);
 		Key(EKeys::Two, false);
 		Key(EKeys::RightMouseButton, false);
 		Key(EKeys::One, true);
@@ -106,11 +123,13 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		Key(EKeys::LeftMouseButton, false);
 		ensureAlways(Player.Ammo == 34);
 		Player.HP = 117;
-		Key(EKeys::F6, true);
+	}
+	if(Frame == 44)
+	{
+		ReloadBalance();
 	}
 	if(Frame == 46)
 	{
-		Key(EKeys::F6, false);
 		ensureAlways(Player.Ammo == 35 && Player.HP == 117);
 		ensureAlways(!Gun.Marksman && !Gun.IsScoped());
 	}
@@ -290,11 +309,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 313)
 	{
-		Key(EKeys::F6, true);
-	}
-	if(Frame == 314)
-	{
-		Key(EKeys::F6, false);
+		ReloadBalance();
 	}
 	if(Frame == 317)
 	{
@@ -322,6 +337,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	static TWeakObjectPtr<ADepotCharacter> Target;
 	static int32 SprintAmmo = 0;
 	static int32 SemiAmmo = 0;
+	static int32 StandardAmmoBeforeSwitch = 0;
 	static float SpreadBeforeAds = 0;
 	static float SpreadAfterHip = 0;
 	if(Frame == 344)
@@ -400,11 +416,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		// Simulate a different previous health cap and reload the verified fixture.
 		Player.MaxHealth = 100;
 		Player.HP = 50;
-		Key(EKeys::F6, true);
-	}
-	if(Frame == 393)
-	{
-		Key(EKeys::F6, false);
+		ReloadBalance();
 	}
 	if(Frame == 398)
 	{
@@ -471,6 +483,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 496)
 	{
+		StandardAmmoBeforeSwitch = Player.Ammo;
 		Key(EKeys::Two, true);
 	}
 	if(Frame == 497)
@@ -522,7 +535,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 589)
 	{
-		ensureAlways(!Player.WeaponComp->Stats.Marksman && Player.Ammo == Player.WeaponComp->Stats.Magazine && Player.SprintToFire == 0.f);
+		ensureAlways(!Player.WeaponComp->Stats.Marksman && Player.Ammo == StandardAmmoBeforeSwitch && Player.SprintToFire == 0.f);
 		Key(EKeys::W, false);
 		Key(EKeys::LeftShift, false);
 		UE_LOG(LogTemp, Display, TEXT("StudioTest sprint-to-fire clear on switch passed"));

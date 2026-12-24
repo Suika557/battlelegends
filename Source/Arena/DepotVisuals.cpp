@@ -161,36 +161,119 @@ void ADepotCharacter::SetupMeshes()
 void ADepotCharacter::Visuals(float Dt)
 {
 	float Speed = GetVelocity().Size2D();
-	int32 Pose = Reload > 0 ? 3 : Speed < 30 ? 0 : Speed > 410 ? 2 : 1;
+	const bool bReloadPose = IsPlayerControlled() ? ReloadPhase == EDepotReloadPhase::Stage1 || ReloadPhase == EDepotReloadPhase::Stage2 ||
+														ReloadPhase == EDepotReloadPhase::Stage3
+												  : Reload > 0;
+	UAnimSequence* EquipClip = Loadout->EquipClip;
+	if(!EquipClip)
+	{
+		if(!FallbackEquipClip)
+		{
+			FallbackEquipClip = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Equip.MM_Rifle_Equip"));
+		}
+		EquipClip = FallbackEquipClip;
+	}
+	UAnimSequence* SwitchClip = nullptr;
+	float PlayRate = 1.f;
+	float StartPosition = 0.f;
+	bool bLoop = true;
+	bool bReverse = false;
+	int32 Pose = 0;
+	if(SwitchPhase == EDepotSwitchPhase::Holster)
+	{
+		Pose = 4;
+		SwitchClip = Loadout->HolsterClip;
+		if(SwitchClip)
+		{
+			bLoop = false;
+			PlayRate = SwitchClip->GetPlayLength() / FMath::Max(.02f, Loadout->HolsterSeconds);
+		}
+		else
+		{
+			SwitchClip = EquipClip;
+			bLoop = false;
+			bReverse = true;
+			StartPosition = SwitchClip ? SwitchClip->GetPlayLength() : 0.f;
+			PlayRate = SwitchClip ? -SwitchClip->GetPlayLength() / FMath::Max(.02f, Loadout->HolsterSeconds) : 1.f;
+		}
+	}
+	else if(SwitchPhase == EDepotSwitchPhase::Equip)
+	{
+		Pose = 5;
+		SwitchClip = EquipClip;
+		bLoop = false;
+		PlayRate = SwitchClip ? SwitchClip->GetPlayLength() / FMath::Max(.02f, Loadout->EquipSeconds) : 1.f;
+	}
+	else if(bReloadPose)
+	{
+		Pose = 3;
+		SwitchClip = Loadout->ReloadClip;
+		bLoop = false;
+		PlayRate = SwitchClip ? SwitchClip->GetPlayLength() / FMath::Max(.001f, WeaponComp->Stats.ReloadTime) : 1.f;
+		if(IsPlayerControlled())
+		{
+			if(ReloadPhase == EDepotReloadPhase::Stage2)
+			{
+				StartPosition = SwitchClip ? SwitchClip->GetPlayLength() * DepotReloadMagOutFraction : 0.f;
+			}
+			else if(ReloadPhase == EDepotReloadPhase::Stage3)
+			{
+				StartPosition = SwitchClip ? SwitchClip->GetPlayLength() * DepotReloadMagInFraction : 0.f;
+			}
+		}
+	}
+	else if(ReloadPhase == EDepotReloadPhase::CancelRecover && Loadout->CancelClip)
+	{
+		Pose = 6;
+		SwitchClip = Loadout->CancelClip;
+		bLoop = false;
+		PlayRate = 1.f;
+	}
+	else
+	{
+		Pose = Speed < 30 ? 0 : Speed > 410 ? 2 : 1;
+	}
 	if(Pose != LastPose)
 	{
 		LastPose = Pose;
-		UAnimSequence* Clip[] = {Loadout->Idle, Loadout->Walk, Loadout->Run, Loadout->ReloadClip};
-		if(Clip[Pose])
+		for(auto Body : {GetMesh(), ArmsComp.Get()})
 		{
-			for(auto Body : {GetMesh(), ArmsComp.Get()})
+			if(!Body->GetSkeletalMeshAsset())
 			{
-				if(!Body->GetSkeletalMeshAsset())
+				continue;
+			}
+			const int32 ArmPose = Pose < 3 ? 0 : Pose;
+			if(Body == ArmsComp.Get())
+			{
+				if(ArmPose == LastArmPose)
 				{
 					continue;
 				}
-				// Full-body locomotion swings the rifle outside the first-person camera.
-				auto Selected = (Body == ArmsComp.Get() && Pose != 3) ? Loadout->Idle.Get() : Clip[Pose];
-				if(!Selected)
-				{
-					continue;
-				}
-				if(Body == ArmsComp.Get())
-				{
-					const int32 ArmPose = Pose == 3 ? 3 : 0;
-					if(ArmPose == LastArmPose)
-					{
-						continue;
-					}
-					LastArmPose = ArmPose;
-				}
-				Body->PlayAnimation(Selected, Pose != 3);
-				Body->SetPlayRate(Pose == 3 ? Selected->GetPlayLength() / WeaponComp->Stats.ReloadTime : 1.f);
+				LastArmPose = ArmPose;
+			}
+			// Full-body locomotion swings the rifle outside the first-person camera.
+			UAnimSequence* Selected = nullptr;
+			if(Pose >= 3)
+			{
+				Selected = SwitchClip;
+			}
+			else if(Body == ArmsComp.Get() || Speed < 30)
+			{
+				Selected = Loadout->Idle;
+			}
+			else
+			{
+				Selected = Speed > 410 ? Loadout->Run.Get() : Loadout->Walk.Get();
+			}
+			if(!Selected)
+			{
+				continue;
+			}
+			Body->PlayAnimation(Selected, bLoop);
+			Body->SetPlayRate(PlayRate);
+			if(StartPosition != 0.f || bReverse)
+			{
+				Body->SetPosition(StartPosition, false);
 			}
 		}
 	}
@@ -198,7 +281,8 @@ void ADepotCharacter::Visuals(float Dt)
 	{
 		return;
 	}
-	AimTime = FMath::FInterpConstantTo(AimTime, Aim && Reload <= 0 ? 1.f : 0.f, Dt, float(1. / WeaponComp->Stats.AdsTime));
+	AimTime = FMath::FInterpConstantTo(AimTime, Aim && ReloadPhase == EDepotReloadPhase::None && SwitchPhase == EDepotSwitchPhase::None ? 1.f : 0.f,
+									   Dt, float(1. / WeaponComp->Stats.AdsTime));
 	Zoom = FMath::SmoothStep(0.f, 1.f, AimTime);
 	const bool Scoped = WeaponComp->Stats.IsScoped();
 	// Apply magnification about the crosshair. The viewmodel compensates for
@@ -215,7 +299,7 @@ void ADepotCharacter::Visuals(float Dt)
 	Stride += Dt * Speed * .026f;
 	float Bob = FMath::Min(Speed / 400.f, 1.f) * (1 - Zoom);
 	float Punch = FMath::Max(0., WeaponComp->Clock.Left) / WeaponComp->Stats.Interval;
-	float Swap = Reload > 0 ? FMath::Sin(PI * Reload / WeaponComp->Stats.ReloadTime) : 0;
+	float Swap = bReloadPose && SwitchPhase == EDepotSwitchPhase::None ? FMath::Sin(PI * Reload / WeaponComp->Stats.ReloadTime) : 0;
 	float Sprint = FMath::Clamp((Speed - 400.f) / 250.f, 0.f, 1.f) * (1 - Zoom);
 	FVector Window = FMath::Lerp(Loadout->HipWindow, FVector(Loadout->SightDistance, 0, 0), Zoom);
 	const float HalfTan = FMath::Tan(FMath::DegreesToRadians(EyesComp->FieldOfView * .5f));

@@ -95,10 +95,20 @@ void ARangeButton::UpdateCaption(FVector Eye, bool Visible, bool Active, bool En
 	}
 	LastStyle = Style;
 	const bool Refresh = Action == ERangeAction::Refresh;
-	const FString Name = Team ? TEXT("敌军") : TEXT("友军");
-	const FString Title = Refresh ? TEXT("刷新") + Name : Name + (Action == ERangeAction::Fire ? TEXT("开火") : TEXT("移动"));
-	const FString State = Refresh ? TEXT("[E] 归位") : Enabled ? TEXT("已开  [E] 关") : TEXT("已关  [E] 开");
-	const FLinearColor Color = Team ? FLinearColor(1, .31f, .13f) : FLinearColor(.12f, .73f, 1);
+	FString Title, State;
+	FLinearColor Color = Team ? FLinearColor(1, .31f, .13f) : FLinearColor(.12f, .73f, 1);
+	if(Action == ERangeAction::Supply)
+	{
+		Title = TEXT("补给");
+		State = TEXT("[E] 补满备弹");
+		Color = FLinearColor(.22f, 1, .7f);
+	}
+	else
+	{
+		const FString Name = Team ? TEXT("敌军") : TEXT("友军");
+		Title = Refresh ? TEXT("刷新") + Name : Name + (Action == ERangeAction::Fire ? TEXT("开火") : TEXT("移动"));
+		State = Refresh ? TEXT("[E] 归位") : Enabled ? TEXT("已开  [E] 关") : TEXT("已关  [E] 开");
+	}
 	CaptionComp->SetSlateWidget(MakeCaption(Title, State, Color, Active));
 	CaptionComp->RequestRenderUpdate();
 }

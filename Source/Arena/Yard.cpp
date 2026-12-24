@@ -61,7 +61,7 @@ void AYardMode::LoadStartupBalance()
 	}
 	const TCHAR* Cmd = FCommandLine::Get();
 	// Smoke tests use the factory balance; StudioTest applies its isolated fixture.
-	if(FParse::Param(Cmd, TEXT("RangeTest")) || FParse::Param(Cmd, TEXT("DepotTest")))
+	if(FParse::Param(Cmd, TEXT("RangeTest")) || FParse::Param(Cmd, TEXT("DepotTest")) || FParse::Param(Cmd, TEXT("RuntimeTest")))
 	{
 		return;
 	}

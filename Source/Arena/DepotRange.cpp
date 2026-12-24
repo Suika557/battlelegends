@@ -5,6 +5,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Components/StaticMeshComponent.h"
 
 AActor* ADepotRange::ChoosePlayerStart_Implementation(AController* Player)
 {
@@ -33,9 +34,43 @@ void ADepotRange::StartPlay()
 	}
 	for(TActorIterator<ARangeButton> It(GetWorld()); It; ++It)
 	{
-		if(It->Team == 0 || It->Team == 1)
+		if(It->Team == 0 || It->Team == 1 || It->Action == ERangeAction::Supply)
 		{
 			Buttons.Add(*It);
+		}
+	}
+	bool bHasSupply = false;
+	FVector ButtonCenter = FVector::ZeroVector;
+	for(auto Button : Buttons)
+	{
+		bHasSupply = bHasSupply || Button->Action == ERangeAction::Supply;
+		ButtonCenter += Button->GetActorLocation();
+	}
+	if(!bHasSupply && !Buttons.IsEmpty())
+	{
+		auto Template = Buttons[0];
+		ButtonCenter /= Buttons.Num();
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		auto Supply = GetWorld()->SpawnActor<ARangeButton>(
+			Template->GetClass(), FTransform(Template->GetActorRotation(), ButtonCenter, Template->GetActorScale3D()), Params);
+		if(Supply)
+		{
+			auto Source = Template->GetStaticMeshComponent();
+			auto Target = Supply->GetStaticMeshComponent();
+			if(Source && Target)
+			{
+				Target->SetStaticMesh(Source->GetStaticMesh());
+				Target->SetCollisionEnabled(Source->GetCollisionEnabled());
+				for(int32 I = 0; I < Source->GetNumMaterials(); ++I)
+				{
+					Target->SetMaterial(I, Source->GetMaterial(I));
+				}
+			}
+			Supply->Team = 2;
+			Supply->Action = ERangeAction::Supply;
+			Supply->UseDistance = Template->UseDistance;
+			Buttons.Add(Supply);
 		}
 	}
 	for(TActorIterator<ADepotStart> It(GetWorld()); It; ++It)
@@ -156,10 +191,14 @@ void ADepotRange::ResetTeam(int32 Team)
 
 bool ADepotRange::IsEnabled(const ARangeButton& Button) const
 {
+	if(Button.Action == ERangeAction::Supply)
+	{
+		return true;
+	}
 	return Button.Action == ERangeAction::Fire ? Fire[Button.Team] : Move[Button.Team];
 }
 
-void ADepotRange::Activate(ARangeButton* Button)
+void ADepotRange::Activate(ARangeButton* Button, ADepotCharacter* Player)
 {
 	if(!Button || !Buttons.Contains(Button))
 	{
@@ -184,6 +223,15 @@ void ADepotRange::Activate(ARangeButton* Button)
 			}
 		}
 		break;
+	case ERangeAction::Supply:
+		if(auto Target = Player ? Player : Cast<ADepotCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+		{
+			Target->SupplyReserve();
+		}
+		Feedback = TEXT("补给已完成");
+		FeedbackUntil = GetWorld()->GetTimeSeconds() + 1.3;
+		UE_LOG(LogTemp, Display, TEXT("Range supply completed"));
+		return;
 	}
 	Feedback = Team ? TEXT("敌军") : TEXT("友军");
 	if(Button->Action == ERangeAction::Refresh)
@@ -234,39 +282,17 @@ void ADepotRange::ControlBot(ADepotAI& Brain, ADepotCharacter& Bot, ADepotCharac
 
 void ADepotRange::Equip(ADepotCharacter& Player, int32 Index)
 {
-	if(Selected == Index || !Balance.Range.IsValidIndex(Index))
+	if(Player.IsSwitching() || Selected == Index || !Balance.Range.IsValidIndex(Index))
 	{
 		return;
 	}
 	Selected = Index;
-	Player.WeaponComp->Slot = Index;
 	HitUntil = 0;
-	Player.ConfigureWeapon();
+	Player.BeginSwitch(Index);
 }
 
-void ADepotRange::HandleInput(ADepotCharacter& Player, const FHitResult& Hit, bool bReloadConfig, bool bSelect1, bool bSelect2, bool bSelect3,
-							  bool bInteract)
+void ADepotRange::HandleInput(ADepotCharacter& Player, const FHitResult& Hit, bool bSelect1, bool bSelect2, bool bSelect3, bool bInteract)
 {
-	if(bReloadConfig)
-	{
-		if(ReadBalance())
-		{
-			for(auto Fighter : Fighters)
-			{
-				if(IsValid(Fighter))
-				{
-					Fighter->ConfigureWeapon();
-				}
-			}
-			HitUntil = 0;
-			Feedback = TEXT("数值已更新 · 弹匣已补满");
-		}
-		else
-		{
-			Feedback = TEXT("未读取到有效配置，保留原值");
-		}
-		FeedbackUntil = GetWorld()->GetTimeSeconds() + 2;
-	}
 	Inspected = Cast<ADepotCharacter>(Hit.GetActor());
 	InspectedMeters = Hit.Distance * .01;
 	const bool Select[] = {bSelect1, bSelect2, bSelect3};
@@ -305,7 +331,7 @@ void ADepotRange::HandleInput(ADepotCharacter& Player, const FHitResult& Hit, bo
 	}
 	if(Focus && bInteract)
 	{
-		Activate(Focus);
+		Activate(Focus, &Player);
 	}
 	for(auto Button : Buttons)
 	{

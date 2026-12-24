@@ -13,13 +13,16 @@
 void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 {
 	auto Range = Player.GetWorld()->GetAuthGameMode<ADepotRange>();
-	if(!Range || Range->Buttons.Num() != 6)
+	if(!Range || Range->Buttons.Num() != 7)
 	{
 		return;
 	}
 	static int32 Frame = 0;
 	static FVector Start;
 	static int32 Bullets = 0;
+	static TWeakObjectPtr<ARangeButton> SupplyButton;
+	static int32 SupplyAmmo = 0, SupplyHP = 0;
+	static bool bReloadTest = false, bReloadStage2 = false, bReloadStage3 = false, bReloadDone = false, bReported = false;
 	++Frame;
 	auto Key = [&](FKey K, bool Down)
 	{
@@ -168,6 +171,7 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	if(Frame == 285)
 	{
 		ensureAlways(Red->Ammo == Bullets);
+		Key(EKeys::RightMouseButton, true);
 	}
 	if(Frame == 297)
 	{
@@ -180,32 +184,34 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	if(Frame == 302)
 	{
 		Key(EKeys::LeftMouseButton, false);
+		Key(EKeys::RightMouseButton, false);
+	}
+	if(Frame == 300)
+	{
+		AimAt(Blue->GetActorLocation() + FVector(0, 0, 10));
 	}
 	if(Frame == 308)
 	{
 		ensureAlways(Player.LastPlayerShot.GetActor() == Blue && Blue->HP == 100);
 	}
-	if(Frame == 332)
+	if(Frame == 310)
 	{
 		Key(EKeys::Two, true);
 	}
-	if(Frame == 333)
+	if(Frame == 311)
 	{
 		Key(EKeys::Two, false);
 	}
-	if(Frame == 339)
+	if(Frame == 336)
 	{
-		ensureAlways(Player.Ammo == 10 && Range->Selected == 1 && Player.WeaponComp->Stats.Marksman);
-	}
-	if(Frame == 342)
-	{
+		ensureAlways(!Player.IsSwitching() && Player.Ammo == 10 && Range->Selected == 1 && Player.WeaponComp->Stats.Marksman);
 		Key(EKeys::Three, true);
 	}
-	if(Frame == 343)
+	if(Frame == 337)
 	{
 		Key(EKeys::Three, false);
 	}
-	if(Frame == 360)
+	if(Frame == 361)
 	{
 		ensureAlways(Player.Ammo == 30 && Range->Selected == 2 && Range->Fighters.Num() == 7);
 		AimAt(Red->GetActorLocation() + FVector(0, 0, 10));
@@ -312,6 +318,57 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	if(Frame == 863)
 	{
 		FScreenshotRequest::RequestScreenshot(false);
+	}
+	if(Frame == 870)
+	{
+		for(auto Button : Range->Buttons)
+		{
+			if(Button->Action == ERangeAction::Supply)
+			{
+				SupplyButton = Button;
+			}
+		}
+		ensureAlways(SupplyButton.IsValid());
+		ensureAlways(SupplyButton->Action == ERangeAction::Supply && Range->IsEnabled(*SupplyButton));
+		Player.Reserve = 0;
+		SupplyAmmo = Player.Ammo;
+		SupplyHP = Player.HP;
+		Range->Activate(SupplyButton.Get(), &Player);
+	}
+	if(Frame == 875)
+	{
+		ensureAlways(Player.Reserve == Player.WeaponComp->Stats.Reserve && Player.Ammo == SupplyAmmo && Player.HP == SupplyHP);
+	}
+	if(Frame == 880)
+	{
+		ensureAlways(!Player.IsSwitching() && Player.ReloadPhase == EDepotReloadPhase::None);
+		Player.Ammo = 10;
+		Player.Reserve = 40;
+		bReloadTest = Player.ReloadWeapon();
+		ensureAlways(bReloadTest);
+	}
+	if(bReloadTest && !bReloadDone)
+	{
+		if(Player.ReloadPhase == EDepotReloadPhase::Stage2 && !bReloadStage2)
+		{
+			ensureAlways(Player.Ammo == 0 && Player.Reserve == 50);
+			bReloadStage2 = true;
+		}
+		if(Player.ReloadPhase == EDepotReloadPhase::Stage3 && !bReloadStage3)
+		{
+			ensureAlways(Player.Ammo == 30 && Player.Reserve == 20);
+			bReloadStage3 = true;
+		}
+		if(Player.ReloadPhase == EDepotReloadPhase::None && bReloadStage3)
+		{
+			ensureAlways(Player.Ammo == 30 && Player.Reserve == 20);
+			bReloadDone = true;
+			UE_LOG(LogTemp, Display, TEXT("RangeTest reserve reload passed"));
+		}
+	}
+	if(bReloadDone && !bReported)
+	{
+		bReported = true;
 		UE_LOG(LogTemp, Display, TEXT("RangeTest completed with %d fighters"), Range->Fighters.Num());
 	}
 }

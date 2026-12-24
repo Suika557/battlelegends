@@ -12,7 +12,8 @@ enum class ERangeAction : uint8
 {
 	Refresh,
 	Fire,
-	Move
+	Move,
+	Supply
 };
 
 UCLASS()
@@ -51,12 +52,12 @@ class ADepotRange : public AYardMode
 {
 	GENERATED_BODY()
 public:
-	void Activate(ARangeButton* Button);
+	void Activate(ARangeButton* Button, ADepotCharacter* Player = nullptr);
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual void StartPlay() override;
 	virtual void Eliminate(ADepotCharacter* Victim, ADepotCharacter* Killer) override;
 	virtual void Respawn(ADepotCharacter* Fighter) override;
-	void HandleInput(ADepotCharacter& Player, const FHitResult& Hit, bool bReloadConfig, bool bSelect1, bool bSelect2, bool bSelect3, bool bInteract);
+	void HandleInput(ADepotCharacter& Player, const FHitResult& Hit, bool bSelect1, bool bSelect2, bool bSelect3, bool bInteract);
 	void ControlBot(ADepotAI& Brain, ADepotCharacter& Bot, ADepotCharacter* Target);
 	bool IsEnabled(const ARangeButton& Button) const;
 	int32 Alive(int32 Team) const;

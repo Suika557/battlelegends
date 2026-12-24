@@ -134,8 +134,11 @@ void AYardHUD::DrawHUD()
 	DrawCenteredText(FString::Printf(TEXT("HP %03d    K %d   D %d"), A->HP, Stats->Kills, Stats->Deaths), 142, 2 * Y - 61, 1.24f, White);
 	DrawRect(A->Hurt > 0 ? Red : Blue, 38, 2 * Y - 42, 200.f * A->HP / A->MaxHealth, 7);
 	DrawRect(Dark, 2 * X - 202, 2 * Y - 84, 180, 60);
-	DrawCenteredText(A->Reload > 0 ? FString(TEXT("RELOAD")) : FString::Printf(TEXT("%02d / %d"), A->Ammo, A->WeaponComp->Stats.Magazine),
-					 2 * X - 112, 2 * Y - 55, 2, White);
+	DrawCenteredText(FString::Printf(TEXT("%02d / %d"), A->Ammo, A->Reserve), 2 * X - 112, 2 * Y - 55, 2, White);
+	if(A->ReloadPhase != EDepotReloadPhase::None)
+	{
+		DrawCenteredText(TEXT("RELOAD"), 2 * X - 112, 2 * Y - 77, .8f, FLinearColor::Yellow);
+	}
 	if(Scope || (A->WeaponComp->Stats.HasOptic() && !A->WeaponComp->Stats.IsScoped() && A->SightBlend() > .82f))
 	{
 		float Radius = FMath::Max(1.05f, Canvas->SizeX * .0011f);
@@ -188,9 +191,9 @@ void AYardHUD::DrawRange(ADepotRange& Range, ADepotCharacter& Player)
 	const FLinearColor Team[] = {FLinearColor(.08f, .65f, 1), FLinearColor(1, .27f, .1f)};
 	const auto& Gun = Player.WeaponComp->Stats;
 	DrawRangePanel(226 * S, 55 * S, 404 * S, 66 * S, Mint);
-	DrawRangeText(FString::Printf(TEXT("[1 / 2 / 3]   %s    F6 重载"), *Gun.Name.Left(12)), 226 * S, 41 * S, 20 * S, Paper);
-	DrawRangeText(FString::Printf(TEXT("%d 发每分    伤害 %d    弹量 %d    开镜 %d ms"), FMath::RoundToInt32(60. / Gun.Interval), Gun.Damage,
-								  Gun.Magazine, FMath::RoundToInt32(1000. * Gun.AdsTime)),
+	DrawRangeText(FString::Printf(TEXT("[1 / 2 / 3]   %s"), *Gun.Name.Left(12)), 226 * S, 41 * S, 20 * S, Paper);
+	DrawRangeText(FString::Printf(TEXT("%d 发每分    伤害 %d    备弹 %d    开镜 %d ms"), FMath::RoundToInt32(60. / Gun.Interval), Gun.Damage,
+								  Gun.Reserve, FMath::RoundToInt32(1000. * Gun.AdsTime)),
 				  226 * S, 69 * S, 18 * S, Mint);
 	DrawRangePanel(W - 179 * S, 55 * S, 310 * S, 66 * S, Range.IsSafe(Player) ? Mint : Team[1]);
 	DrawRangeText(FString::Printf(TEXT("友军  %d      /      敌军  %d"), Range.Alive(0), Range.Alive(1)), W - 179 * S, 41 * S, 22 * S, Paper);

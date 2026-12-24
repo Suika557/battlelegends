@@ -14,7 +14,26 @@ class UInputMappingContext;
 class UMaterialInterface;
 class UProceduralMeshComponent;
 class USkeletalMesh;
+class USkeletalMeshComponent;
 class UStaticMeshComponent;
+
+UENUM(BlueprintType)
+enum class EDepotReloadPhase : uint8
+{
+	None,
+	Stage1,
+	Stage2,
+	Stage3,
+	CancelRecover
+};
+
+UENUM(BlueprintType)
+enum class EDepotSwitchPhase : uint8
+{
+	None,
+	Holster,
+	Equip
+};
 
 // Shared art library. Mesh pivots are in the hand socket's rifle space (+Y forward).
 UCLASS(BlueprintType)
@@ -61,6 +80,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation") TObjectPtr<UAnimSequence> Walk;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation") TObjectPtr<UAnimSequence> Run;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation") TObjectPtr<UAnimSequence> ReloadClip;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation") TObjectPtr<UAnimSequence> CancelClip;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation") TObjectPtr<UAnimSequence> HolsterClip;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation") TObjectPtr<UAnimSequence> EquipClip;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation", meta = (ClampMin = 0.02)) float HolsterSeconds = .18f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation", meta = (ClampMin = 0.02)) float EquipSeconds = .32f;
 };
 
 UCLASS(BlueprintType)
@@ -89,6 +113,14 @@ public:
 	void InputFrame(float Dt);
 	void StartSlide();
 	void EquipRifle(UDepotLoadout* NewGun);
+	void BeginSwitch(int32 TargetSlot);
+	void SupplyReserve();
+	bool ReloadWeapon();
+	void HandleReloadNotify(USkeletalMeshComponent* MeshComp, FName Event);
+	bool IsSwitching() const
+	{
+		return SwitchPhase != EDepotSwitchPhase::None;
+	}
 	int32 Team() const;
 	FVector SightPoint() const;
 	float SightBlend() const
@@ -111,7 +143,10 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") int32 MaxHealth = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") int32 HP = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") int32 Ammo = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Depot") int32 Reserve = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") float Reload = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Depot") EDepotReloadPhase ReloadPhase = EDepotReloadPhase::None;
+	UPROPERTY(BlueprintReadOnly, Category = "Depot") EDepotSwitchPhase SwitchPhase = EDepotSwitchPhase::None;
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") float Slide = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") bool Aim = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") float LowReady = 0;
@@ -128,7 +163,6 @@ private:
 	FHitResult CrosshairTrace(APlayerController& PC) const;
 	void UpdateLowReady(const FHitResult& Sight, float Dt);
 	bool ResolveShot(const FHitResult& Sight);
-	bool ReloadWeapon();
 	bool IsFullyAimed() const;
 	FHitResult PlayerShotTrace(const FHitResult& Sight, bool bFullyAimed) const;
 	float SpreadPostureMultiplier() const;
@@ -148,8 +182,30 @@ private:
 	float InputAxis1D(APlayerController& PC, const TCHAR* Name) const;
 	void RespawnFromTimer();
 	void ResumeWalking();
+	void ApplyWeaponDefinition();
+	void SaveCurrentWeaponState();
+	void RestoreCurrentWeaponState();
+	void InitializeWeaponState();
+	void AdvanceSwitch(float Dt);
+	void AdvanceReload(float Dt);
+	void StartReload(EDepotReloadPhase FromPhase);
+	bool ReloadClipHasEvents() const;
+	bool CancelClipHasEvents() const;
+	void CompleteMagOut();
+	void CompleteMagIn();
+	void FinishReload();
+	void FinishReloadCancel();
 
 private:
+	static constexpr float DepotReloadMagOutFraction = .35f;
+	static constexpr float DepotReloadMagInFraction = .75f;
+	static constexpr float DepotReloadCancelSeconds = .18f;
+	struct FDepotWeaponState
+	{
+		int32 Ammo = 0;
+		int32 Reserve = 0;
+		EDepotReloadPhase Phase = EDepotReloadPhase::None;
+	};
 	FTimerHandle RespawnTimer;
 	float Zoom = 0, Stride = 0, SlideLock = 0, CameraDrop = 0;
 	FVector SlideDir = FVector::ZeroVector;
@@ -159,15 +215,22 @@ private:
 	FTransform ReloadPose = FTransform::Identity;
 	float AimTime = 0, ReloadBlend = 0;
 	float HipSpreadDelay = 0;
+	float SwitchRemaining = 0, ReloadCancelRemaining = 0;
+	int32 SwitchTargetSlot = INDEX_NONE;
+	FString SwitchTargetId;
+	TMap<FString, FDepotWeaponState> InactiveWeapons;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> FallbackEquipClip;
 	FDelegateHandle ArmsBoneTransformHandle;
 	bool bSprinting = false;
 	bool bSprintShotPending = false;
+	bool bReloadQueued = false;
+	bool bReloadUsesEvents = false;
+	bool bCancelUsesEvents = false;
 	bool bLastFire = false;
 	bool bLastCrouchSlide = false;
 	bool bLastJump = false;
 	bool bLastReload = false;
 	bool bLastRestart = false;
-	bool bLastReloadConfig = false;
 	bool bLastInteract = false;
 	bool bLastSelect1 = false;
 	bool bLastSelect2 = false;
