@@ -136,11 +136,23 @@ void ADepotCharacter::Deploy(const FTransform& Spawn)
 		return;
 	}
 	GetWorldTimerManager().ClearTimer(RespawnTimer);
+	if(IsPlayerControlled())
+	{
+		if(auto Mode = GetWorld()->GetAuthGameMode<AYardMode>())
+		{
+			WeaponComp->Slot = Mode->PlayerEquipment.FirstSlot();
+		}
+	}
 	ConfigureWeapon();
 	if(!Loadout)
 	{
 		return;
 	}
+	Breath = DepotBreathMax;
+	bBreathExhausted = false;
+	bHoldingBreath = false;
+	BreathExhaustedElapsed = 0;
+	BreathPhase = 0;
 	HP = MaxHealth;
 	LowReady = Wait = Reload = Slide = SlideLock = Kick = Hurt = Hit = AimTime = Zoom = CameraDrop = 0;
 	Aim = false;
@@ -165,6 +177,7 @@ void ADepotCharacter::Fall()
 	bReloadUsesEvents = false;
 	bCancelUsesEvents = false;
 	bSprinting = false;
+	bHoldingBreath = false;
 	Aim = false;
 	AimTime = 0;
 	ReloadPhase = EDepotReloadPhase::None;
@@ -212,15 +225,36 @@ void ADepotCharacter::ApplyWeaponDefinition()
 			HP = MaxHealth;
 		}
 	}
-	WeaponComp->Configure(Mode->Balance, !IsPlayerControlled());
-	ResetSpread();
-	if(auto Mapped = Mode->ResolveLoadout(WeaponComp->Stats))
+	if(IsPlayerControlled())
 	{
-		Loadout = Mapped;
+		WeaponComp->ConfigureStats(Mode->FindPlayerStats(WeaponComp->Slot));
 	}
 	else
 	{
-		UE_LOG(LogTemp, Warning, TEXT("No loadout mapping for weapon %s"), *WeaponComp->Stats.Id);
+		WeaponComp->Configure(Mode->Balance, true);
+	}
+	ResetSpread();
+	UDepotLoadout* Mapped = nullptr;
+	if(HasWeapon())
+	{
+		Mapped = Mode->ResolveLoadout(WeaponComp->Stats);
+		if(!Mapped && IsPlayerControlled())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("No loadout mapping for player weapon %s"), *WeaponComp->Stats.Id);
+			WeaponComp->Stats = {};
+		}
+		else if(!Mapped)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("No loadout mapping for weapon %s"), *WeaponComp->Stats.Id);
+		}
+	}
+	if(Mapped)
+	{
+		Loadout = Mapped;
+	}
+	else if(IsPlayerControlled())
+	{
+		Loadout = Mode->ResolveUnarmedLoadout();
 	}
 	if(!Loadout)
 	{
@@ -229,10 +263,18 @@ void ADepotCharacter::ApplyWeaponDefinition()
 	ScopePower = 3;
 	if(GetMesh()->GetSkeletalMeshAsset())
 	{
-		MountRifle(WorldGunComp, GetMesh());
-		if(IsPlayerControlled())
+		if(HasWeapon())
 		{
-			MountRifle(FirstGunComp, ArmsComp);
+			MountRifle(WorldGunComp, GetMesh());
+			if(IsPlayerControlled())
+			{
+				MountRifle(FirstGunComp, ArmsComp);
+			}
+		}
+		else
+		{
+			DismountRifle(WorldGunComp);
+			DismountRifle(FirstGunComp);
 		}
 	}
 	LastPose = LastArmPose = -1;
@@ -267,14 +309,28 @@ void ADepotCharacter::ConfigureWeapon()
 	{
 		return;
 	}
-	InitializeWeaponState();
+	if(HasWeapon())
+	{
+		InitializeWeaponState();
+	}
+	else
+	{
+		ReloadPhase = EDepotReloadPhase::None;
+		Reload = 0;
+		ReloadCancelRemaining = 0;
+		bReloadQueued = false;
+		bReloadUsesEvents = false;
+		bCancelUsesEvents = false;
+		Ammo = 0;
+		Reserve = 0;
+	}
 	ReloadBlend = Kick = 0;
 	LastPose = LastArmPose = -1;
 }
 
 bool ADepotCharacter::ReloadWeapon()
 {
-	if(!WeaponComp)
+	if(!WeaponComp || !HasWeapon())
 	{
 		return false;
 	}
@@ -332,7 +388,7 @@ void ADepotCharacter::StartReload(EDepotReloadPhase FromPhase)
 
 void ADepotCharacter::SaveCurrentWeaponState()
 {
-	if(!WeaponComp)
+	if(!WeaponComp || !HasWeapon())
 	{
 		return;
 	}
@@ -343,7 +399,8 @@ void ADepotCharacter::SaveCurrentWeaponState()
 	{
 		State.Phase = EDepotReloadPhase::Stage2;
 	}
-	InactiveWeapons.Add(WeaponComp->Stats.Id, State);
+	const FString Key = WeaponComp->Stats.Instance.IsEmpty() ? WeaponComp->Stats.Id : WeaponComp->Stats.Instance;
+	InactiveWeapons.Add(Key, State);
 }
 
 void ADepotCharacter::RestoreCurrentWeaponState()
@@ -370,26 +427,29 @@ void ADepotCharacter::RestoreCurrentWeaponState()
 	ReloadCancelRemaining = 0;
 }
 
-void ADepotCharacter::BeginSwitch(int32 TargetSlot)
+bool ADepotCharacter::BeginSwitch(int32 TargetSlot)
 {
-	if(SwitchPhase != EDepotSwitchPhase::None)
+	if(SwitchPhase != EDepotSwitchPhase::None || !IsPlayerControlled())
 	{
-		return;
+		return false;
 	}
 	auto Mode = GetWorld()->GetAuthGameMode<AYardMode>();
-	if(!Mode || !Mode->Balance.Range.IsValidIndex(TargetSlot) || TargetSlot == WeaponComp->Slot)
+	if(!Mode)
 	{
-		return;
+		return false;
 	}
-	const FString TargetId = Mode->Balance.Range[TargetSlot];
-	if(TargetId.IsEmpty() || TargetId == WeaponComp->Stats.Id)
+	TargetSlot = Mode->ResolvePlayerSlot(TargetSlot);
+	const FDepotStats* Target = Mode->FindPlayerStats(TargetSlot);
+	if(TargetSlot == INDEX_NONE || TargetSlot == WeaponComp->Slot || !Target)
 	{
-		return;
+		return false;
 	}
+	const FString TargetId = Target->Instance.IsEmpty() ? Target->Id : Target->Instance;
 	SaveCurrentWeaponState();
 	bReloadQueued = false;
 	bReloadUsesEvents = false;
 	bCancelUsesEvents = false;
+	bHoldingBreath = false;
 	ClearSprintShot();
 	Aim = false;
 	AimTime = 0;
@@ -400,6 +460,7 @@ void ADepotCharacter::BeginSwitch(int32 TargetSlot)
 	SwitchTargetId = TargetId;
 	SwitchPhase = EDepotSwitchPhase::Holster;
 	SwitchRemaining = FMath::Max(.02f, Loadout ? Loadout->HolsterSeconds : .18f);
+	return true;
 }
 
 void ADepotCharacter::AdvanceSwitch(float Dt)
@@ -567,6 +628,55 @@ void ADepotCharacter::FinishReloadCancel()
 	Reload = 0;
 }
 
+void ADepotCharacter::UpdateBreath(float Dt)
+{
+	if(bHoldingBreath)
+	{
+		if(!HasWeapon() || bBreathExhausted || WeaponComp->Stats.BreathTime <= 0)
+		{
+			bHoldingBreath = false;
+		}
+		else
+		{
+			Breath = FMath::Max(0.f, Breath - float(DepotBreathMax * Dt / WeaponComp->Stats.BreathTime));
+			if(Breath <= 0.f)
+			{
+				ExhaustBreath();
+			}
+		}
+	}
+	if(bBreathExhausted)
+	{
+		BreathExhaustedElapsed += Dt;
+		if(BreathExhaustedElapsed < DepotBreathRecoveryDelay)
+		{
+			Breath = 0.f;
+		}
+		else
+		{
+			Breath = FMath::Min(DepotBreathMax, (BreathExhaustedElapsed - DepotBreathRecoveryDelay) * DepotBreathRecovery);
+		}
+		if(BreathExhaustedElapsed >= DepotBreathFullSeconds)
+		{
+			Breath = DepotBreathMax;
+			bBreathExhausted = false;
+		}
+		return;
+	}
+	if(!bHoldingBreath)
+	{
+		Breath = FMath::Min(DepotBreathMax, Breath + DepotBreathRecovery * Dt);
+	}
+}
+
+void ADepotCharacter::ExhaustBreath()
+{
+	Breath = 0.f;
+	bBreathExhausted = true;
+	bHoldingBreath = false;
+	BreathExhaustedElapsed = 0;
+}
+
 void ADepotCharacter::HandleReloadNotify(USkeletalMeshComponent* MeshComp, FName Event)
 {
 	if(!IsPlayerControlled() || MeshComp != ArmsComp)
@@ -601,6 +711,21 @@ void ADepotCharacter::SupplyReserve()
 	auto Mode = GetWorld()->GetAuthGameMode<AYardMode>();
 	if(!Mode)
 	{
+		return;
+	}
+	if(IsPlayerControlled())
+	{
+		if(HasWeapon())
+		{
+			Reserve = WeaponComp->Stats.Reserve;
+		}
+		for(auto& Pair : InactiveWeapons)
+		{
+			if(const FDepotStats* Gun = Mode->FindPlayerStatsByInstance(Pair.Key))
+			{
+				Pair.Value.Reserve = Gun->Reserve;
+			}
+		}
 		return;
 	}
 	if(const FDepotStats* Active = Mode->Balance.Weapons.Find(WeaponComp->Stats.Id))
@@ -728,6 +853,38 @@ FVector ADepotCharacter::ChestPoint() const
 	return GetActorLocation() + FVector(0, 0, FMath::Min(Half * .2, Half - HeadZone - 8.));
 }
 
+EDepotHitZone ADepotCharacter::HitZoneAt(const FVector& Point) const
+{
+	const float HalfHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const float FromTop = HalfHeight - float(Point.Z - GetActorLocation().Z);
+	if(FromTop <= HeadZone)
+	{
+		return EDepotHitZone::Head;
+	}
+	if(FromTop <= HeadZone + ChestZone)
+	{
+		return EDepotHitZone::Chest;
+	}
+	if(FromTop <= HeadZone + ChestZone + AbdomenZone)
+	{
+		return EDepotHitZone::Abdomen;
+	}
+	return EDepotHitZone::Limb;
+}
+
+float ADepotCharacter::BreathSwayScale() const
+{
+	if(bHoldingBreath)
+	{
+		return DepotBreathSwayHeld;
+	}
+	if(bBreathExhausted && BreathExhaustedElapsed < DepotBreathDisorderSeconds)
+	{
+		return DepotBreathSwayDisorder;
+	}
+	return 1.f;
+}
+
 void ADepotCharacter::FireAI(FVector Start, FVector Direction)
 {
 	if(IsPlayerControlled() || !WeaponComp->Clock.IsReady() || Reload > 0 || !Controller)
@@ -766,6 +923,15 @@ bool ADepotCharacter::ResolveShot(const FHitResult& H)
 		return false;
 	}
 	--Ammo;
+	if(IsPlayerControlled() && bHoldingBreath)
+	{
+		const double BreathTime = FMath::Max(WeaponComp->Stats.BreathTime, .01);
+		Breath = FMath::Max(0.f, Breath - float(DepotBreathMax / BreathTime));
+		if(Breath <= 0.f)
+		{
+			ExhaustBreath();
+		}
+	}
 	Shield = 0;
 	const auto& Stats = WeaponComp->Stats;
 	WeaponComp->Clock.Fired(IsPlayerControlled() ? Stats.Interval : FMath::Max(Stats.AIInterval, Stats.Interval));
@@ -794,15 +960,19 @@ bool ADepotCharacter::ResolveShot(const FHitResult& H)
 		if(Victim && !(Practice && Practice->IsSafe(*Victim)) && Victim->HP && Victim->Team() != Team() && Victim->Shield <= 0)
 		{
 			// The capsule follows stairs and crouch. Use the target's local height, not world Z.
-			float HalfHeight = Victim->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-			bool HeadHit = (End.Z - Victim->GetActorLocation().Z) > HalfHeight - Victim->HeadZone;
+			const EDepotHitZone Zone = Victim->HitZoneAt(End);
+			const bool HeadHit = Zone == EDepotHitZone::Head;
 			const int32 Damage = Stats.DamageAt(H.Distance * .01, HeadHit);
 			const int32 Loss = FMath::Min(Victim->HP, Damage);
 			Victim->HP -= Loss;
 			if(Practice && IsPlayerControlled())
 			{
+				const TCHAR* ZoneName = Zone == EDepotHitZone::Head		? TEXT("头部")
+									   : Zone == EDepotHitZone::Chest	? TEXT("胸部")
+									   : Zone == EDepotHitZone::Abdomen ? TEXT("腹部")
+																		: TEXT("四肢");
 				Practice->HitSummary =
-					FString::Printf(TEXT("%s  %.1f m    伤害 %d    扣血 %d"), HeadHit ? TEXT("头部") : TEXT("身体"), H.Distance * .01, Damage, Loss);
+					FString::Printf(TEXT("%s  %.1f m    伤害 %d    扣血 %d"), ZoneName, H.Distance * .01, Damage, Loss);
 				Practice->HitUntil = GetWorld()->GetTimeSeconds() + 2.5;
 			}
 			Hit = .15f;
@@ -832,7 +1002,7 @@ void ADepotCharacter::Tick(float Dt)
 	Super::Tick(Dt);
 	auto Match = GetWorld()->GetGameState<ADepotMatch>();
 	auto PC = Cast<APlayerController>(Controller);
-	if(!Match || !Controller || !Loadout)
+	if(!Match || !Controller)
 	{
 		return;
 	}
@@ -863,6 +1033,10 @@ void ADepotCharacter::Tick(float Dt)
 		TickRuntimeTest(*this, *PC);
 	}
 #endif
+	if(!Loadout)
+	{
+		return;
+	}
 	const bool RestartInput = PC && IsInputDown(*PC, TEXT("IA_RestartMatch"));
 	const bool RestartPressed = RestartInput && !bLastRestart;
 	bLastRestart = RestartInput;
@@ -981,7 +1155,9 @@ void ADepotCharacter::InputFrame(float Dt)
 	}
 	UpdateSpread(Dt);
 	const bool bReloadBlocksMove = SwitchPhase == EDepotSwitchPhase::None && ReloadPhase != EDepotReloadPhase::None;
-	Aim = bAimKey && ReloadPhase == EDepotReloadPhase::None && SwitchPhase == EDepotSwitchPhase::None;
+	Aim = bAimKey && HasWeapon() && ReloadPhase == EDepotReloadPhase::None && SwitchPhase == EDepotSwitchPhase::None;
+	bHoldingBreath = bSprintKey && Aim && HasWeapon() && !bBreathExhausted && Breath > 0;
+	UpdateBreath(Dt);
 	const bool Scoped = Aim && WeaponComp->Stats.IsScoped();
 	if(Scoped)
 	{
@@ -1002,7 +1178,9 @@ void ADepotCharacter::InputFrame(float Dt)
 	PC->SetControlRotation(R);
 	bool Fire = bFire;
 	bool Sprint = bSprintKey && !Aim && !Fire && SprintToFire <= 0.f && !bSprintShotPending && !bReloadBlocksMove;
-	Move->MaxWalkSpeed = Sprint ? SprintSpeed : Aim ? WeaponComp->Stats.AimSpeed : WeaponComp->Stats.Speed;
+	const float DefaultSpeed = GetClass()->GetDefaultObject<ADepotCharacter>()->GetCharacterMovement()->MaxWalkSpeed;
+	const float WalkSpeed = HasWeapon() ? WeaponComp->Stats.Speed : DefaultSpeed;
+	Move->MaxWalkSpeed = Sprint ? SprintSpeed : Aim ? (HasWeapon() ? WeaponComp->Stats.AimSpeed : WalkSpeed) : WalkSpeed;
 	if(bCrouchPressed)
 	{
 		StartSlide();
@@ -1067,7 +1245,7 @@ void ADepotCharacter::InputFrame(float Dt)
 	UpdateLowReady(Sight, Dt);
 	const bool bFullyAimed = IsFullyAimed();
 	const bool bSprintReady = SprintToFire <= 0.f;
-	bool Trigger = WeaponComp->Stats.Marksman ? bFirePressed : Fire;
+	bool Trigger = HasWeapon() && (WeaponComp->Stats.Marksman ? bFirePressed : Fire);
 	if(!bSprintReady || ReloadPhase != EDepotReloadPhase::None || SwitchPhase != EDepotSwitchPhase::None)
 	{
 		Trigger = false;

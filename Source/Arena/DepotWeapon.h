@@ -20,6 +20,7 @@ public:
 public:
 	FString Id;
 	FString Name;
+	FString Instance;
 	bool Marksman = false;
 	TSet<FName> EquippedParts;
 	TSet<FName> Parts;
@@ -32,6 +33,7 @@ public:
 	double AIInterval = 0, Spread = 0;
 	double HipSpreadBase = 0, HipSpreadPerShot = 0, HipSpreadMax = 0;
 	double HipSpreadRecoveryDelay = 0, HipSpreadRecoverySpeed = 0;
+	double BreathTime = 20;
 };
 
 struct FDepotBalance
@@ -47,6 +49,31 @@ public:
 	int32 MaxHealth = 0;
 	double HipSpreadStanding = 1, HipSpreadMoving = 1.25, HipSpreadCrouchStill = .8;
 	double HipSpreadCrouchMoving = 1, HipSpreadSlide = 1.5, HipSpreadAir = 2;
+};
+
+struct FDepotEquipmentSlot
+{
+public:
+	bool IsValid() const
+	{
+		return !Stats.Id.IsEmpty();
+	}
+
+public:
+	FDepotStats Stats;
+};
+
+struct FDepotEquipment
+{
+public:
+	bool Read(const FString& Path);
+	bool IsEmpty() const;
+	int32 FirstSlot() const;
+	const FDepotStats* Find(int32 Slot) const;
+	const FDepotStats* FindByInstance(const FString& Instance) const;
+
+public:
+	FDepotEquipmentSlot Slots[2];
 };
 
 struct FDepotCadence
@@ -76,6 +103,7 @@ class UDepotWeapon : public UActorComponent
 	GENERATED_BODY()
 public:
 	void Configure(const FDepotBalance& Balance, bool AI);
+	void ConfigureStats(const FDepotStats* Entry);
 
 public:
 	int32 Slot = INDEX_NONE;

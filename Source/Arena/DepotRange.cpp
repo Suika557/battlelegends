@@ -28,7 +28,7 @@ void ADepotRange::StartPlay()
 		return;
 	}
 	auto Human = Cast<ADepotCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
-	if(!ensure(Human && Human->Loadout))
+	if(!ensure(Human))
 	{
 		return;
 	}
@@ -81,13 +81,12 @@ void ADepotRange::StartPlay()
 		}
 	}
 	Fighters.Add(Human);
-	Human->WeaponComp->Slot = 0;
 	if(auto Home = ChoosePlayerStart(Human->GetController()))
 	{
 		SafeLine = Home->GetActorLocation().X + 300;
 	}
 	Respawn(Human);
-	UE_LOG(LogTemp, Display, TEXT("Range ready: %d buttons, %d stations, %d weapons"), Buttons.Num(), Stations.Num(), Weapons.Num());
+	UE_LOG(LogTemp, Display, TEXT("Range ready: %d buttons, %d stations"), Buttons.Num(), Stations.Num());
 }
 
 bool ADepotRange::IsSafe(const ADepotCharacter& Player) const
@@ -104,6 +103,7 @@ void ADepotRange::Respawn(ADepotCharacter* Fighter)
 	if(auto Home = ChoosePlayerStart(Fighter->GetController()))
 	{
 		Fighter->Deploy(Home->GetActorTransform());
+		Selected = Fighter->WeaponComp->Slot;
 	}
 }
 
@@ -282,21 +282,28 @@ void ADepotRange::ControlBot(ADepotAI& Brain, ADepotCharacter& Bot, ADepotCharac
 
 void ADepotRange::Equip(ADepotCharacter& Player, int32 Index)
 {
-	if(Player.IsSwitching() || Selected == Index || !Balance.Range.IsValidIndex(Index))
+	if(Player.IsSwitching())
 	{
 		return;
 	}
-	Selected = Index;
-	HitUntil = 0;
-	Player.BeginSwitch(Index);
+	const int32 Target = ResolvePlayerSlot(Index);
+	if(Target == INDEX_NONE || Target == Player.WeaponComp->Slot)
+	{
+		return;
+	}
+	if(Player.BeginSwitch(Target))
+	{
+		Selected = Target;
+		HitUntil = 0;
+	}
 }
 
 void ADepotRange::HandleInput(ADepotCharacter& Player, const FHitResult& Hit, bool bSelect1, bool bSelect2, bool bSelect3, bool bInteract)
 {
 	Inspected = Cast<ADepotCharacter>(Hit.GetActor());
 	InspectedMeters = Hit.Distance * .01;
-	const bool Select[] = {bSelect1, bSelect2, bSelect3};
-	for(int32 I = 0; I < 3; I++)
+	const bool Select[] = {bSelect1, bSelect2};
+	for(int32 I = 0; I < 2; I++)
 	{
 		if(Select[I])
 		{

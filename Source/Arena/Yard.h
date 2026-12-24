@@ -53,16 +53,24 @@ class AYardMode : public AGameModeBase
 	GENERATED_BODY()
 public:
 	AYardMode();
-	bool ReadBalance();
-#if WITH_EDITOR
-	bool ReadBalanceFromPath(const FString& Path);
-#endif
 	bool IsBalanceFatal() const
 	{
 		return bBalanceFatal;
 	}
 	virtual void InitGame(const FString& Map, const FString& Options, FString& Error) override;
 	UDepotLoadout* ResolveLoadout(const FDepotStats& Stats) const;
+	UDepotLoadout* ResolveUnarmedLoadout() const;
+	const FDepotStats* FindPlayerStats(int32 Slot) const;
+	const FDepotStats* FindPlayerStatsByInstance(const FString& Instance) const;
+	int32 ResolvePlayerSlot(int32 Requested) const;
+	virtual bool AllowsUnarmed() const
+	{
+		return false;
+	}
+	bool IsMatchEntryBlocked() const
+	{
+		return !AllowsUnarmed() && PlayerEquipment.IsEmpty();
+	}
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual void StartPlay() override;
 	virtual void Eliminate(ADepotCharacter* Victim, ADepotCharacter* Killer);
@@ -71,7 +79,9 @@ public:
 	ADepotStart* PickStart(int32 Team, bool Advance);
 
 public:
+	// Studio balance drives AI bots and shared rules; player weapon stats come from PlayerEquipment.
 	FDepotBalance Balance;
+	FDepotEquipment PlayerEquipment;
 	FString BalanceNotice;
 	double BalanceNoticeUntil = 0;
 	UPROPERTY(EditDefaultsOnly, Category = "Rules", meta = (ClampMin = 1, ClampMax = 16)) int32 TeamSize = 5;
@@ -84,8 +94,9 @@ public:
 private:
 	FString FactoryBalancePath() const;
 	FString PersonalBalancePath() const;
-	bool ReadBalanceFile(const FString& Path);
+	FString PlayerEquipmentPath() const;
 	void LoadStartupBalance();
+	void LoadPlayerEquipment();
 
 private:
 	bool bBalanceFatal = false;

@@ -49,6 +49,7 @@ void AYardMode::InitGame(const FString& Map, const FString& Options, FString& Er
 {
 	Super::InitGame(Map, Options, Error);
 	LoadStartupBalance();
+	LoadPlayerEquipment();
 }
 
 void AYardMode::LoadStartupBalance()
@@ -80,35 +81,51 @@ void AYardMode::LoadStartupBalance()
 	UE_LOG(LogTemp, Display, TEXT("Balance loaded %d weapons"), Balance.Weapons.Num());
 }
 
-bool AYardMode::ReadBalance()
+UDepotLoadout* AYardMode::ResolveUnarmedLoadout() const
 {
-	return ReadBalanceFile(PersonalBalancePath());
+	if(!LoadoutCatalog)
+	{
+		return nullptr;
+	}
+	if(auto Standard = LoadoutCatalog->Loadouts.FindRef(TEXT("standardRifle")))
+	{
+		return Standard;
+	}
+	for(auto& Pair : LoadoutCatalog->Loadouts)
+	{
+		if(Pair.Value)
+		{
+			return Pair.Value;
+		}
+	}
+	return nullptr;
 }
 
-#if WITH_EDITOR
-bool AYardMode::ReadBalanceFromPath(const FString& Path)
+const FDepotStats* AYardMode::FindPlayerStats(int32 Slot) const
 {
-	return ReadBalanceFile(Path);
+	return Slot >= 0 && Slot < 2 ? PlayerEquipment.Find(Slot) : nullptr;
 }
-#endif
 
-bool AYardMode::ReadBalanceFile(const FString& Path)
+const FDepotStats* AYardMode::FindPlayerStatsByInstance(const FString& Instance) const
 {
-	if(bBalanceFatal)
+	return PlayerEquipment.FindByInstance(Instance);
+}
+
+int32 AYardMode::ResolvePlayerSlot(int32 Requested) const
+{
+	if(Requested < 0 || Requested > 1)
 	{
-		return false;
+		return INDEX_NONE;
 	}
-	if(!FPaths::FileExists(Path))
+	for(int32 Offset = 0; Offset < 2; ++Offset)
 	{
-		return false;
+		const int32 Slot = (Requested + Offset) % 2;
+		if(FindPlayerStats(Slot))
+		{
+			return Slot;
+		}
 	}
-	if(!Balance.Read(Path))
-	{
-		UE_LOG(LogTemp, Warning, TEXT("Balance rejected %s, keeping current configuration"), *Path);
-		return false;
-	}
-	UE_LOG(LogTemp, Display, TEXT("Balance loaded %d weapons"), Balance.Weapons.Num());
-	return true;
+	return INDEX_NONE;
 }
 
 FString AYardMode::FactoryBalancePath() const
@@ -140,6 +157,63 @@ FString AYardMode::PersonalBalancePath() const
 	}
 #endif
 	return Path;
+}
+
+FString AYardMode::PlayerEquipmentPath() const
+{
+	FString Path = FPaths::ProjectSavedDir() / TEXT("Player/equipment.json");
+#if WITH_EDITOR
+	const TCHAR* Cmd = FCommandLine::Get();
+	if(FParse::Param(Cmd, TEXT("StudioTest")))
+	{
+		Path = FPaths::ProjectSavedDir() / TEXT("StudioTest/equipment.json");
+	}
+	for(auto Test : {TEXT("StudioTest"), TEXT("RangeTest"), TEXT("DepotTest"), TEXT("RuntimeTest")})
+	{
+		if(!FParse::Param(Cmd, Test))
+		{
+			continue;
+		}
+		const FString Fixture = FPaths::ProjectDir() / TEXT("Source/Arena/TestFixtures") / (FString(Test) + TEXT(".json"));
+		if(FString(Test) == TEXT("StudioTest"))
+		{
+			if(!FPaths::FileExists(Path) && FPaths::FileExists(Fixture))
+			{
+				Path = Fixture;
+			}
+		}
+		else if(FPaths::FileExists(Fixture))
+		{
+			Path = Fixture;
+		}
+		break;
+	}
+	FString Override;
+	if(FParse::Value(Cmd, TEXT("PlayerEquipment="), Override))
+	{
+		Path = FPaths::ConvertRelativePathToFull(Override);
+	}
+#endif
+	return Path;
+}
+
+void AYardMode::LoadPlayerEquipment()
+{
+	PlayerEquipment = {};
+	const FString Path = PlayerEquipmentPath();
+	if(!FPaths::FileExists(Path))
+	{
+		UE_LOG(LogTemp, Display, TEXT("Player equipment missing %s, using empty equipment"), *Path);
+		return;
+	}
+	if(!PlayerEquipment.Read(Path))
+	{
+		PlayerEquipment = {};
+		UE_LOG(LogTemp, Warning, TEXT("Player equipment rejected %s, using empty equipment"), *Path);
+		return;
+	}
+	UE_LOG(LogTemp, Display, TEXT("Player equipment loaded %s: slot1=%s slot2=%s"), *Path, *PlayerEquipment.Slots[0].Stats.Instance,
+		   *PlayerEquipment.Slots[1].Stats.Instance);
 }
 
 ADepotStart* AYardMode::PickStart(int32 Team, bool Advance)
@@ -205,9 +279,14 @@ void AYardMode::StartPlay()
 		UE_LOG(LogTemp, Error, TEXT("Depot stopped because the default weapon balance is invalid"));
 		return;
 	}
+	if(IsMatchEntryBlocked())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Depot blocked because both player primary slots are empty"));
+		return;
+	}
 	Match->Goal = FMath::Max(1, KillLimit);
 	auto Human = Cast<ADepotCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
-	if(!Human || !Human->Loadout || !PickStart(0, false) || !PickStart(1, false))
+	if(!Human || !PickStart(0, false) || !PickStart(1, false))
 	{
 		UE_LOG(LogTemp, Error, TEXT("Depot needs a configured player and both teams' DepotStart actors"));
 		return;

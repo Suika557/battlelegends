@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "primary": [
+    {
+      "instance": "studio-std-1",
+      "weapon": "standard",
+      "name": "标准步枪",
+      "equipped": [
+        "muzzle-comp"
+      ],
+      "visuals": [],
+      "stats": {
+        "damage": 45,
+        "head": 60,
+        "mag": 35,
+        "reserve": 90,
+        "interval": 0.068182,
+        "reload": 1.65,
+        "ads": 0.21,
+        "runToFireDelay": 0.12,
+        "kick": 0.383,
+        "aimKick": 0.238,
+        "yaw": 0.06,
+        "speed": 380,
+        "aimSpeed": 225,
+        "aiInterval": 0.32,
+        "spread": 2.2,
+        "falloffFirst": 10,
+        "falloffSecond": 30,
+        "retentionNear": 100,
+        "retentionMid": 90,
+        "retentionFar": 50,
+        "hipSpreadBase": 2,
+        "hipSpreadPerShot": 0.2,
+        "hipSpreadMax": 5,
+        "hipSpreadRecoveryDelay": 0.15,
+        "hipSpreadRecoverySpeed": 12
+      }
+    },
+    {
+      "instance": "studio-sks-1",
+      "weapon": "sks",
+      "name": "SKS 射手步枪",
+      "equipped": [
+        "body-advanced-sks",
+        "barrel-long-sks",
+        "optic-37",
+        "grip-vertical",
+        "stock-tactical",
+        "muzzle-flash"
+      ],
+      "visuals": [
+        "Advanced",
+        "Long",
+        "Zoom37",
+        "Vertical",
+        "Tactical",
+        "Flash"
+      ],
+      "stats": {
+        "damage": 48,
+        "head": 96,
+        "mag": 20,
+        "reserve": 60,
+        "interval": 0.12,
+        "reload": 2.82,
+        "ads": 0.3528,
+        "runToFireDelay": 0.198,
+        "kick": 0.88,
+        "aimKick": 0.175,
+        "yaw": 0.04,
+        "speed": 350,
+        "aimSpeed": 165.5,
+        "aiInterval": 0.6,
+        "spread": 1.421,
+        "falloffFirst": 55,
+        "falloffSecond": 75,
+        "retentionNear": 100,
+        "retentionMid": 90,
+        "retentionFar": 80,
+        "hipSpreadBase": 3,
+        "hipSpreadPerShot": 0.4,
+        "hipSpreadMax": 7,
+        "hipSpreadRecoveryDelay": 0.2,
+        "hipSpreadRecoverySpeed": 8
+      }
+    }
+  ]
+}
