@@ -8,6 +8,10 @@
 class UCameraComponent;
 class UAnimSequence;
 class USkeletalMesh;
+class APlayerController;
+class UInputAction;
+class UInputComponent;
+class UInputMappingContext;
 
 // Shared art library. Mesh pivots are in the hand socket's rifle space (+Y forward).
 UCLASS(BlueprintType)
@@ -68,6 +72,7 @@ class ADepotCharacter : public ACharacter {
 public:
     ADepotCharacter(const FObjectInitializer& ObjectInitializer);
     virtual void Tick(float Dt) override;
+    virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
     void Deploy(const FTransform& Spawn);
     FVector ChestPoint() const;
     void FireAI(FVector Start,FVector Direction);
@@ -81,6 +86,7 @@ public:
     void EquipRifle(UDepotLoadout* NewGun);
     int32 Team() const;
     UPROPERTY(EditDefaultsOnly,BlueprintReadOnly,Category="Depot") TObjectPtr<UDepotLoadout> Loadout;
+    UPROPERTY(EditDefaultsOnly,Category="Input") TObjectPtr<UInputMappingContext> InputContext;
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Depot") TObjectPtr<UCameraComponent> Eyes;
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Depot") TObjectPtr<USkeletalMeshComponent> Arms;
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Depot") TObjectPtr<USkeletalMeshComponent> FirstGun;
@@ -116,9 +122,24 @@ private:
     TWeakObjectPtr<UStaticMeshComponent> ScopeFront;
     void MountSight(USkeletalMeshComponent* Gun);
     void AlignViewModel();
+    const UInputAction* FindInputAction(const TCHAR* Name) const;
+    bool IsInputDown(APlayerController& PC,const TCHAR* Name) const;
+    FVector2D InputAxis2D(APlayerController& PC,const TCHAR* Name) const;
+    float InputAxis1D(APlayerController& PC,const TCHAR* Name) const;
     FTransform SightPose=FTransform::Identity;
     FTransform ReloadPose=FTransform::Identity;
     float AimTime=0,ReloadBlend=0;
+    bool bLastFire=false;
+    bool bLastCrouchSlide=false;
+    bool bLastJump=false;
+    bool bLastReload=false;
+    bool bLastRestart=false;
+    bool bLastReloadConfig=false;
+    bool bLastInteract=false;
+    bool bLastSelect1=false;
+    bool bLastSelect2=false;
+    bool bLastSelect3=false;
+    bool bLastScopeZoom=false;
     void ReloadWeapon();
     void ResumeWalking();
 };

@@ -10,6 +10,12 @@
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "DrawDebugHelpers.h"
+#include "EnhancedInputSubsystems.h"
+#include "EnhancedPlayerInput.h"
+#include "InputAction.h"
+#include "InputActionValue.h"
+#include "InputMappingContext.h"
+#include "Engine/LocalPlayer.h"
 
 ADepotCharacter::ADepotCharacter(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer.SetDefaultSubobjectClass<UDepotBodyMesh>(ACharacter::MeshComponentName)){
@@ -45,6 +51,43 @@ ADepotCharacter::ADepotCharacter(const FObjectInitializer& ObjectInitializer)
 int32 ADepotCharacter::Team() const {
     auto Stats=GetPlayerState<ADepotScore>();
     return Stats?Stats->Team:0;
+}
+
+void ADepotCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent){
+    Super::SetupPlayerInputComponent(PlayerInputComponent);
+    auto PC=Cast<APlayerController>(Controller);
+    if(!PC || !InputContext) return;
+    if(auto Subsystem=ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer())){
+        if(!Subsystem->HasMappingContext(InputContext)) Subsystem->AddMappingContext(InputContext,0);
+    }
+}
+
+const UInputAction* ADepotCharacter::FindInputAction(const TCHAR* Name) const {
+    if(!InputContext) return nullptr;
+    for(const FEnhancedActionKeyMapping& Mapping:InputContext->GetMappings()){
+        if(Mapping.Action && Mapping.Action->GetName()==Name){
+            return Mapping.Action;
+        }
+    }
+    return nullptr;
+}
+
+bool ADepotCharacter::IsInputDown(APlayerController& PC,const TCHAR* Name) const {
+    auto Input=Cast<UEnhancedPlayerInput>(PC.PlayerInput);
+    auto Action=FindInputAction(Name);
+    return Input && Action && Input->GetActionValue(Action).Get<bool>();
+}
+
+FVector2D ADepotCharacter::InputAxis2D(APlayerController& PC,const TCHAR* Name) const {
+    auto Input=Cast<UEnhancedPlayerInput>(PC.PlayerInput);
+    auto Action=FindInputAction(Name);
+    return Input && Action?Input->GetActionValue(Action).Get<FVector2D>():FVector2D::ZeroVector;
+}
+
+float ADepotCharacter::InputAxis1D(APlayerController& PC,const TCHAR* Name) const {
+    auto Input=Cast<UEnhancedPlayerInput>(PC.PlayerInput);
+    auto Action=FindInputAction(Name);
+    return Input && Action?Input->GetActionValue(Action).Get<float>():0.f;
 }
 
 void ADepotCharacter::Deploy(const FTransform& Spawn){
@@ -224,9 +267,11 @@ void ADepotCharacter::Tick(float Dt){
         TickDepotTest(*this,*PC,Match->Finished());
     }
 #endif
+    const bool RestartInput=PC && IsInputDown(*PC,TEXT("IA_RestartMatch"));
+    const bool RestartPressed=RestartInput && !bLastRestart;
+    bLastRestart=RestartInput;
     if(Match->Finished()){
-        if(PC && PC->WasInputKeyJustPressed(EKeys::Enter))
-            UGameplayStatics::OpenLevel(this,FName(*UGameplayStatics::GetCurrentLevelName(this)));
+        if(RestartPressed) UGameplayStatics::OpenLevel(this,FName(*UGameplayStatics::GetCurrentLevelName(this)));
         return;
     }
     if(!HP){Wait=FMath::Max(0.f,Wait-Dt);return;}
@@ -264,42 +309,74 @@ void ADepotCharacter::ResumeWalking(){
 void ADepotCharacter::InputFrame(float Dt){
     auto PC=CastChecked<APlayerController>(Controller);
     auto Move=GetCharacterMovement();
-    float X,Y;
-    PC->GetInputMouseDelta(X,Y);
-    Aim=PC->IsInputKeyDown(EKeys::RightMouseButton) && Reload<=0;
+    const FVector2D Look=InputAxis2D(*PC,TEXT("IA_Look"));
+    const FVector2D MoveAxis=InputAxis2D(*PC,TEXT("IA_Move"));
+    const bool bFire=IsInputDown(*PC,TEXT("IA_Fire"));
+    const bool bAimKey=IsInputDown(*PC,TEXT("IA_Aim"));
+    const bool bSprintKey=IsInputDown(*PC,TEXT("IA_Sprint"));
+    const bool bCrouchSlideKey=IsInputDown(*PC,TEXT("IA_CrouchSlide"));
+    const bool bJumpKey=IsInputDown(*PC,TEXT("IA_Jump"));
+    const bool bReloadKey=IsInputDown(*PC,TEXT("IA_Reload"));
+    const bool bFirePressed=bFire && !bLastFire;
+    const bool bCrouchPressed=bCrouchSlideKey && !bLastCrouchSlide;
+    const bool bJumpPressed=bJumpKey && !bLastJump;
+    const bool bReloadPressed=bReloadKey && !bLastReload;
+    bLastFire=bFire;
+    bLastCrouchSlide=bCrouchSlideKey;
+    bLastJump=bJumpKey;
+    bLastReload=bReloadKey;
+    Aim=bAimKey && Reload<=0;
     const bool Scoped=Aim && Weapon->Stats.Scoped();
     if(Scoped){
-        const int Steps=int(PC->WasInputKeyJustPressed(EKeys::MouseScrollUp))-int(PC->WasInputKeyJustPressed(EKeys::MouseScrollDown));
+        const float ZoomAxis=InputAxis1D(*PC,TEXT("IA_ScopeZoom"));
+        const bool bZoomKey=FMath::Abs(ZoomAxis)>.5f;
+        const int Steps=!bLastScopeZoom && bZoomKey?(ZoomAxis>0.f?1:-1):0;
+        bLastScopeZoom=bZoomKey;
         ScopePower=FMath::Clamp(ScopePower+Steps,3,7);
-    }
+    }else bLastScopeZoom=false;
     float Sens=Scoped?.16f/ScopePower:Aim?.105f:.16f;
     auto R=PC->GetControlRotation();
-    R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+Y*Sens,-85.,85.);
-    R.Yaw+=X*Sens;
+    R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+Look.Y*Sens,-85.,85.);
+    R.Yaw+=Look.X*Sens;
     PC->SetControlRotation(R);
-    bool Fire=PC->IsInputKeyDown(EKeys::LeftMouseButton);
-    bool Sprint=PC->IsInputKeyDown(EKeys::LeftShift)&&!Aim&&!Fire;
+    bool Fire=bFire;
+    bool Sprint=bSprintKey&&!Aim&&!Fire;
     Move->MaxWalkSpeed=Sprint?SprintSpeed:Aim?Weapon->Stats.AimSpeed:Weapon->Stats.Speed;
-    if(PC->WasInputKeyJustPressed(EKeys::LeftControl)) StartSlide();
+    if(bCrouchPressed) StartSlide();
     if(Slide>0){
         Slide-=Dt;
         if(Slide<=0 || !Move->IsMovingOnGround()) ResumeWalking();
         else Move->Velocity=SlideDir*FMath::Lerp(325.f,SlideSpeed,Slide/SlideDuration);
     }
     if(Slide<=0){
-        if(PC->IsInputKeyDown(EKeys::LeftControl)) Crouch(); else UnCrouch();
-        AddMovementInput(GetActorForwardVector(),PC->IsInputKeyDown(EKeys::W)-PC->IsInputKeyDown(EKeys::S));
-        AddMovementInput(GetActorRightVector(),PC->IsInputKeyDown(EKeys::D)-PC->IsInputKeyDown(EKeys::A));
-        if(PC->WasInputKeyJustPressed(EKeys::SpaceBar)) Jump();
+        if(bCrouchSlideKey) Crouch(); else UnCrouch();
+        AddMovementInput(GetActorForwardVector(),MoveAxis.Y);
+        AddMovementInput(GetActorRightVector(),MoveAxis.X);
+        if(bJumpPressed) Jump();
     }
-    if(PC->WasInputKeyJustPressed(EKeys::R)) ReloadWeapon();
+    if(bReloadPressed) ReloadWeapon();
     // The visible reticle selects a single hit before recoil. Pose never feeds back into aiming.
     const FHitResult Sight=CrosshairTrace(*PC);
+    const bool bReloadConfigKey=IsInputDown(*PC,TEXT("IA_ReloadConfig"));
+    const bool bInteractKey=IsInputDown(*PC,TEXT("IA_Interact"));
+    const bool bSelect1Key=IsInputDown(*PC,TEXT("IA_SelectWeapon1"));
+    const bool bSelect2Key=IsInputDown(*PC,TEXT("IA_SelectWeapon2"));
+    const bool bSelect3Key=IsInputDown(*PC,TEXT("IA_SelectWeapon3"));
+    const bool bReloadConfigPressed=bReloadConfigKey && !bLastReloadConfig;
+    const bool bInteractPressed=bInteractKey && !bLastInteract;
+    const bool bSelect1Pressed=bSelect1Key && !bLastSelect1;
+    const bool bSelect2Pressed=bSelect2Key && !bLastSelect2;
+    const bool bSelect3Pressed=bSelect3Key && !bLastSelect3;
+    bLastReloadConfig=bReloadConfigKey;
+    bLastInteract=bInteractKey;
+    bLastSelect1=bSelect1Key;
+    bLastSelect2=bSelect2Key;
+    bLastSelect3=bSelect3Key;
     if(auto Practice=GetWorld()->GetAuthGameMode<ADepotRange>())
-        Practice->HandleInput(*PC,*this,Sight);
+        Practice->HandleInput(*this,Sight,bReloadConfigPressed,bSelect1Pressed,bSelect2Pressed,bSelect3Pressed,bInteractPressed);
     UpdateLowReady(Sight,Dt);
     // The marksman action requires a fresh press, including after a reload.
-    const bool Trigger=Weapon->Stats.Marksman?PC->WasInputKeyJustPressed(EKeys::LeftMouseButton):Fire;
+    const bool Trigger=Weapon->Stats.Marksman?bFirePressed:Fire;
     if(!Trigger || Reload>0){
         Weapon->Clock.Left=FMath::Max(0.,Weapon->Clock.Left);
         return;

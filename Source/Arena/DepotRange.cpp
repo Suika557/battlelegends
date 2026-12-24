@@ -140,8 +140,8 @@ void ADepotRange::Equip(ADepotCharacter& Player,int32 Index){
     Player.ConfigureWeapon();
 }
 
-void ADepotRange::HandleInput(APlayerController& PC,ADepotCharacter& Player,const FHitResult& Hit){
-    if(PC.WasInputKeyJustPressed(EKeys::F6)){
+void ADepotRange::HandleInput(ADepotCharacter& Player,const FHitResult& Hit,bool bReloadConfig,bool bSelect1,bool bSelect2,bool bSelect3,bool bInteract){
+    if(bReloadConfig){
         if(ReadBalance()){
             for(auto Fighter:Fighters) if(IsValid(Fighter)) Fighter->ConfigureWeapon();
             HitUntil=0;
@@ -151,8 +151,8 @@ void ADepotRange::HandleInput(APlayerController& PC,ADepotCharacter& Player,cons
     }
     Inspected=Cast<ADepotCharacter>(Hit.GetActor());
     InspectedMeters=Hit.Distance*.01;
-    const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three};
-    for(int32 I=0;I<3;I++) if(PC.WasInputKeyJustPressed(Keys[I])) Equip(Player,I);
+    const bool Select[]={bSelect1,bSelect2,bSelect3};
+    for(int32 I=0;I<3;I++) if(Select[I]) Equip(Player,I);
     Focus=nullptr;
     const FVector Eye=Hit.TraceStart;
     const FVector Forward=(Hit.TraceEnd-Eye).GetSafeNormal();
@@ -167,7 +167,7 @@ void ADepotRange::HandleInput(APlayerController& PC,ADepotCharacter& Player,cons
             Focus=Button;
         }
     }
-    if(Focus && PC.WasInputKeyJustPressed(EKeys::E)) Activate(Focus);
+    if(Focus && bInteract) Activate(Focus);
     for(auto Button:Buttons){
         const bool Show=Button->Nearby(Eye) && !Player.Aim && !Inspected.IsValid();
         Button->UpdateCaption(Eye,Show,Button==Focus,Enabled(*Button));

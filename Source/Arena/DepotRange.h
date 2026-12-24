@@ -38,7 +38,7 @@ public:
     virtual void StartPlay() override;
     virtual void Eliminate(ADepotCharacter* Victim,ADepotCharacter* Killer) override;
     virtual void Respawn(ADepotCharacter* Fighter) override;
-    void HandleInput(APlayerController& PC,ADepotCharacter& Player,const FHitResult& Hit);
+    void HandleInput(ADepotCharacter& Player,const FHitResult& Hit,bool bReloadConfig,bool bSelect1,bool bSelect2,bool bSelect3,bool bInteract);
     void ControlBot(ADepotAI& Brain,ADepotCharacter& Bot,ADepotCharacter* Target);
     bool Enabled(const ARangeButton& Button) const;
     int32 Alive(int32 Team) const;
