@@ -2316,3 +2316,729 @@ dialog.modal::backdrop {
         grid-template-columns: 1fr;
     }
 }
+
+/* ---------- Gunsmith section tabs and plan preview page ---------- */
+
+.gunsmith-sections {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 2px 0 14px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+}
+
+.gunsmith-sections button {
+    min-height: 32px;
+    padding: 5px 16px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted);
+}
+
+.gunsmith-sections button.active {
+    border-color: #4f4a8c;
+    background: linear-gradient(180deg, #34305f, #27264a);
+    color: #fff;
+    box-shadow: 0 3px 12px #0005;
+}
+
+.gun-save-button {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    z-index: 6;
+    min-height: 36px;
+    padding: 6px 18px;
+    border-color: #3f7b66;
+    background: linear-gradient(180deg, #236c55, #1b5543);
+    color: #edfff7;
+    font-weight: 700;
+}
+
+.gun-save-button:hover:not(:disabled) {
+    border-color: #65b99a;
+    background: linear-gradient(180deg, #2a7e63, #21674f);
+    color: #fff;
+}
+
+.plan-page {
+    display: grid;
+    grid-template-columns: 220px minmax(320px, 410px) minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+}
+
+.plan-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--panel);
+}
+
+.plan-list-title {
+    margin-bottom: 2px;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .4px;
+}
+
+.plan-list-subtitle {
+    margin-top: 7px;
+    color: var(--dim);
+    font-size: 11px;
+    letter-spacing: .4px;
+}
+
+.plan-list-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 40px;
+    padding: 7px 11px;
+    text-align: left;
+    white-space: normal;
+}
+
+.plan-list-item.active {
+    border-color: #d5d2ff;
+    background: linear-gradient(180deg, #33315f, #26264a);
+    box-shadow: 0 0 0 1px #8b76ff66;
+    color: #fff;
+}
+
+.plan-list-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.plan-list-active {
+    flex: none;
+    align-self: center;
+    color: var(--green);
+    font-size: 10px;
+}
+
+.plan-attributes {
+    min-width: 0;
+}
+
+.plan-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 520px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background:
+        radial-gradient(680px 300px at 50% 40%, #252a52 0%, transparent 70%),
+        linear-gradient(180deg, #191d31, #121522);
+    overflow: hidden;
+}
+
+.plan-stage-caption {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    align-items: center;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.plan-stage-caption b {
+    color: var(--ink);
+    font-size: 15px;
+}
+
+.plan-gun {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    width: 100%;
+    min-height: 300px;
+    padding: 18px 2%;
+}
+
+.plan-gun svg {
+    display: block;
+    width: 100%;
+    max-height: 360px;
+    filter: drop-shadow(0 18px 14px #000b);
+}
+
+.plan-gun img {
+    display: block;
+    width: 100%;
+    max-height: 340px;
+    object-fit: contain;
+}
+
+.plan-bottom-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    flex-wrap: wrap;
+    margin-top: auto;
+}
+
+button.plan-save-button {
+    min-width: 140px;
+    border-color: #3f7b66;
+    background: linear-gradient(180deg, #236c55, #1b5543);
+    box-shadow: 0 4px 14px #1b554333;
+}
+
+button.plan-save-button:hover:not(:disabled) {
+    border-color: #65b99a;
+    background: linear-gradient(180deg, #2a7e63, #21674f);
+    color: #fff;
+}
+
+.plan-preview-art {
+    display: grid;
+    place-items: center;
+    width: 100%;
+}
+
+.plan-preview-art svg {
+    display: block;
+    width: 100%;
+    max-height: 150px;
+    filter: drop-shadow(0 9px 8px #0009);
+}
+
+.plan-preview-art img {
+    display: block;
+    width: 100%;
+    max-height: 140px;
+    object-fit: contain;
+}
+
+/* ---------- Save plan / plan management modals ---------- */
+
+dialog.modal.plan-save {
+    width: min(1080px, 96vw);
+    overflow: auto;
+}
+
+dialog.modal.plan-manage {
+    width: min(920px, 96vw);
+}
+
+dialog.modal.weapon-detail {
+    width: min(620px, 96vw);
+}
+
+.save-plan-card {
+    position: relative;
+}
+
+.save-plan-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 2;
+    width: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: 21px;
+}
+
+.save-plan-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 26px 36px 6px;
+}
+
+.save-plan-name {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.save-plan-name > span:first-child {
+    flex: none;
+}
+
+.save-plan-name-input {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    max-width: 520px;
+    min-height: 44px;
+    border: 1px solid #3b4265;
+    border-radius: 8px;
+    background: #111525;
+    padding-right: 4px;
+}
+
+.save-plan-name-input:focus-within {
+    border-color: var(--violet-2);
+    box-shadow: 0 0 0 2px #8b76ff2e;
+}
+
+.save-plan-name-input input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 12px;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    font-size: 15px;
+}
+
+.save-plan-name-input input::placeholder {
+    color: var(--dim);
+}
+
+.save-plan-clear {
+    flex: none;
+    width: 34px;
+    min-height: 34px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 21px;
+    font-weight: 400;
+}
+
+.save-plan-clear:hover:not(:disabled) {
+    background: #2a304b;
+    color: #fff;
+}
+
+.save-plan-body h3 {
+    font-size: 15px;
+    color: var(--ink);
+}
+
+.save-plan-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    align-items: stretch;
+}
+
+.save-plan-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 6px;
+    min-height: 152px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #303755;
+    border-radius: 10px;
+    background: #151a2c;
+    text-align: left;
+    white-space: normal;
+    overflow: hidden;
+}
+
+.save-plan-slot:hover:not(:disabled) {
+    border-color: #6c69a0;
+    background: #1a2037;
+}
+
+.save-plan-slot.selected {
+    border-color: #f4f2ff;
+    background: #1e2440;
+    box-shadow: 0 0 0 1px #f4f2ff, 0 6px 20px #0006;
+}
+
+.save-plan-slot-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #eef0ff;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.save-plan-slot-art {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    width: 100%;
+    min-height: 86px;
+}
+
+.save-plan-slot-art .plan-preview-art {
+    width: 100%;
+}
+
+.save-plan-slot-art svg {
+    max-height: 110px;
+}
+
+.save-plan-source {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.save-plan-foot {
+    display: flex;
+    justify-content: center;
+    padding: 10px 20px 22px;
+}
+
+button.save-plan-submit {
+    min-width: 260px;
+    min-height: 42px;
+    border-color: #4fa884;
+    background: linear-gradient(180deg, #2d916c, #1f7255);
+    color: #f0fff8;
+    font-weight: 700;
+    box-shadow: 0 4px 16px #1f725566;
+}
+
+button.save-plan-submit:hover:not(:disabled) {
+    border-color: #8ce3be;
+    background: linear-gradient(180deg, #37a67c, #258062);
+    color: #fff;
+}
+
+.plan-manage-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.plan-manage-card {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #303755;
+    border-radius: 12px;
+    background: #161b2e;
+}
+
+.plan-manage-card.current {
+    border-color: #414c78;
+    background: #181f38;
+}
+
+.plan-manage-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+}
+
+.plan-manage-head b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #eef1ff;
+    font-size: 14px;
+}
+
+.plan-manage-image {
+    display: grid;
+    place-items: center;
+    min-height: 124px;
+    padding: 8px;
+    border-radius: 9px;
+    background:
+        radial-gradient(280px 120px at 50% 45%, #252a50, transparent 75%),
+        linear-gradient(#ffffff05 1px, transparent 1px),
+        #101321;
+    background-size: auto, 24px 24px, auto;
+}
+
+.plan-manage-image .plan-preview-art {
+    width: 100%;
+}
+
+.plan-manage-image .plan-preview-art svg {
+    max-height: 126px;
+}
+
+.plan-manage-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: auto;
+}
+
+.plan-manage-note {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* ---------- Warehouse weapon detail ---------- */
+
+.weapon-detail-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px 20px 22px;
+}
+
+.weapon-detail-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.weapon-detail-actions button {
+    justify-content: center;
+    min-height: 36px;
+}
+
+.weapon-detail-section-title {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .4px;
+}
+
+.weapon-part-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.weapon-part-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 7px;
+    border: 1px solid #303650;
+    border-radius: 9px;
+    background: #151a2b;
+}
+
+.weapon-part-tile.installed {
+    border-color: #3f4b78;
+    background: #1a2138;
+}
+
+.weapon-part-tile.locked {
+    opacity: .5;
+}
+
+.weapon-part-icon {
+    height: 46px;
+    margin-bottom: 2px;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.weapon-part-icon .part-swatch {
+    min-height: 46px;
+    font-size: 11px;
+}
+
+.weapon-part-icon .part-swatch.empty {
+    background: #151b2c;
+    color: var(--dim);
+    border: 1px dashed #353c59;
+}
+
+.weapon-part-slot {
+    color: var(--dim);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.weapon-part-tile b {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: #e3e8fb;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.weapon-summary-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.weapon-summary-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 4px;
+    align-items: baseline;
+}
+
+.weapon-summary-label {
+    color: #c9cfea;
+    font-size: 12px;
+}
+
+.weapon-summary-value {
+    color: #eef1ff;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.weapon-summary-track {
+    grid-column: 1 / -1;
+    height: 6px;
+    border-radius: 999px;
+    background: #242a42;
+    overflow: hidden;
+}
+
+.weapon-summary-track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #6f61e8, #a79cff);
+}
+
+.weapon-detail-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 18px;
+}
+
+.weapon-detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid #242a42;
+    font-size: 12px;
+}
+
+.weapon-detail-row span {
+    color: var(--muted);
+}
+
+.weapon-detail-row b {
+    color: #e6e9f8;
+    font-weight: 600;
+    text-align: right;
+}
+
+/* ---------- Warehouse gun context menu ---------- */
+
+.gun-menu {
+    position: fixed;
+    z-index: 400;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 184px;
+    padding: 6px;
+    border: 1px solid #434c78;
+    border-radius: 10px;
+    background: #161a2b;
+    box-shadow: 0 18px 54px #000c;
+}
+
+.gun-menu[hidden] {
+    display: none;
+}
+
+.gun-menu-item {
+    justify-content: flex-start;
+    min-height: 38px;
+    padding: 6px 12px;
+    border-color: transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: #e3e8fb;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+}
+
+.gun-menu-item:hover:not(:disabled) {
+    border-color: #3c4570;
+    background: #242b48;
+}
+
+.drop-preview {
+    pointer-events: none;
+}
+
+@media (max-width: 1180px) {
+    .plan-page {
+        grid-template-columns: 210px minmax(0, 1fr);
+    }
+
+    .plan-stage {
+        grid-column: 1 / -1;
+        min-height: 420px;
+    }
+}
+
+@media (max-width: 760px) {
+    .plan-page {
+        grid-template-columns: 1fr;
+    }
+
+    .plan-stage {
+        grid-column: auto;
+    }
+
+    .save-plan-body {
+        padding: 22px 16px 4px;
+    }
+
+    .save-plan-name {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .save-plan-name-input {
+        max-width: none;
+    }
+
+    .save-plan-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .plan-manage-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 480px) {
+    .save-plan-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .weapon-part-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .weapon-summary-grid {
+        grid-template-columns: 1fr;
+    }
+}

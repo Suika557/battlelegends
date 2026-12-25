@@ -42,9 +42,13 @@ const ui = {
     sellPage: 0,
     sellSelection: new Set(),
     historyPage: 0,
-    gunsmith: {gunId: null, slot: null, candidate: null, pending: {}, showBase: true, detailPage: 'damage'},
+    gunsmith: {
+        gunId: null, slot: null, candidate: null, pending: {}, showBase: true, detailPage: 'damage',
+        section: 'mod', planPreview: -1
+    },
     modal: null,
     drag: null,
+    gunMenu: null,
     busy: false,
     resetRequired: false,
     resetMessage: ''
@@ -178,13 +182,13 @@ function scoreBarHtml(score, baseScore, candidateScore, showBase) {
 function effectChips(part) {
     const {scores, fields} = ratings.partEffects(part);
     const all = [
-        ...scores.map(effect => ({label: effect.label, value: signed(effect.value), tier: effect.tier, good: effect.good})),
-        ...fields.map(effect => ({label: effect.label, value: signed(effect.value) + '%', tier: effect.tier, good: effect.good}))
+        ...scores.map(effect => ({label: effect.label, tier: effect.tier, good: effect.good})),
+        ...fields.map(effect => ({label: effect.label, tier: effect.tier, good: effect.good}))
     ];
     if (!all.length) {
         return '<span class="muted">无属性变化</span>';
     }
-    return all.map(effect => `<span class="effect ${effect.good ? 'good' : 'bad'}"><i class="tier">${'▮'.repeat(effect.tier)}${'▯'.repeat(3 - effect.tier)}</i>${esc(effect.label)} ${esc(effect.value)}</span>`).join('');
+    return all.map(effect => `<span class="effect ${effect.good ? 'good' : 'bad'}"><i class="tier">${'▮'.repeat(effect.tier)}${'▯'.repeat(3 - effect.tier)}</i>${esc(effect.label)}</span>`).join('');
 }
 
 function partSwatch(def) {
@@ -389,18 +393,26 @@ function sanitizeGunsmith() {
         return;
     }
     const gs = ui.gunsmith;
+    if (!['mod', 'plans'].includes(gs.section)) {
+        gs.section = 'mod';
+    }
+    if (!Number.isInteger(gs.planPreview) || gs.planPreview < -1 || gs.planPreview > 4) {
+        gs.planPreview = -1;
+    }
     const owned = ownedGuns();
     if (!gs.gunId || !owned.some(entry => entry.gun.id === gs.gunId)) {
         gs.gunId = owned[0]?.gun.id ?? null;
         gs.slot = null;
         gs.candidate = null;
         gs.pending = {};
+        gs.planPreview = -1;
     }
     const gun = itemOf(gs.gunId);
     if (!gun) {
         gs.slot = null;
         gs.candidate = null;
         gs.pending = {};
+        gs.planPreview = -1;
         return;
     }
     const rawWeapon = rawWeaponOfDefId(gun.defId);
@@ -408,6 +420,7 @@ function sanitizeGunsmith() {
         gs.slot = null;
         gs.candidate = null;
         gs.pending = {};
+        gs.planPreview = -1;
         return;
     }
     const actual = actualDefMap(gun);
@@ -436,6 +449,10 @@ function sanitizeGunsmith() {
     }
     if (!SLOT_KEYS.includes(gs.detailPage)) {
         gs.detailPage = 'damage';
+    }
+    const plans = view.profile.plans?.[rawWeapon.id];
+    if (!Array.isArray(plans) || gs.planPreview >= plans.length) {
+        gs.planPreview = -1;
     }
 }
 
@@ -493,6 +510,27 @@ function sanitizeUi() {
             if (!gun || !rawWeaponOfDefId(gun.defId)) {
                 ui.modal = null;
             }
+        } else if (ui.modal.type === 'savePlan') {
+            const gun = itemOf(ui.modal.gunId);
+            if (!gun || !rawWeaponOfDefId(gun.defId) || !Array.isArray(view.profile.plans?.[ui.modal.gunBaseId])) {
+                ui.modal = null;
+            }
+        } else if (ui.modal.type === 'planManage') {
+            const gun = itemOf(ui.modal.gunId);
+            if (!gun || !rawWeaponOfDefId(gun.defId)) {
+                ui.modal = null;
+            }
+        } else if (ui.modal.type === 'weaponDetail') {
+            const gun = itemOf(ui.modal.gunId);
+            if (!gun || gun.kind !== 'gun' || gun.location?.type !== 'warehouse' || !rawWeaponOfDefId(gun.defId)) {
+                ui.modal = null;
+            }
+        }
+    }
+    if (ui.gunMenu) {
+        const gun = itemOf(ui.gunMenu.gunId);
+        if (ui.tab !== 'inventory' || !gun || gun.kind !== 'gun' || gun.location?.type !== 'warehouse' || !definitionOf(gun.defId)) {
+            ui.gunMenu = null;
         }
     }
     sanitizeGunsmith();
@@ -503,6 +541,8 @@ function render() {
         return;
     }
     if (ui.resetRequired) {
+        ui.gunMenu = null;
+        renderGunMenu();
         renderReset();
         return;
     }
@@ -512,6 +552,7 @@ function render() {
     $('#view').innerHTML = ui.tab === 'inventory' ? renderInventory() :
         ui.tab === 'market' ? renderMarket() : renderGunsmith();
     renderModal();
+    renderGunMenu();
     if (ui.tab === 'gunsmith') {
         scheduleSlotLines();
     }
@@ -521,7 +562,7 @@ function primarySlotHtml(slotIndex) {
     const gunId = view.profile.equipment[slotIndex];
     const gun = gunId ? itemOf(gunId) : null;
     if (!gun) {
-        return `<div class="primary-slot empty"><div class="empty-line"><b>主武器 ${slotIndex + 1} · 空</b><small>点击仓库里的枪械，再选择装备到这个槽位</small></div></div>`;
+        return `<div class="primary-slot empty" data-slot="${slotIndex}"><div class="empty-line"><b>主武器 ${slotIndex + 1} · 空</b><small>拖仓库枪械到这里，或单击枪械后在菜单选择装备</small></div></div>`;
     }
     const def = definitionOf(gun.defId);
     const partDefs = installedPartItems(gun).map(item => ({item, def: definitionOf(item.defId)}));
@@ -532,7 +573,7 @@ function primarySlotHtml(slotIndex) {
     const chips = partDefs.length ? partDefs.map(entry =>
         `<span class="chip">${entry.def ? esc(entry.def.name) : '定义缺失（待处理）'}</span>`).join('') :
         '<span class="chip">原厂配置</span>';
-    return `<div class="primary-slot">
+    return `<div class="primary-slot" data-slot="${slotIndex}">
         <div class="slot-art"><img src="${esc(image)}" alt="" draggable="false"></div>
         <div class="slot-info">
             <div class="row"><span class="pill">主武器 ${slotIndex + 1}</span></div>
@@ -629,7 +670,7 @@ function renderInventory() {
         <div class="warehouse-wrap">
             <div class="warehouse" id="inventory-grid" data-page="${ui.invPage}">${warehouseGridHtml(warehouse, ui.invPage, 'inventory')}</div>
         </div>
-        <div class="drop-hint">单击枪械可装备到主武器 1 或 2；已有枪自动回仓。拖到已占区域时交换，交换要求双方都能放入对方原位置，失败标红并复原，不移动第三件。整理会重排全部分页并移除多余空页。</div>
+        <div class="drop-hint">单击枪械打开菜单（详情页 / 装备 / 出售 / 改装）；把枪拖到主武器槽可直接装备，槽内原枪连同配件回仓。把仓库配件拖到枪上可直接安装，槽位冲突时原配件自动回仓。拖到仓库已占区域时交换，要求双方都能放入对方原位置，失败标红并复原。</div>
     </section>`;
 }
 
@@ -890,12 +931,64 @@ function flashItem(itemId) {
     }
 }
 
+function primarySlotIndexAtPoint(x, y) {
+    const element = document.elementFromPoint(x, y);
+    const slot = element?.closest?.('.primary-slot[data-slot]');
+    return slot ? Number(slot.dataset.slot) : -1;
+}
+
+function warehouseGunAtPoint(x, y) {
+    const element = document.elementFromPoint(x, y);
+    const gun = element?.closest?.('.wh-item.gun[data-item-id]');
+    return gun?.dataset.itemId ?? null;
+}
+
+async function dragEquipGun(item, slot) {
+    ui.busy = true;
+    try {
+        const result = await postAction('equip', {gunId: item.id, slot});
+        toast(result.returnedGunId ? `已装备到主武器 ${slot + 1}，原枪已连同配件回仓` : `已装备到主武器 ${slot + 1}`, 'ok');
+    } catch (error) {
+        if (!error.resetRequired) {
+            toast(error.message, 'error');
+        }
+        requestAnimationFrame(() => flashItem(item.id));
+    } finally {
+        ui.busy = false;
+    }
+}
+
+async function dragInstallPart(item, gunId) {
+    const targetGun = itemOf(gunId);
+    if (!targetGun || targetGun.kind !== 'gun') {
+        toast('目标枪械已不存在', 'error');
+        return;
+    }
+    if (!rawWeaponOfDefId(targetGun.defId)) {
+        toast('目标枪械定义当前不可用', 'error');
+        return;
+    }
+    ui.busy = true;
+    try {
+        const result = await postAction('install', {gunId, defId: item.defId, partId: item.id});
+        toast(result.removedPartIds?.length ? '已安装配件，原配件已退回仓库' : '已安装配件', 'ok');
+    } catch (error) {
+        if (!error.resetRequired) {
+            toast(error.message, 'error');
+        }
+        requestAnimationFrame(() => flashItem(item.id));
+    } finally {
+        ui.busy = false;
+    }
+}
+
 async function onPointerUp(event) {
     const drag = ui.drag;
     if (!drag) {
         return;
     }
-    const target = drag.dragging ? dropTarget(event, drag) : null;
+    const dragging = drag.dragging;
+    const target = dragging ? dropTarget(event, drag) : null;
     clearTimeout(drag.edgeTimer);
     if (drag.sourceEl?.isConnected) {
         drag.sourceEl.classList.remove('dragging');
@@ -906,24 +999,50 @@ async function onPointerUp(event) {
     if (drag.ghost) {
         drag.ghost.remove();
     }
-    if (!drag.dragging) {
-        const item = itemOf(drag.itemId);
+    const item = itemOf(drag.itemId);
+    if (!dragging) {
         if (item && item.kind === 'gun' && definitionOf(item.defId)) {
-            openEquipModal(item.id);
+            closeGunMenu();
+            openGunMenu(item.id, event.clientX, event.clientY);
         }
         return;
     }
+    if (!item || ui.busy) {
+        return;
+    }
+
+    // Drop onto either primary weapon slot: guns equip (replacing the old
+    // gun with its attachments back into the warehouse), parts install into
+    // the gun currently in that slot.
+    const slotIndex = primarySlotIndexAtPoint(event.clientX, event.clientY);
+    if (slotIndex >= 0) {
+        if (item.kind === 'gun') {
+            await dragEquipGun(item, slotIndex);
+        } else if (item.kind === 'part') {
+            const equippedGunId = view.profile.equipment[slotIndex];
+            if (!equippedGunId) {
+                toast('主武器槽为空，无法安装配件', 'error');
+            } else {
+                await dragInstallPart(item, equippedGunId);
+            }
+        }
+        return;
+    }
+
+    // A part dropped directly on a gun item installs into that gun instead of
+    // swapping warehouse cells. Conflicts are resolved atomically by the API.
+    if (item.kind === 'part') {
+        const targetGunId = warehouseGunAtPoint(event.clientX, event.clientY);
+        if (targetGunId) {
+            await dragInstallPart(item, targetGunId);
+            return;
+        }
+    }
+
     if (!target) {
         return;
     }
-    const item = itemOf(drag.itemId);
-    if (!item) {
-        return;
-    }
     if (item.location.page === target.page && item.location.x === target.x && item.location.y === target.y) {
-        return;
-    }
-    if (ui.busy) {
         return;
     }
     ui.busy = true;
@@ -970,6 +1089,58 @@ function openEquipModal(gunId) {
     renderModal();
 }
 
+function closeGunMenu() {
+    ui.gunMenu = null;
+    renderGunMenu();
+}
+
+function openGunMenu(gunId, x, y) {
+    const gun = itemOf(gunId);
+    if (!gun || gun.kind !== 'gun' || gun.location?.type !== 'warehouse' || !definitionOf(gun.defId)) {
+        return;
+    }
+    ui.gunMenu = {gunId, x, y};
+    renderGunMenu();
+}
+
+function renderGunMenu() {
+    const host = $('#gun-menu');
+    if (!host) {
+        return;
+    }
+    if (!view || ui.resetRequired || !ui.gunMenu || ui.tab !== 'inventory') {
+        host.hidden = true;
+        host.innerHTML = '';
+        if (ui.gunMenu && ui.tab !== 'inventory') {
+            ui.gunMenu = null;
+        }
+        return;
+    }
+    const gun = itemOf(ui.gunMenu.gunId);
+    if (!gun || gun.kind !== 'gun' || gun.location?.type !== 'warehouse' || !definitionOf(gun.defId)) {
+        ui.gunMenu = null;
+        host.hidden = true;
+        host.innerHTML = '';
+        return;
+    }
+    const canEquip = !view.profile.equipment[0] || !view.profile.equipment[1];
+    const entries = [
+        ['gun-menu-detail', '详情页'],
+        ...(canEquip ? [['gun-menu-equip', '装备']] : []),
+        ['gun-menu-sell', '出售'],
+        ['gun-menu-gunsmith', '改装']
+    ];
+    host.innerHTML = entries.map(([action, label]) =>
+        `<button type="button" role="menuitem" class="gun-menu-item" data-action="${action}" data-id="${gun.id}">${label}</button>`).join('');
+    host.hidden = false;
+    const width = 184;
+    const height = entries.length * 40 + 12;
+    const left = Math.max(8, Math.min(ui.gunMenu.x, window.innerWidth - width - 8));
+    const top = Math.max(8, Math.min(ui.gunMenu.y, window.innerHeight - height - 8));
+    host.style.left = left + 'px';
+    host.style.top = top + 'px';
+}
+
 function closeModal() {
     ui.modal = null;
     renderModal();
@@ -989,7 +1160,8 @@ function renderModal() {
         return;
     }
     const modal = ui.modal;
-    dialog.className = 'modal ' + (modal.size ?? (modal.type === 'detail' ? 'detail' : modal.type === 'market' || modal.type === 'sellGun' ? 'wide' : ''));
+    const sizes = {detail: 'detail', market: 'wide', sellGun: 'wide', savePlan: 'plan-save', planManage: 'plan-manage', weaponDetail: 'weapon-detail'};
+    dialog.className = 'modal ' + (modal.size ?? sizes[modal.type] ?? '');
     dialog.innerHTML = modalHtml(modal);
     if (!dialog.open) {
         dialog.showModal();
@@ -1233,8 +1405,22 @@ let profilesReady = false;
 
 function effectiveDefMap(gun) {
     const map = actualDefMap(gun);
+    if (gun.id !== ui.gunsmith.gunId) {
+        return map;
+    }
     for (const [slot, defId] of Object.entries(ui.gunsmith.pending)) {
         const def = definitionOf(defId);
+        if (def && def.kind === 'part' && def.slot === slot) {
+            map[slot] = def;
+        }
+    }
+    return map;
+}
+
+function planDefMap(plan) {
+    const map = {};
+    for (const slot of SLOT_KEYS) {
+        const def = definitionOf(plan?.parts?.[slot]);
         if (def && def.kind === 'part' && def.slot === slot) {
             map[slot] = def;
         }
@@ -1251,14 +1437,14 @@ function mapRawParts(map) {
         .map(def => rawPartOfDefId(def.id)).filter(Boolean);
 }
 
-function gunsmithModelFor(gun) {
+function gunsmithModelFor(gun, defsOverride = null) {
     const gunDef = definitionOf(gun.defId);
     const rawWeapon = gunDef ? rawWeaponOfDefId(gun.defId) : null;
     if (!rawWeapon) {
         return {gun, gunDef, rawWeapon: null};
     }
     const actual = actualDefMap(gun);
-    const effective = effectiveDefMap(gun);
+    const effective = defsOverride ?? effectiveDefMap(gun);
     const effectiveIds = mapDefIds(effective);
     const rawParts = mapRawParts(effective);
     const baseStats = statsFor(rawWeapon, []);
@@ -1274,6 +1460,30 @@ function gunsmithModelFor(gun) {
         baseStats, effectiveStats, score, actualIds, accessible,
         hasBlocked: hasUnknownInstalledParts(gun)
     };
+}
+
+function plansFor(rawWeapon) {
+    return rawWeapon ? (view.profile.plans?.[rawWeapon.id] ?? []) : [];
+}
+
+function planPreviewModel(gun, plan) {
+    return gunsmithModelFor(gun, planDefMap(plan));
+}
+
+function planPreviewContext(gun) {
+    const rawWeapon = gun ? rawWeaponOfDefId(gun.defId) : null;
+    if (!gun || !rawWeapon) {
+        return null;
+    }
+    const plans = plansFor(rawWeapon);
+    const index = ui.gunsmith.planPreview;
+    if (index >= 0 && plans[index]) {
+        return {
+            gun, rawWeapon, plans, index, plan: plans[index], source: 'plan',
+            model: planPreviewModel(gun, plans[index])
+        };
+    }
+    return {gun, rawWeapon, plans, index: -1, plan: null, source: 'current', model: gunsmithModelFor(gun)};
 }
 
 function candidateContext(model, candidateId) {
@@ -1484,9 +1694,10 @@ function changedDetailRows(fromStats, toStats) {
     return rows;
 }
 
-function attrsPanelHtml(model, candidate) {
+function attrsPanelHtml(model, candidate, options = {}) {
     const gs = ui.gunsmith;
-    const pendingEntries = Object.entries(gs.pending)
+    const previewMode = options.mode === 'preview';
+    const pendingEntries = previewMode ? [] : Object.entries(gs.pending)
         .map(([slot, defId]) => ({slot, def: definitionOf(defId)}))
         .filter(entry => entry.def);
     const cards = ratings.DIMENSIONS.map(dimension => {
@@ -1518,10 +1729,15 @@ function attrsPanelHtml(model, candidate) {
     const pendingNote = pendingEntries.length
         ? `<div class="pending-note">预安装（参与计算，不扣款、不占库存）：${pendingEntries.map(entry => `${esc(SLOT_LABELS[entry.slot])} · ${esc(entry.def.name)}`).join('；')}</div>`
         : '';
+    const pill = previewMode ? (options.label ?? '方案预览') :
+        (pendingEntries.length ? `含 ${pendingEntries.length} 件预安装` : '当前配装');
+    const subtitle = options.subtitle ?? (previewMode
+        ? '四维 0～100，方案预览对比原厂；屏息基础 20 秒。'
+        : '四维 0～100，当前编辑配装对比原厂；屏息基础 20 秒。');
     return `<section class="panel attrs-panel">
         <div class="panel-head">
-            <div><h2>属性（占位映射）</h2><span class="slot-target">四维 0～100，当前编辑配装对比原厂；屏息基础 20 秒。</span></div>
-            <span class="pill">${pendingEntries.length ? `含 ${pendingEntries.length} 件预安装` : '当前配装'}</span>
+            <div><h2>属性（占位映射）</h2><span class="slot-target">${subtitle}</span></div>
+            <span class="pill">${pill}</span>
         </div>
         <div class="panel-body"><div class="score-grid">${cards}</div></div>
         ${pendingNote}
@@ -1529,7 +1745,7 @@ function attrsPanelHtml(model, candidate) {
         <div class="attr-actions">
             <button type="button" class="small" data-action="toggle-base">初始属性：${gs.showBase ? '显示' : '隐藏'}</button>
             <button type="button" class="primary" data-action="open-details">查看详细属性（五页）</button>
-            ${pendingEntries.length ? '<button type="button" class="small" data-action="clear-pending">清空预安装</button>' : ''}
+            ${!previewMode && pendingEntries.length ? '<button type="button" class="small" data-action="clear-pending">清空预安装</button>' : ''}
         </div>
     </section>`;
 }
@@ -1644,20 +1860,72 @@ function planPanelHtml(model) {
     </section>`;
 }
 
+function planListHtml(plans) {
+    const item = (index, name) => `<button type="button" class="plan-list-item ${ui.gunsmith.planPreview === index ? 'active' : ''}" data-action="plan-preview" data-index="${index}">
+        <span class="plan-list-name">${esc(name)}</span>
+        ${ui.gunsmith.planPreview === index ? '<span class="plan-list-active">预览中</span>' : ''}
+    </button>`;
+    return `<aside class="plan-list" aria-label="方案列表">
+        <div class="plan-list-title">方案</div>
+        ${item(-1, '当前改装')}
+        <div class="plan-list-subtitle">自定义方案</div>
+        ${plans.map((plan, index) => item(index, plan.name)).join('')}
+    </aside>`;
+}
+
+function planPageHtml(context) {
+    const {rawWeapon, plans, plan, model} = context;
+    const selectedLabel = plan ? `方案「${plan.name}」` : '当前改装';
+    const subtitle = `${plan ? `方案「${plan.name}」` : '当前改装'}预览对比原厂；屏息基础 20 秒。`;
+    return `<div class="plan-page">
+        ${planListHtml(plans)}
+        <div class="plan-attributes">${attrsPanelHtml(model, null, {
+            mode: 'preview',
+            label: plan ? '方案预览' : '当前改装',
+            subtitle
+        })}</div>
+        <div class="plan-stage">
+            <div class="plan-stage-caption">
+                <b>${esc(rawWeapon.name)}</b>
+                <span>${esc(selectedLabel)}</span>
+            </div>
+            <div class="plan-gun">${gunSvgHtml(model)}</div>
+            <div class="plan-bottom-actions">
+                <button type="button" class="primary plan-save-button" data-action="open-save-plan">保存方案</button>
+                <button type="button" data-action="open-plan-manage">方案管理</button>
+            </div>
+        </div>
+    </div>`;
+}
+
 function renderGunsmith() {
     const gs = ui.gunsmith;
     const gun = itemOf(gs.gunId);
     const selector = gunsmithSelector();
+    const section = gs.section;
+    const subtitle = section === 'plans'
+        ? '方案页只切换预览的枪械大图与属性，不改实际配装；保存取当前预览方案，当前改装选中时取当前编辑配装（含预安装）。'
+        : '二维侧视图 · 八个槽位卡 · 预安装参与计算但不扣款、不占库存 · 屏息时长本轮占位为 20 秒。';
     const head = `<div class="view-head">
-        <div><h1>改枪台</h1><p>二维侧视图 · 八个槽位卡 · 预安装参与计算但不扣款、不占库存 · 屏息时长本轮占位为 20 秒。</p></div>
+        <div><h1>改枪台</h1><p>${subtitle}</p></div>
         <div class="gun-picker">${selector}</div>
     </div>`;
+    const sections = `<div class="gunsmith-sections" role="tablist" aria-label="改枪台界面">
+        <button type="button" role="tab" aria-selected="${section === 'mod'}" class="${section === 'mod' ? 'active' : ''}" data-action="gunsmith-section" data-section="mod">枪械改装</button>
+        <button type="button" role="tab" aria-selected="${section === 'plans'}" class="${section === 'plans' ? 'active' : ''}" data-action="gunsmith-section" data-section="plans">方案</button>
+    </div>`;
     if (!gun) {
-        return `${head}${warningsBanner()}<div class="panel"><div class="panel-body">仓库和主武器槽里还没有枪械。请先到交易行购买一把枪，或在仓库页装备。</div></div>`;
+        return `${head}${sections}${warningsBanner()}<div class="panel"><div class="panel-body">仓库和主武器槽里还没有枪械。请先到交易行购买一把枪，或在仓库页装备。</div></div>`;
     }
     const model = gunsmithModelFor(gun);
     if (!model.rawWeapon) {
-        return `${head}${warningsBanner()}<div class="panel"><div class="panel-body">当前选中枪械的定义已从调参配置中移除。实例仍保留在存档中，但暂不能改装；请恢复配置后继续。</div></div>`;
+        return `${head}${sections}${warningsBanner()}<div class="panel"><div class="panel-body">当前选中枪械的定义已从调参配置中移除。实例仍保留在存档中，但暂不能改装；请恢复配置后继续。</div></div>`;
+    }
+    const blockedBanner = model.hasBlocked
+        ? '<div class="banner warn"><strong>待处理</strong><div>这把枪上有当前调参配置中已不存在的配件。实例已保留；应用方案和出售暂不可用，请恢复调参配置后处理。</div></div>'
+        : '';
+    if (section === 'plans') {
+        return `${head}${sections}${warningsBanner()}${blockedBanner}${planPageHtml(planPreviewContext(gun))}`;
     }
     const candidate = candidateContext(model, gs.candidate);
     const pendingCount = Object.keys(gs.pending).length;
@@ -1668,15 +1936,12 @@ function renderGunsmith() {
             <span class="gun-caption">${esc(model.rawWeapon.name)} · 二维侧视图（占位）</span>
             <div class="gun-canvas">${gunSvgHtml(model)}</div>
             <div class="gun-tagline">${pendingCount ? `当前编辑含 ${pendingCount} 件预安装（不扣款、不占库存）` : '当前配装'}</div>
+            <button type="button" class="gun-save-button" data-action="open-save-plan">保存方案</button>
         </div>
         <div class="slot-cards">${slotCards}</div>
     </div>`;
-    const blockedBanner = model.hasBlocked
-        ? '<div class="banner warn"><strong>待处理</strong><div>这把枪上有当前调参配置中已不存在的配件。实例已保留；改装、应用方案和出售暂不可用，请恢复调参配置后处理。</div></div>'
-        : '';
-    return `${head}${warningsBanner()}${blockedBanner}${stage}
-        <div class="gunsmith-columns">${slotPanelHtml(model)}${attrsPanelHtml(model, candidate)}</div>
-        ${planPanelHtml(model)}`;
+    return `${head}${sections}${warningsBanner()}${blockedBanner}${stage}
+        <div class="gunsmith-columns">${slotPanelHtml(model)}${attrsPanelHtml(model, candidate)}</div>`;
 }
 
 function humanSvg(pageId) {
@@ -1736,7 +2001,23 @@ function highDetailModalHtml(modal) {
             <div class="modal-body"><p>枪械实例已不存在。</p></div>
             <div class="modal-foot"><button type="button" data-action="modal-close">关闭</button></div></div>`;
     }
-    const model = gunsmithModelFor(gun);
+    let model;
+    let sourceLabel = '当前编辑配装（含预安装）';
+    if (modal.source === 'actual') {
+        model = gunsmithModelFor(gun, actualDefMap(gun));
+        sourceLabel = '仓库实例当前配装';
+    } else if (modal.source === 'plan') {
+        const rawWeapon = rawWeaponOfDefId(gun.defId);
+        const plan = rawWeapon ? view.profile.plans?.[rawWeapon.id]?.[modal.planIndex] : null;
+        if (plan) {
+            model = planPreviewModel(gun, plan);
+            sourceLabel = `方案「${esc(plan.name)}」预览`;
+        } else {
+            model = gunsmithModelFor(gun);
+        }
+    } else {
+        model = gunsmithModelFor(gun);
+    }
     if (!model.rawWeapon) {
         return `<div class="modal-card">${modalHead('详细属性')}
             <div class="modal-body"><p>当前枪械定义不可用，无法计算占位属性。</p></div>
@@ -1745,7 +2026,7 @@ function highDetailModalHtml(modal) {
     const gs = ui.gunsmith;
     const page = ratings.DETAIL_PAGES.find(item => item.id === gs.detailPage) ?? ratings.DETAIL_PAGES[0];
     return `<div class="modal-card">
-        ${modalHead(`${model.rawWeapon.name} · 详细属性`, '占位映射 · 当前编辑配装（含预安装）对比原厂')}
+        ${modalHead(`${model.rawWeapon.name} · 详细属性`, `占位映射 · ${sourceLabel} 对比原厂`)}
         <div class="modal-body">
             <div class="detail-layout">
                 <div class="detail-pages">${ratings.DETAIL_PAGES.map(item => `<button type="button" class="${item.id === page.id ? 'active' : ''}" data-action="detail-page" data-page="${item.id}">${esc(item.title)}</button>`).join('')}</div>
@@ -1967,6 +2248,81 @@ function confirmModalHtml(modal) {
     </div>`;
 }
 
+function weaponSummaryBarHtml(bar) {
+    const finite = Number.isFinite(Number(bar.value));
+    const digits = bar.unit === '米' ? 1 : 0;
+    const value = finite ? `${num(bar.value, digits)}${bar.unit ? ' ' + bar.unit : ''}` : '—';
+    const percent = Math.max(0, Math.min(100, Number(bar.percent) || 0));
+    return `<div class="weapon-summary-row">
+        <div class="weapon-summary-label">${esc(bar.label)}</div>
+        <div class="weapon-summary-value">${esc(value)}</div>
+        <div class="weapon-summary-track"><span style="width:${percent}%"></span></div>
+    </div>`;
+}
+
+function weaponDetailStatRowHtml(row) {
+    const finite = row.value !== null && row.value !== undefined && Number.isFinite(Number(row.value));
+    const value = finite ? `${num(row.value, row.rpm ? 0 : 3)}${row.unit ? ' ' + row.unit : ''}` : '—';
+    return `<div class="weapon-detail-row"><span>${esc(row.label)}</span><b>${esc(value)}</b></div>`;
+}
+
+function openWeaponDetail(gunId) {
+    const gun = itemOf(gunId);
+    if (!gun || gun.kind !== 'gun' || gun.location?.type !== 'warehouse' || !rawWeaponOfDefId(gun.defId)) {
+        return;
+    }
+    ui.modal = {type: 'weaponDetail', gunId: gun.id};
+    renderModal();
+}
+
+function weaponDetailModalHtml(modal) {
+    const gun = itemOf(modal.gunId);
+    if (!gun || gun.kind !== 'gun' || gun.location?.type !== 'warehouse') {
+        return `<div class="modal-card">${modalHead('武器详情')}
+            <div class="modal-body"><p>枪械已不在仓库。</p></div>
+            <div class="modal-foot"><button type="button" data-action="modal-close">关闭</button></div></div>`;
+    }
+    const def = definitionOf(gun.defId);
+    const model = gunsmithModelFor(gun, actualDefMap(gun));
+    if (!def || !model.rawWeapon) {
+        return `<div class="modal-card">${modalHead('武器详情')}
+            <div class="modal-body"><p>枪械定义当前不可用。</p></div>
+            <div class="modal-foot"><button type="button" data-action="modal-close">关闭</button></div></div>`;
+    }
+    const sellBlocked = !gunCanBeSold(gun);
+    const partTiles = SLOT_KEYS.map(slot => {
+        const installed = model.actual[slot];
+        const accessible = model.accessible[slot];
+        const label = installed ? installed.name : accessible ? '原厂 / 空' : '不可用';
+        const art = installed ? partSwatch(installed) : `<div class="part-swatch empty">${accessible ? '空' : '—'}</div>`;
+        return `<div class="weapon-part-tile ${installed ? 'installed' : ''} ${accessible ? '' : 'locked'}">
+            <div class="weapon-part-icon">${art}</div>
+            <span class="weapon-part-slot">${esc(SLOT_LABELS[slot])}</span>
+            <b>${esc(label)}</b>
+        </div>`;
+    }).join('');
+    const bars = ratings.weaponSummaryBars(model.effectiveStats, model.score, model.baseStats);
+    const details = ratings.weaponDetailRows(model.effectiveStats);
+    return `<div class="modal-card weapon-detail-card">
+        ${modalHead(def.name)}
+        <div class="modal-body weapon-detail-body">
+            ${model.hasBlocked ? '<div class="banner warn"><strong>待处理</strong><div>枪上存在当前配置中缺失的参数定义；出售暂不可用，实际配装仍会保留。</div></div>' : ''}
+            <div class="weapon-detail-actions">
+                <button type="button" class="small" data-action="weapon-sell" data-id="${gun.id}" ${sellBlocked ? 'disabled' : ''} title="${sellBlocked ? '含定义缺失的配件，暂不能出售' : ''}">出售</button>
+                <button type="button" class="small" data-action="weapon-gunsmith" data-id="${gun.id}">改装</button>
+                <button type="button" class="small primary" data-action="weapon-equip" data-id="${gun.id}">替换/装备</button>
+                <button type="button" class="small" data-action="weapon-attributes" data-id="${gun.id}">详细属性</button>
+            </div>
+            <h3 class="weapon-detail-section-title">配件</h3>
+            <div class="weapon-part-grid">${partTiles}</div>
+            <h3 class="weapon-detail-section-title">属性</h3>
+            <div class="weapon-summary-list">${bars.map(weaponSummaryBarHtml).join('')}</div>
+            <h3 class="weapon-detail-section-title">详细数值</h3>
+            <div class="weapon-detail-stats">${details.map(weaponDetailStatRowHtml).join('')}</div>
+        </div>
+    </div>`;
+}
+
 function planRenameModalHtml(modal) {
     const plan = view.profile.plans?.[modal.gunBaseId]?.[modal.index];
     if (!plan) {
@@ -1999,6 +2355,12 @@ function modalHtml(modal) {
             return confirmModalHtml(modal);
         case 'planRename':
             return planRenameModalHtml(modal);
+        case 'savePlan':
+            return savePlanModalHtml(modal);
+        case 'planManage':
+            return planManageModalHtml(modal);
+        case 'weaponDetail':
+            return weaponDetailModalHtml(modal);
         case 'detail':
             return highDetailModalHtml(modal);
         default:
@@ -2103,9 +2465,200 @@ function openPlanDelete(index) {
     });
 }
 
+function defaultPlanName(index) {
+    return `方案${index + 1}`;
+}
+
+function planIsSaved(plan, index) {
+    return !!plan && (SLOT_KEYS.some(slot => !!plan.parts?.[slot]) || plan.name !== defaultPlanName(index));
+}
+
+function normalizedPlanParts(parts) {
+    const result = {};
+    for (const slot of SLOT_KEYS) {
+        result[slot] = parts?.[slot] ?? null;
+    }
+    return result;
+}
+
+function planImageHtml(gun, plan = null) {
+    if (!gun) {
+        return '';
+    }
+    const model = plan ? planPreviewModel(gun, plan) : gunsmithModelFor(gun);
+    const def = definitionOf(gun.defId);
+    if (model.rawWeapon) {
+        return `<div class="plan-preview-art">${gunSvgHtml(model)}</div>`;
+    }
+    return `<div class="plan-preview-art"><img src="${esc(def?.image ?? '/rifle.svg')}" alt="" draggable="false"></div>`;
+}
+
+function openSavePlanModal() {
+    const gun = itemOf(ui.gunsmith.gunId);
+    const rawWeapon = gun ? rawWeaponOfDefId(gun.defId) : null;
+    if (!gun || !rawWeapon) {
+        return;
+    }
+    const plans = plansFor(rawWeapon);
+    if (!plans.length) {
+        toast('当前枪型没有可保存的方案位', 'error');
+        return;
+    }
+    const gs = ui.gunsmith;
+    const previewPlan = gs.section === 'plans' && gs.planPreview >= 0 ? plans[gs.planPreview] : null;
+    let selected = 0;
+    let sourceParts;
+    let sourceLabel;
+    if (previewPlan) {
+        selected = gs.planPreview;
+        sourceParts = normalizedPlanParts(previewPlan.parts);
+        sourceLabel = `方案「${previewPlan.name}」预览`;
+    } else {
+        sourceParts = effectivePlanParts(gunsmithModelFor(gun));
+        sourceLabel = '当前编辑配装（含预安装）';
+    }
+    const destination = plans[selected] ?? plans[0];
+    ui.modal = {
+        type: 'savePlan', gunId: gun.id, gunBaseId: rawWeapon.id,
+        sourceParts, sourceLabel, selected, name: destination.name
+    };
+    renderModal();
+    requestAnimationFrame(() => {
+        const input = $('#save-plan-name');
+        if (input) {
+            input.focus();
+            input.select();
+        }
+    });
+}
+
+function savePlanModalHtml(modal) {
+    const gun = itemOf(modal.gunId);
+    const rawWeapon = gun ? rawWeaponOfDefId(gun.defId) : null;
+    if (!gun || !rawWeapon) {
+        return `<div class="modal-card">${modalHead('保存方案')}
+            <div class="modal-body"><p>枪械或方案数据已不存在。</p></div>
+            <div class="modal-foot"><button type="button" data-action="modal-close">关闭</button></div></div>`;
+    }
+    const plans = plansFor(rawWeapon);
+    if (!plans.length) {
+        return `<div class="modal-card">${modalHead('保存方案')}
+            <div class="modal-body"><p>当前枪型没有方案位。</p></div>
+            <div class="modal-foot"><button type="button" data-action="modal-close">关闭</button></div></div>`;
+    }
+    if (!Number.isInteger(modal.selected) || !plans[modal.selected]) {
+        modal.selected = 0;
+    }
+    if (typeof modal.name !== 'string') {
+        modal.name = plans[modal.selected].name;
+    }
+    const cards = plans.map((plan, index) => {
+        const selected = modal.selected === index;
+        return `<button type="button" class="save-plan-slot ${selected ? 'selected' : ''}" data-action="save-plan-select" data-index="${index}" aria-pressed="${selected}">
+            <span class="save-plan-slot-name">${esc(plan.name)}</span>
+            <span class="save-plan-slot-art">${planImageHtml(gun, plan)}</span>
+        </button>`;
+    }).join('');
+    const maxLength = view.limits?.planNameMax ?? 12;
+    return `<div class="modal-card save-plan-card">
+        <button type="button" class="modal-close save-plan-close" data-action="modal-close" aria-label="关闭">×</button>
+        <div class="save-plan-body">
+            <label class="save-plan-name" for="save-plan-name">
+                <span>方案命名</span>
+                <span class="save-plan-name-input">
+                    <input id="save-plan-name" type="text" maxlength="${maxLength}" value="${esc(modal.name)}" placeholder="输入方案名称" autocomplete="off">
+                    <button type="button" class="save-plan-clear" data-action="save-plan-clear-name" aria-label="清除名称">×</button>
+                </span>
+            </label>
+            <h3>选择保存位置</h3>
+            <div class="save-plan-grid">${cards}</div>
+            <p class="save-plan-source">保存源：${esc(modal.sourceLabel)}</p>
+        </div>
+        <div class="save-plan-foot"><button type="button" class="primary save-plan-submit" data-action="save-plan-submit">保存</button></div>
+    </div>`;
+}
+
+function openPlanManageModal() {
+    const gun = itemOf(ui.gunsmith.gunId);
+    const rawWeapon = gun ? rawWeaponOfDefId(gun.defId) : null;
+    if (!gun || !rawWeapon) {
+        return;
+    }
+    ui.modal = {type: 'planManage', gunId: gun.id};
+    renderModal();
+}
+
+function planManageModalHtml(modal) {
+    const gun = itemOf(modal.gunId);
+    const rawWeapon = gun ? rawWeaponOfDefId(gun.defId) : null;
+    if (!gun || !rawWeapon) {
+        return `<div class="modal-card">${modalHead('方案管理')}
+            <div class="modal-body"><p>枪械或方案数据已不存在。</p></div>
+            <div class="modal-foot"><button type="button" data-action="modal-close">关闭</button></div></div>`;
+    }
+    const plans = plansFor(rawWeapon);
+    const current = gunsmithModelFor(gun);
+    const currentCard = `<article class="plan-manage-card current">
+        <div class="plan-manage-head"><b>当前改装</b><span class="pill">当前状态</span></div>
+        <div class="plan-manage-image">${planImageHtml(gun)}</div>
+        <div class="plan-manage-note">当前编辑配装；不可删除或重命名。</div>
+    </article>`;
+    const cards = plans.map((plan, index) => `<article class="plan-manage-card">
+        <div class="plan-manage-head"><b title="${esc(plan.name)}">${esc(plan.name)}</b><span class="muted">方案 ${index + 1}</span></div>
+        <div class="plan-manage-image">${planImageHtml(gun, plan)}</div>
+        <div class="plan-manage-actions">
+            <button type="button" class="small primary" data-action="plan-apply" data-index="${index}" ${current.hasBlocked ? 'disabled' : ''} title="${current.hasBlocked ? '请先恢复调参配置以处理缺失定义的配件' : ''}">应用</button>
+            <button type="button" class="small" data-action="plan-rename" data-index="${index}">重命名</button>
+            <button type="button" class="small danger" data-action="plan-delete" data-index="${index}">删除</button>
+        </div>
+    </article>`).join('');
+    return `<div class="modal-card">
+        ${modalHead('方案管理', '第一张为当前改装，其余是五个保存的方案；当前改装不可删除或重命名。')}
+        <div class="modal-body"><div class="plan-manage-grid">${currentCard}${cards}</div></div>
+        <div class="modal-foot"><button type="button" data-action="modal-close">关闭</button></div>
+    </div>`;
+}
+
+function firstEmptyPrimarySlot() {
+    return [0, 1].find(index => !view.profile.equipment[index]) ?? -1;
+}
+
+function openGunsmithFor(gunId) {
+    if (!itemOf(gunId)) {
+        return;
+    }
+    ui.gunMenu = null;
+    ui.modal = null;
+    ui.tab = 'gunsmith';
+    const gs = ui.gunsmith;
+    gs.gunId = gunId;
+    gs.slot = null;
+    gs.candidate = null;
+    gs.pending = {};
+    gs.section = 'mod';
+    gs.planPreview = -1;
+    sanitizeGunsmith();
+    render();
+}
+
+function sellWarehouseGunOrToast(gunId) {
+    const gun = itemOf(gunId);
+    if (!gun || gun.kind !== 'gun' || gun.location?.type !== 'warehouse') {
+        return;
+    }
+    if (!gunCanBeSold(gun)) {
+        toast('这把枪含定义缺失的配件，暂不能出售', 'error');
+        return;
+    }
+    openSellGunModal(gunId);
+}
+
 async function handleAction(action, element) {
     const data = element.dataset;
     const gs = ui.gunsmith;
+    if (ui.gunMenu) {
+        closeGunMenu();
+    }
     switch (action) {
         case 'tab': {
             if (ui.tab === 'market' && data.tab !== 'market') {
@@ -2172,16 +2725,58 @@ async function handleAction(action, element) {
             break;
         }
         case 'open-gunsmith': {
-            if (!itemOf(data.id)) {
+            openGunsmithFor(data.id);
+            break;
+        }
+        case 'gun-menu-detail':
+            openWeaponDetail(data.id);
+            break;
+        case 'gun-menu-equip': {
+            const gun = itemOf(data.id);
+            const slot = firstEmptyPrimarySlot();
+            if (!gun || slot < 0) {
+                toast('主武器 1 和 2 都已占用', 'error');
                 break;
             }
-            ui.tab = 'gunsmith';
-            gs.gunId = data.id;
-            gs.slot = null;
-            gs.candidate = null;
-            gs.pending = {};
-            sanitizeGunsmith();
-            render();
+            await dragEquipGun(gun, slot);
+            break;
+        }
+        case 'gun-menu-sell':
+            sellWarehouseGunOrToast(data.id);
+            break;
+        case 'gun-menu-gunsmith':
+            openGunsmithFor(data.id);
+            break;
+        case 'weapon-sell':
+            sellWarehouseGunOrToast(data.id);
+            break;
+        case 'weapon-gunsmith':
+            openGunsmithFor(data.id);
+            break;
+        case 'weapon-equip': {
+            const gun = itemOf(data.id);
+            if (!gun || gun.kind !== 'gun' || gun.location?.type !== 'warehouse') {
+                break;
+            }
+            const slot = firstEmptyPrimarySlot();
+            if (slot >= 0) {
+                await dragEquipGun(gun, slot);
+            } else {
+                ui.modal = {type: 'equip', gunId: gun.id};
+                renderModal();
+            }
+            break;
+        }
+        case 'weapon-attributes': {
+            const gun = itemOf(data.id);
+            if (!gun || !rawWeaponOfDefId(gun.defId)) {
+                break;
+            }
+            if (!ratings.DETAIL_PAGES.some(page => page.id === gs.detailPage)) {
+                gs.detailPage = 'damage';
+            }
+            ui.modal = {type: 'detail', gunId: gun.id, source: 'actual', planIndex: null};
+            renderModal();
             break;
         }
         case 'equip-gun': {
@@ -2402,6 +2997,92 @@ async function handleAction(action, element) {
             gs.showBase = !gs.showBase;
             render();
             break;
+        case 'gunsmith-section':
+            gs.section = data.section === 'plans' ? 'plans' : 'mod';
+            sanitizeGunsmith();
+            render();
+            break;
+        case 'plan-preview':
+            gs.planPreview = Number(data.index);
+            sanitizeGunsmith();
+            render();
+            break;
+        case 'open-save-plan':
+            openSavePlanModal();
+            break;
+        case 'open-plan-manage':
+            openPlanManageModal();
+            break;
+        case 'save-plan-select': {
+            const modal = ui.modal;
+            if (!modal || modal.type !== 'savePlan') {
+                break;
+            }
+            const index = Number(data.index);
+            const plan = view.profile.plans?.[modal.gunBaseId]?.[index];
+            if (!plan) {
+                break;
+            }
+            modal.selected = index;
+            modal.name = plan.name;
+            renderModal();
+            break;
+        }
+        case 'save-plan-clear-name': {
+            const modal = ui.modal;
+            if (!modal || modal.type !== 'savePlan') {
+                break;
+            }
+            modal.name = '';
+            renderModal();
+            requestAnimationFrame(() => $('#save-plan-name')?.focus());
+            break;
+        }
+        case 'save-plan-submit': {
+            const modal = ui.modal;
+            if (!modal || modal.type !== 'savePlan') {
+                break;
+            }
+            const input = $('#save-plan-name');
+            if (input) {
+                modal.name = input.value;
+            }
+            const name = String(modal.name ?? '').trim();
+            if (!name) {
+                toast('请输入方案名称', 'error');
+                $('#save-plan-name')?.focus();
+                break;
+            }
+            const plans = view.profile.plans?.[modal.gunBaseId];
+            const destination = Array.isArray(plans) ? plans[modal.selected] : null;
+            if (!destination) {
+                break;
+            }
+            const save = async () => {
+                await postAction('plan/save', {gunBaseId: modal.gunBaseId, index: modal.selected, parts: modal.sourceParts, name});
+                if (ui.gunsmith.section === 'plans') {
+                    ui.gunsmith.planPreview = modal.selected;
+                    sanitizeGunsmith();
+                    render();
+                }
+                toast('方案已保存', 'ok');
+            };
+            if (planIsSaved(destination, modal.selected)) {
+                openConfirm({
+                    title: '覆盖已保存方案',
+                    bodyHtml: `<p>将用 ${esc(modal.sourceLabel)} 覆盖方案「${esc(destination.name)}」${name !== destination.name ? `，并重命名为「${esc(name)}」` : ''}。</p>
+                        <p>方案只保存型号与组合，不占用物品，也不会立即改变实际安装；只有应用时才检查兼容和库存。</p>`,
+                    confirmLabel: '覆盖保存',
+                    onConfirm: save
+                });
+            } else {
+                const ok = await submit(save);
+                if (ok) {
+                    closeModal();
+                }
+            }
+            break;
+        }
         case 'open-details': {
             const gun = itemOf(gs.gunId);
             if (!gun || !rawWeaponOfDefId(gun.defId)) {
@@ -2410,7 +3091,9 @@ async function handleAction(action, element) {
             if (!ratings.DETAIL_PAGES.some(page => page.id === gs.detailPage)) {
                 gs.detailPage = 'damage';
             }
-            ui.modal = {type: 'detail', gunId: gun.id};
+            const rawWeapon = rawWeaponOfDefId(gun.defId);
+            const source = gs.section === 'plans' && gs.planPreview >= 0 && plansFor(rawWeapon)[gs.planPreview] ? 'plan' : 'current';
+            ui.modal = {type: 'detail', gunId: gun.id, source, planIndex: source === 'plan' ? gs.planPreview : null};
             renderModal();
             break;
         }
@@ -2490,6 +3173,10 @@ document.addEventListener('input', event => {
     if (event.target.id === 'market-search') {
         ui.marketSearch = event.target.value;
         updatePurchaseList();
+        return;
+    }
+    if (event.target.id === 'save-plan-name' && ui.modal?.type === 'savePlan') {
+        ui.modal.name = event.target.value;
     }
 });
 
@@ -2500,6 +3187,7 @@ document.addEventListener('change', event => {
         ui.gunsmith.slot = null;
         ui.gunsmith.candidate = null;
         ui.gunsmith.pending = {};
+        ui.gunsmith.planPreview = -1;
         sanitizeGunsmith();
         render();
         return;
@@ -2521,6 +3209,23 @@ window.addEventListener('pointerup', onPointerUp);
 window.addEventListener('pointercancel', onPointerCancel);
 window.addEventListener('blur', onPointerCancel);
 window.addEventListener('resize', scheduleSlotLines);
+
+document.addEventListener('pointerdown', event => {
+    if (!ui.gunMenu) {
+        return;
+    }
+    if (event.target.closest?.('#gun-menu')) {
+        return;
+    }
+    closeGunMenu();
+}, true);
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && ui.gunMenu) {
+        event.preventDefault();
+        closeGunMenu();
+    }
+});
 
 const modalElement = $('#modal');
 modalElement.addEventListener('cancel', event => {

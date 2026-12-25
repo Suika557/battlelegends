@@ -90,7 +90,7 @@ const operations = {
         {partId: body.partId}),
     '/api/buy-install': (profile, catalog, body) => game.buyAndInstall(profile, catalog, body.gunId, body.defId),
     '/api/uninstall': (profile, catalog, body) => game.uninstallPart(profile, catalog, body.gunId, body.slot),
-    '/api/plan/save': (profile, catalog, body) => game.savePlan(profile, catalog, body.gunBaseId, body.index, body.parts),
+            '/api/plan/save': (profile, catalog, body) => game.savePlan(profile, catalog, body.gunBaseId, body.index, body.parts, body.name),
     '/api/plan/rename': (profile, catalog, body) => game.renamePlan(profile, catalog, body.gunBaseId, body.index, body.name),
     '/api/plan/delete': (profile, catalog, body) => game.deletePlan(profile, catalog, body.gunBaseId, body.index),
     '/api/plan/apply': (profile, catalog, body) => game.applyPlan(profile, catalog, body.gunId, body.index,

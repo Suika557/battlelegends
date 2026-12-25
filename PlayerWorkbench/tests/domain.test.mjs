@@ -659,3 +659,17 @@ test('应用整套 SKS 方案：购买先进枪身、长枪管并安装', () => 
     assert.equal(profile.transactions.slice(0, 3).every(record => record.type === 'buy'), true);
     validateProfile(profile);
 });
+
+test('保存方案可按名称一起写入，名称非法时不改动方案组合', () => {
+    let profile = newProfile();
+    const parts = {...blankParts(), mag: 'part:mag-ext'};
+    const saved = savePlan(profile, catalog, 'standard', 2, parts, '  弓步方案  ');
+    profile = saved.profile;
+    assert.equal(saved.result.plan.name, '弓步方案');
+    assert.equal(profile.plans.standard[2].name, '弓步方案');
+    assert.deepEqual(profile.plans.standard[2].parts, parts);
+    const before = structuredClone(profile);
+    assert.throws(() => savePlan(profile, catalog, 'standard', 2, parts, ''), code('INVALID_NAME'));
+    assert.throws(() => savePlan(profile, catalog, 'standard', 2, parts, '1234567890123'), code('INVALID_NAME'));
+    assert.deepEqual(profile, before);
+});
