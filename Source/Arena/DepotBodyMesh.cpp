@@ -79,12 +79,30 @@ void UDepotBodyMesh::PositionSleeve(TArray<FTransform>& InOutPose, const FRefere
 
 // Convert the existing cupped fore-end pose to a grip around a vertical handle.
 // Work in rifle space so the same correction follows the first and third person
-// animation. The reload clip must be free to reach for the magazine.
+// animation. During a reload the correction stays off while the hand handles the
+// magazine and blends back in over the final 20% so it lands on the handle,
+// instead of snapping when Reload reaches zero.
 void UDepotBodyMesh::HoldVertical(ADepotCharacter& Owner, TArray<FTransform>& InOutPose, const FReferenceSkeleton& Skel)
 {
-	if(!Owner.WeaponComp || Owner.Reload > 0 || !Owner.WeaponComp->Stats.Parts.Contains(TEXT("Vertical")))
+	if(!Owner.WeaponComp || !Owner.WeaponComp->Stats.Parts.Contains(TEXT("Vertical")))
 	{
 		return;
+	}
+	float Weight = 1.f;
+	if(Owner.Reload > 0.f && Owner.WeaponComp->Stats.ReloadTime > 0.f)
+	{
+		const float Progress = FMath::Clamp(1.f - Owner.Reload / Owner.WeaponComp->Stats.ReloadTime, 0.f, 1.f);
+		const float Return = FMath::Clamp((Progress - .8f) / .2f, 0.f, 1.f);
+		Weight = Return * Return * (3.f - 2.f * Return);
+	}
+	if(Weight <= 0.f)
+	{
+		return;
+	}
+	TArray<FTransform> OriginalPose;
+	if(Weight < 1.f)
+	{
+		OriginalPose = InOutPose;
 	}
 	auto Gun = Owner.ArmsComp == this ? Owner.FirstGunComp.Get() : Owner.WorldGunComp.Get();
 	const FName Socket = Owner.Loadout->Grip;
@@ -118,6 +136,17 @@ void UDepotBodyMesh::HoldVertical(ADepotCharacter& Owner, TArray<FTransform>& In
 		Bone.SetLocation(Hand ? Target + Rotate.RotateVector(Bone.GetLocation() - Palm)
 							  : Hinge + Stretch * Bend.RotateVector(Bone.GetLocation() - Hinge));
 		Bone.SetRotation(((Hand ? Rotate : Bend) * Bone.GetRotation()).GetNormalized());
+	}
+	if(Weight < 1.f)
+	{
+		for(int32 I = 0; I < InOutPose.Num(); ++I)
+		{
+			const FTransform& From = OriginalPose[I];
+			const FTransform& To = InOutPose[I];
+			InOutPose[I].SetLocation(FMath::Lerp(From.GetLocation(), To.GetLocation(), Weight));
+			InOutPose[I].SetRotation(FQuat::Slerp(From.GetRotation(), To.GetRotation(), Weight));
+			InOutPose[I].SetScale3D(FMath::Lerp(From.GetScale3D(), To.GetScale3D(), Weight));
+		}
 	}
 }
 
