@@ -97,3 +97,28 @@ test('细项数值换算为秒并按收益/削弱着色', () => {
     assert.equal(ratings.rowValue(placeholderRow, {}), 0.4);
     assert.equal(ratings.rowChange(placeholderRow, {}, {}).changed, false);
 });
+
+test('武器详情六项进度条与细项复用既有字段，不加入被排除字段', () => {
+    const score = ratings.scoreBuild(standard.base, []);
+    const stats = {damage: 36, falloffFirst: 59};
+    const bars = ratings.weaponSummaryBars(stats, score, {damage: 36, falloffFirst: 59});
+    assert.deepEqual(bars.map(bar => bar.label),
+        ['基础伤害', '优势射程', '后坐力控制', '操控速度', '据枪稳定性', '腰际射击精度']);
+    assert.equal(bars[0].value, 36);
+    assert.equal(bars[0].percent, 36);
+    assert.ok(Math.abs(bars[1].percent - 59 / 90 * 100) < 1e-9);
+    assert.equal(bars[2].value, score.final.control);
+    assert.equal(bars[3].value, score.final.handling);
+    assert.equal(bars[4].value, score.final.stability);
+    assert.equal(bars[5].value, score.final.hipfire);
+    const rows = ratings.weaponDetailRows({interval: 750, ads: 200, mag: 39, reserve: 90, retentionFar: 80});
+    assert.equal(rows.find(row => row.key === 'interval').value, 80);
+    assert.equal(rows.find(row => row.key === 'ads').value, 0.2);
+    assert.equal(rows.find(row => row.key === 'mag').value, 39);
+    const labels = rows.map(row => row.label);
+    assert.equal(labels.includes('护甲伤害'), false);
+    assert.equal(labels.includes('枪口初速'), false);
+    assert.equal(labels.includes('枪声传播距离'), false);
+    assert.equal(rows.find(row => row.key === 'reserve').value, 90);
+    assert.equal(rows.find(row => row.key === 'retentionFar').value, 80);
+});

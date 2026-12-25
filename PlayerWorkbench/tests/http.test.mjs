@@ -133,8 +133,9 @@ test('玩家工作台HTTP：收藏、方案保存与应用、出售与记录', a
     const gunId = buy.result.itemId;
     await post('/api/equip', {gunId, slot: 0});
     const blank = {body: null, muzzle: null, barrel: null, grip: null, rearGrip: null, stock: null, mag: null, optic: null};
-    const saved = await post('/api/plan/save', {gunBaseId: 'standard', index: 0, parts: {...blank, mag: 'part:mag-ext'}});
+    const saved = await post('/api/plan/save', {gunBaseId: 'standard', index: 0, parts: {...blank, mag: 'part:mag-ext'}, name: '  远射方案  '});
     assert.equal(saved.status, 200);
+    assert.equal((await saved.json()).state.profile.plans.standard[0].name, '远射方案');
     const applied = await post('/api/plan/apply', {gunId, index: 0, buyMissing: true});
     assert.equal(applied.status, 200);
     const appliedBody = await applied.json();

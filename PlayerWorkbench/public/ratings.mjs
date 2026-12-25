@@ -256,3 +256,83 @@ export function rowChange(row, fromStats, toStats) {
         improved: delta === 0 ? false : (better === 'high' ? delta > 0 : delta < 0)
     };
 }
+
+// Six headline bars shown by the warehouse weapon detail page. The four
+// dimension values are exactly the same scores as the gunsmith attribute
+// cards. Studio has no formal "base damage vs range" bar scale yet, so those
+// two placeholder bars use 0-100 damage and 0-90 m (Studio's falloff ceiling).
+// Every value comes from the existing resolved stats; no new game fields are
+// introduced here.
+export const WEAPON_SUMMARY_SCALES = {
+    damage: 100,
+    range: 90
+};
+
+export const WEAPON_DETAIL_ROWS = [
+    {key: 'interval', label: '射速', unit: '发/分', rpm: true},
+    {key: 'mag', label: '弹匣容量', unit: '发'},
+    {key: 'reserve', label: '备弹上限', unit: '发'},
+    {key: 'reload', label: '换弹时间', unit: 's', seconds: true},
+    {key: 'runToFireDelay', label: '跑射延迟', unit: 's', seconds: true},
+    {key: 'ads', label: '开镜时间', unit: 's', seconds: true},
+    {key: 'speed', label: '常规移速', unit: 'cm/s'},
+    {key: 'aimSpeed', label: '开镜移速', unit: 'cm/s'},
+    {key: 'kick', label: '腰射垂直后坐力', unit: '°'},
+    {key: 'aimKick', label: '开镜垂直后坐力', unit: '°'},
+    {key: 'yaw', label: '水平后坐力上限', unit: '±°'},
+    {key: 'hipSpreadMax', label: '腰射最大散布', unit: '°'},
+    {key: 'hipSpreadRecoveryDelay', label: '腰射恢复延迟', unit: 's', seconds: true},
+    {key: 'hipSpreadRecoverySpeed', label: '腰射恢复速度', unit: '°/s'},
+    {key: 'retentionFar', label: '远距离伤害保留', unit: '%'}
+];
+
+const summaryPercent = (value, scale) => {
+    const number = Number(value);
+    if (!Number.isFinite(number) || !Number.isFinite(scale) || scale <= 0) {
+        return 0;
+    }
+    return Math.max(0, Math.min(100, number / scale * 100));
+};
+
+export function weaponSummaryBars(stats, score, baseStats = null) {
+    const current = stats ?? {};
+    const base = baseStats ?? null;
+    const bars = [
+        {
+            key: 'damage', label: '基础伤害', unit: '点', value: Number(current.damage),
+            base: base && Number.isFinite(Number(base.damage)) ? Number(base.damage) : null,
+            percent: summaryPercent(current.damage, WEAPON_SUMMARY_SCALES.damage)
+        },
+        {
+            key: 'range', label: '优势射程', unit: '米', value: Number(current.falloffFirst),
+            base: base && Number.isFinite(Number(base.falloffFirst)) ? Number(base.falloffFirst) : null,
+            percent: summaryPercent(current.falloffFirst, WEAPON_SUMMARY_SCALES.range)
+        }
+    ];
+    const labels = {control: '后坐力控制', handling: '操控速度', stability: '据枪稳定性', hipfire: '腰际射击精度'};
+    const order = ['control', 'handling', 'stability', 'hipfire'];
+    for (const key of order) {
+        const dimension = DIMENSIONS.find(item => item.key === key);
+        const value = score?.final?.[dimension.key];
+        bars.push({
+            key: dimension.key, label: labels[dimension.key] ?? dimension.label, unit: '',
+            value: Number(value), base: Number(score?.base?.[dimension.key]), percent: summaryPercent(value, 100)
+        });
+    }
+    return bars;
+}
+
+export function weaponDetailRows(stats) {
+    const current = stats ?? {};
+    return WEAPON_DETAIL_ROWS.map(row => {
+        let value;
+        if (row.rpm) {
+            const milliseconds = Number(current[row.key]);
+            value = milliseconds > 0 ? 60000 / milliseconds : null;
+        } else {
+            const raw = Number(current[row.key]);
+            value = Number.isFinite(raw) ? (row.seconds ? raw / 1000 : raw) : null;
+        }
+        return {...row, value};
+    });
+}

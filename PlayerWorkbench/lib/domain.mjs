@@ -533,11 +533,17 @@ function requirePlan(profile, gunBaseId, index) {
     return plans[index];
 }
 
-function savePlanImpl(draft, catalog, gunBaseId, index, parts) {
+function savePlanImpl(draft, catalog, gunBaseId, index, parts, name) {
     const plan = requirePlan(draft, gunBaseId, index);
     const rawGun = catalog.balance.weapons.find(weapon => weapon.id === gunBaseId);
     if (!rawGun) {
         throw new GameError('枪械型号定义当前不可用', 'DEF_MISSING');
+    }
+    if (name !== undefined) {
+        if (typeof name !== 'string' || !validPlanName(name)) {
+            throw new GameError('方案名称须为 1 至 ' + PLAN_NAME_MAX + ' 个字符', 'INVALID_NAME');
+        }
+        plan.name = name.trim();
     }
     if (!plain(parts)) {
         throw new GameError('方案组合格式无效', 'INVALID_PLAN');
