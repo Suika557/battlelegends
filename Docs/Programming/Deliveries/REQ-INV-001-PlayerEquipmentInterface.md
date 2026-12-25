@@ -7,7 +7,7 @@
 ## 运行方式
 
 - 玩家工作台独立于策划调参工作台 Studio，使用 `PlayerWorkbench/` 目录和独立端口 `47832`。
-- 启动入口为 `PlayerWorkbench.bat`，访问 `http://127.0.0.1:47832/`。
+- 启动入口为 `PlayerWorkbench.bat`：与 `StudioToggle.bat` 相同的后台启停切换，不自动打开浏览器；启动后访问 `http://127.0.0.1:47832/`。需要前台启动并自动打开浏览器时使用 `PlayerWorkbenchServe.bat`。
 - 存档位于 `Saved/Player/profile.json`，上一份有效备份位于 `Saved/Player/profile.backup.json`。
 - 玩家工作台保存后更新 `Saved/Player/equipment.json`；测试场和正式对局在开启时读取该文件。
 - 两套工作台都不提供运行中手动应用，F6 不恢复。
