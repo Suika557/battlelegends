@@ -130,6 +130,22 @@ void ADepotCharacter::DismountRifle(USkeletalMeshComponent* Gun)
 	}
 }
 
+void ADepotCharacter::SetViewModelVisible(bool bVisible)
+{
+	if(ArmsComp)
+	{
+		ArmsComp->SetVisibility(bVisible, true);
+	}
+	if(FirstGunComp)
+	{
+		FirstGunComp->SetVisibility(bVisible, true);
+	}
+	if(WorldGunComp)
+	{
+		WorldGunComp->SetVisibility(bVisible, true);
+	}
+}
+
 // Training loadouts share the player's arm skeleton. Keep the same pawn and health.
 void ADepotCharacter::EquipRifle(UDepotLoadout* NewGun)
 {
@@ -202,47 +218,12 @@ void ADepotCharacter::Visuals(float Dt)
 	const bool bReloadPose = IsPlayerControlled() ? ReloadPhase == EDepotReloadPhase::Stage1 || ReloadPhase == EDepotReloadPhase::Stage2 ||
 														ReloadPhase == EDepotReloadPhase::Stage3
 												  : Reload > 0;
-	UAnimSequence* EquipClip = Loadout->EquipClip;
-	if(!EquipClip)
-	{
-		if(!FallbackEquipClip)
-		{
-			FallbackEquipClip = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Equip.MM_Rifle_Equip"));
-		}
-		EquipClip = FallbackEquipClip;
-	}
 	UAnimSequence* SwitchClip = nullptr;
 	float PlayRate = 1.f;
 	float StartPosition = 0.f;
 	bool bLoop = true;
-	bool bReverse = false;
 	int32 Pose = 0;
-	if(SwitchPhase == EDepotSwitchPhase::Holster)
-	{
-		Pose = 4;
-		SwitchClip = Loadout->HolsterClip;
-		if(SwitchClip)
-		{
-			bLoop = false;
-			PlayRate = SwitchClip->GetPlayLength() / FMath::Max(.02f, Loadout->HolsterSeconds);
-		}
-		else
-		{
-			SwitchClip = EquipClip;
-			bLoop = false;
-			bReverse = true;
-			StartPosition = SwitchClip ? SwitchClip->GetPlayLength() : 0.f;
-			PlayRate = SwitchClip ? -SwitchClip->GetPlayLength() / FMath::Max(.02f, Loadout->HolsterSeconds) : 1.f;
-		}
-	}
-	else if(SwitchPhase == EDepotSwitchPhase::Equip)
-	{
-		Pose = 5;
-		SwitchClip = EquipClip;
-		bLoop = false;
-		PlayRate = SwitchClip ? SwitchClip->GetPlayLength() / FMath::Max(.02f, Loadout->EquipSeconds) : 1.f;
-	}
-	else if(bReloadPose)
+	if(bReloadPose)
 	{
 		Pose = 3;
 		SwitchClip = Loadout->ReloadClip;
@@ -309,7 +290,7 @@ void ADepotCharacter::Visuals(float Dt)
 			}
 			Body->PlayAnimation(Selected, bLoop);
 			Body->SetPlayRate(PlayRate);
-			if(StartPosition != 0.f || bReverse)
+			if(StartPosition != 0.f)
 			{
 				Body->SetPosition(StartPosition, false);
 			}
@@ -330,7 +311,7 @@ void ADepotCharacter::Visuals(float Dt)
 	EyesComp->SetFieldOfView(FMath::Lerp(94.f, TargetFov, Scoped ? Focus : Zoom));
 	if(ScopeFrontComp.IsValid())
 	{
-		ScopeFrontComp->SetVisibility(Focus < .91f);
+		ScopeFrontComp->SetVisibility(Focus < .91f && !bHolstered);
 	}
 	CameraDrop = FMath::FInterpTo(CameraDrop, bIsCrouched ? 30.f : 0.f, Dt, 16);
 	EyesComp->SetRelativeLocation({0, 0, 65. - CameraDrop});
@@ -382,7 +363,6 @@ void ADepotCharacter::AlignViewModel()
 	{
 		return;
 	}
-
 	// Solve the camera-relative arm transform from the evaluated hand grip, keeping the
 	// weapon attached throughout the transition. No change to the camera or shot ray.
 	const FTransform Grip = FirstGunComp->GetRelativeTransform() * ArmsComp->GetSocketTransform(Loadout->Grip, RTS_Component);
@@ -396,5 +376,14 @@ void ADepotCharacter::AlignViewModel()
 	constexpr double K = .24;
 	Pose.SetTranslation(Pose.GetTranslation() * K);
 	Pose.SetScale3D(FVector(K));
+	if(SwitchPhase == EDepotSwitchPhase::Holster || SwitchPhase == EDepotSwitchPhase::Equip)
+	{
+		const bool bHolsterPhase = SwitchPhase == EDepotSwitchPhase::Holster;
+		const float SwitchSeconds = FMath::Max(.02f, bHolsterPhase ? Loadout->HolsterSeconds : Loadout->EquipSeconds);
+		const float Alpha = FMath::Clamp(1.f - SwitchRemaining / SwitchSeconds, 0.f, 1.f);
+		const float Smooth = Alpha * Alpha * (3.f - 2.f * Alpha);
+		const float Drop = bHolsterPhase ? Smooth : 1.f - Smooth;
+		Pose.AddToTranslation(FVector(0.f, 0.f, -45.f * Drop));
+	}
 	ArmsComp->SetRelativeTransform(Pose);
 }

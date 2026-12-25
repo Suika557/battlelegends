@@ -130,6 +130,10 @@ public:
 	{
 		return SwitchPhase != EDepotSwitchPhase::None;
 	}
+	bool IsHolstered() const
+	{
+		return bHolstered;
+	}
 	int32 Team() const;
 	FVector SightPoint() const;
 	bool HasWeapon() const
@@ -204,6 +208,7 @@ private:
 	void CreateSightSection(UProceduralMeshComponent* SightComp, int32 Index, const FDepotSightHousing& Housing, FLinearColor Tint,
 							UMaterialInterface* Base);
 	void AlignViewModel();
+	void SetViewModelVisible(bool bVisible);
 	const UInputAction* FindInputAction(const TCHAR* Name) const;
 	bool IsInputDown(APlayerController& PC, const TCHAR* Name) const;
 	FVector2D InputAxis2D(APlayerController& PC, const TCHAR* Name) const;
@@ -262,6 +267,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UAnimSequence> FallbackEquipClip;
 	FDelegateHandle ArmsBoneTransformHandle;
 	bool bSprinting = false;
+	bool bHolstered = false;
 	bool bSprintShotPending = false;
 	bool bReloadQueued = false;
 	bool bReloadUsesEvents = false;
@@ -271,6 +277,7 @@ private:
 	bool bLastJump = false;
 	bool bLastReload = false;
 	bool bLastRestart = false;
+	bool bLastHolster = false;
 	bool bLastInteract = false;
 	bool bLastSelect1 = false;
 	bool bLastSelect2 = false;

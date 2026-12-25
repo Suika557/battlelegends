@@ -16,6 +16,7 @@
 #include "InputActionValue.h"
 #include "InputMappingContext.h"
 #include "Engine/LocalPlayer.h"
+#include "InputCoreTypes.h"
 #include "DepotTests.h"
 #include "DepotReloadNotify.h"
 #include "Animation/AnimSequence.h"
@@ -296,6 +297,7 @@ void ADepotCharacter::ConfigureWeapon()
 {
 	ClearSprintShot();
 	bSprinting = false;
+	bHolstered = false;
 	SwitchPhase = EDepotSwitchPhase::None;
 	SwitchRemaining = 0;
 	SwitchTargetSlot = INDEX_NONE;
@@ -305,6 +307,7 @@ void ADepotCharacter::ConfigureWeapon()
 	bReloadUsesEvents = false;
 	bCancelUsesEvents = false;
 	ApplyWeaponDefinition();
+	SetViewModelVisible(true);
 	if(!Loadout)
 	{
 		return;
@@ -330,7 +333,7 @@ void ADepotCharacter::ConfigureWeapon()
 
 bool ADepotCharacter::ReloadWeapon()
 {
-	if(!WeaponComp || !HasWeapon())
+	if(!WeaponComp || !HasWeapon() || bHolstered)
 	{
 		return false;
 	}
@@ -440,11 +443,56 @@ bool ADepotCharacter::BeginSwitch(int32 TargetSlot)
 	}
 	TargetSlot = Mode->ResolvePlayerSlot(TargetSlot);
 	const FDepotStats* Target = Mode->FindPlayerStats(TargetSlot);
-	if(TargetSlot == INDEX_NONE || TargetSlot == WeaponComp->Slot || !Target)
+	if(TargetSlot == INDEX_NONE || !Target)
 	{
 		return false;
 	}
+	if(TargetSlot == WeaponComp->Slot)
+	{
+		if(!bHolstered)
+		{
+			return false;
+		}
+		bHolstered = false;
+		SwitchTargetSlot = WeaponComp->Slot;
+		SwitchTargetId.Reset();
+		SwitchPhase = EDepotSwitchPhase::Equip;
+		SwitchRemaining = FMath::Max(.02f, Loadout ? Loadout->EquipSeconds : .32f);
+		ReloadBlend = 0;
+		LastPose = LastArmPose = -1;
+		Aim = false;
+		AimTime = 0;
+		SetViewModelVisible(true);
+		return true;
+	}
 	const FString TargetId = Target->Instance.IsEmpty() ? Target->Id : Target->Instance;
+	if(bHolstered)
+	{
+		// Nothing is in hand: skip the holster phase and go straight to the new draw.
+		SaveCurrentWeaponState();
+		bReloadQueued = false;
+		bReloadUsesEvents = false;
+		bCancelUsesEvents = false;
+		bHoldingBreath = false;
+		ClearSprintShot();
+		Aim = false;
+		AimTime = 0;
+		ReloadPhase = EDepotReloadPhase::None;
+		Reload = 0;
+		ReloadCancelRemaining = 0;
+		SwitchTargetSlot = TargetSlot;
+		SwitchTargetId = TargetId;
+		WeaponComp->Slot = TargetSlot;
+		ApplyWeaponDefinition();
+		RestoreCurrentWeaponState();
+		bHolstered = false;
+		SetViewModelVisible(true);
+		SwitchPhase = EDepotSwitchPhase::Equip;
+		SwitchRemaining = FMath::Max(.02f, Loadout ? Loadout->EquipSeconds : .32f);
+		ReloadBlend = 0;
+		LastPose = LastArmPose = -1;
+		return true;
+	}
 	SaveCurrentWeaponState();
 	bReloadQueued = false;
 	bReloadUsesEvents = false;
@@ -479,13 +527,18 @@ void ADepotCharacter::AdvanceSwitch(float Dt)
 		SwitchRemaining = 0;
 		if(SwitchTargetSlot == INDEX_NONE)
 		{
+			bHolstered = true;
+			SetViewModelVisible(false);
 			SwitchPhase = EDepotSwitchPhase::None;
 			SwitchTargetId.Reset();
 			return;
 		}
+		SetViewModelVisible(false);
 		WeaponComp->Slot = SwitchTargetSlot;
 		ApplyWeaponDefinition();
 		RestoreCurrentWeaponState();
+		bHolstered = false;
+		SetViewModelVisible(true);
 		SwitchPhase = EDepotSwitchPhase::Equip;
 		SwitchRemaining = FMath::Max(.02f, Loadout ? Loadout->EquipSeconds : .32f);
 		ReloadBlend = 0;
@@ -1112,9 +1165,29 @@ void ADepotCharacter::InputFrame(float Dt)
 {
 	auto PC = CastChecked<APlayerController>(Controller);
 	auto Move = GetCharacterMovement();
+	const bool bHolsterKey = PC->IsInputKeyDown(EKeys::X);
+	const bool bHolsterPressed = bHolsterKey && !bLastHolster;
+	bLastHolster = bHolsterKey;
+	if(bHolsterPressed && IsPlayerControlled() && !bHolstered && SwitchPhase == EDepotSwitchPhase::None && HasWeapon())
+	{
+		bReloadQueued = false;
+		bReloadUsesEvents = false;
+		bCancelUsesEvents = false;
+		Aim = false;
+		AimTime = 0;
+		bHoldingBreath = false;
+		ReloadPhase = EDepotReloadPhase::None;
+		Reload = 0;
+		ReloadCancelRemaining = 0;
+		ClearSprintShot();
+		SwitchTargetSlot = INDEX_NONE;
+		SwitchTargetId.Reset();
+		SwitchPhase = EDepotSwitchPhase::Holster;
+		SwitchRemaining = FMath::Max(.02f, Loadout ? Loadout->HolsterSeconds : .18f);
+	}
 	const FVector2D Look = InputAxis2D(*PC, TEXT("IA_Look"));
 	const FVector2D MoveAxis = InputAxis2D(*PC, TEXT("IA_Move"));
-	const bool bFire = IsInputDown(*PC, TEXT("IA_Fire"));
+	const bool bFire = IsInputDown(*PC, TEXT("IA_Fire")) && !bHolstered;
 	const bool bAimKey = IsInputDown(*PC, TEXT("IA_Aim"));
 	const bool bSprintKey = IsInputDown(*PC, TEXT("IA_Sprint"));
 	const bool bCrouchSlideKey = IsInputDown(*PC, TEXT("IA_CrouchSlide"));
@@ -1155,7 +1228,7 @@ void ADepotCharacter::InputFrame(float Dt)
 	}
 	UpdateSpread(Dt);
 	const bool bReloadBlocksMove = SwitchPhase == EDepotSwitchPhase::None && ReloadPhase != EDepotReloadPhase::None;
-	Aim = bAimKey && HasWeapon() && ReloadPhase == EDepotReloadPhase::None && SwitchPhase == EDepotSwitchPhase::None;
+	Aim = bAimKey && HasWeapon() && !bHolstered && ReloadPhase == EDepotReloadPhase::None && SwitchPhase == EDepotSwitchPhase::None;
 	bHoldingBreath = bSprintKey && Aim && HasWeapon() && !bBreathExhausted && Breath > 0;
 	UpdateBreath(Dt);
 	const bool Scoped = Aim && WeaponComp->Stats.IsScoped();
@@ -1242,11 +1315,22 @@ void ADepotCharacter::InputFrame(float Dt)
 	{
 		Practice->HandleInput(*this, Sight, bSelect1Pressed, bSelect2Pressed, bSelect3Pressed, bInteractPressed);
 	}
+	else
+	{
+		if(bSelect1Pressed)
+		{
+			BeginSwitch(0);
+		}
+		if(bSelect2Pressed)
+		{
+			BeginSwitch(1);
+		}
+	}
 	UpdateLowReady(Sight, Dt);
 	const bool bFullyAimed = IsFullyAimed();
 	const bool bSprintReady = SprintToFire <= 0.f;
-	bool Trigger = HasWeapon() && (WeaponComp->Stats.Marksman ? bFirePressed : Fire);
-	if(!bSprintReady || ReloadPhase != EDepotReloadPhase::None || SwitchPhase != EDepotSwitchPhase::None)
+	bool Trigger = HasWeapon() && !bHolstered && (WeaponComp->Stats.Marksman ? bFirePressed : Fire);
+	if(bHolstered || !bSprintReady || ReloadPhase != EDepotReloadPhase::None || SwitchPhase != EDepotSwitchPhase::None)
 	{
 		Trigger = false;
 	}

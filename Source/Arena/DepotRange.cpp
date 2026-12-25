@@ -287,7 +287,7 @@ void ADepotRange::Equip(ADepotCharacter& Player, int32 Index)
 		return;
 	}
 	const int32 Target = ResolvePlayerSlot(Index);
-	if(Target == INDEX_NONE || Target == Player.WeaponComp->Slot)
+	if(Target == INDEX_NONE || (Target == Player.WeaponComp->Slot && !Player.IsHolstered()))
 	{
 		return;
 	}
