@@ -673,3 +673,16 @@ test('保存方案可按名称一起写入，名称非法时不改动方案组�
     assert.throws(() => savePlan(profile, catalog, 'standard', 2, parts, '1234567890123'), code('INVALID_NAME'));
     assert.deepEqual(profile, before);
 });
+
+test('空方案（含旧名称）不可应用、重命名或删除', () => {
+    let profile = newProfile();
+    let result = buy(profile, catalog, 'gun:standard');
+    profile = result.profile;
+    const gunId = result.result.itemId;
+    profile = savePlan(profile, catalog, 'standard', 0, blankParts(), '旧名字').profile;
+    const before = structuredClone(profile);
+    assert.throws(() => applyPlan(profile, catalog, gunId, 0), code('EMPTY_PLAN'));
+    assert.throws(() => renamePlan(profile, catalog, 'standard', 0, '新名字'), code('EMPTY_PLAN'));
+    assert.throws(() => deletePlan(profile, catalog, 'standard', 0), code('EMPTY_PLAN'));
+    assert.deepEqual(profile, before);
+});
