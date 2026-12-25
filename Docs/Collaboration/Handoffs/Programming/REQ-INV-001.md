@@ -35,7 +35,7 @@
 ## 交付记录 · 2026-12-25（UTC+8）· DeepSeek
 
 - 状态：玩家工作台、仓库、双槽装备、交易、改枪、详细属性占位、存档/备份/重置、尺寸编辑和 UE 接入均已完成；Node 与 UE 自动测试通过。正式界面、图标和完整物品数据后续替换。
-- 启动：双击根目录 `PlayerWorkbench.bat`，访问 `http://127.0.0.1:47832/`。玩家工作台不提供重置；重置在 Studio「游戏分配 → 玩家资料 → 重置玩家资料」两次确认。
+- 启动：运行根目录 `PlayerWorkbench.bat` 在后台启停切换（与 `StudioToggle.bat` 相同逻辑，不自动打开浏览器），启动后访问 `http://127.0.0.1:47832/`；需前台启动并自动打开浏览器时使用 `PlayerWorkbenchServe.bat`。玩家工作台不提供重置；重置在 Studio「游戏分配 → 玩家资料 → 重置玩家资料」两次确认。
 - 数据：`Saved/Player/profile.json`、`Saved/Player/profile.backup.json`、`Saved/Player/equipment.json`；物品尺寸 `PlayerWorkbench/sizes.json`，可在 Studio「物品尺寸」逐件编辑。每次成功操作保存；主档损坏自动用上一份备份恢复，双损坏由 Studio 重置。
 - 物品与仓库：初始 100000 金币、空仓库和空装备；物品目录先使用现有三把枪和 Studio 配件，所有枪和额外配件 1 金币；枪自带原厂件不可单独出售。支持 10×5 格分页、入库自动放置、屏幕边缘停留 0.5 秒翻页、拖动交换、失败复原、整库整理、同型号两把独立实例和已安装配件随枪。
 - 接口：按 `Docs/Programming/Deliveries/REQ-INV-001-PlayerEquipmentInterface.md` 生成装备文件；`visuals` 只取 `visual` 标记，`stats` 为 `weapon.base` 加玩家实例已安装配件，不继承 Studio 的 `equipped` 预设；时间字段使用秒。接口文档还记录了可选 `stats.breath`。
