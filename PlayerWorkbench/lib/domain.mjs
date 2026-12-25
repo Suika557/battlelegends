@@ -579,6 +579,9 @@ function savePlanImpl(draft, catalog, gunBaseId, index, parts, name) {
 
 function renamePlanImpl(draft, catalog, gunBaseId, index, name) {
     const plan = requirePlan(draft, gunBaseId, index);
+    if (SLOT_KEYS.every(slot => !plan.parts?.[slot])) {
+        throw new GameError('空方案不可重命名', 'EMPTY_PLAN');
+    }
     if (typeof name !== 'string' || !validPlanName(name)) {
         throw new GameError('方案名称须为 1 至 ' + PLAN_NAME_MAX + ' 个字符', 'INVALID_NAME');
     }
@@ -589,7 +592,10 @@ function renamePlanImpl(draft, catalog, gunBaseId, index, name) {
 // The five plan slots always exist. "Delete" clears one slot back to its
 // default name and empty combination instead of changing the five-plan layout.
 function deletePlanImpl(draft, catalog, gunBaseId, index) {
-    requirePlan(draft, gunBaseId, index);
+    const plan = requirePlan(draft, gunBaseId, index);
+    if (SLOT_KEYS.every(slot => !plan.parts?.[slot])) {
+        throw new GameError('空方案不可删除', 'EMPTY_PLAN');
+    }
     draft.plans[gunBaseId][index] = defaultPlan(index);
     return {gunBaseId, index, plan: structuredClone(draft.plans[gunBaseId][index])};
 }
@@ -603,6 +609,9 @@ function applyPlanImpl(draft, catalog, gunId, index, options = {}) {
     const {def: gunDef, raw: rawGun} = requireGun(catalog, gun);
     assertGunPartsKnown(draft, gun, catalog);
     const plan = requirePlan(draft, gunDef.gunId, index);
+    if (SLOT_KEYS.every(slot => !plan.parts?.[slot])) {
+        throw new GameError('空方案不可应用', 'EMPTY_PLAN');
+    }
     const desired = [];
     for (const slot of SLOT_KEYS) {
         const defId = plan.parts[slot] ?? null;

@@ -78,6 +78,13 @@ async function main() {
         body: null, muzzle: 'part:muzzle-comp', barrel: null, grip: null, rearGrip: null,
         stock: null, mag: 'part:mag-ext', optic: 'part:optic-37'
     }});
+    const blankPlanParts = {body: null, muzzle: null, barrel: null, grip: null, rearGrip: null, stock: null, mag: null, optic: null};
+    // Legacy data: an empty plan with an old custom name. The UI must still
+    // identify it as empty and display it as 空方案.
+    await post('plan/save', {gunBaseId: 'standard', index: 1, parts: blankPlanParts, name: '旧名字'});
+    // A non-empty plan for a gun with no installed extras (used to test that
+    // 当前改装 remains a real gun/attribute preview and save-empty fallback).
+    await post('plan/save', {gunBaseId: 'heavy', index: 0, parts: {...blankPlanParts, muzzle: 'part:muzzle-comp'}});
 
     chrome = spawn(browser, [
         '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-extensions',
@@ -343,6 +350,10 @@ async function main() {
     check(await waitFor(`document.querySelector('#modal')?.open && document.querySelectorAll('#modal .save-plan-slot').length === 5`), '保存方案弹窗应只有五个方案位');
     check(await evaluate(`!document.querySelector('#modal .save-plan-slot[data-index="-1"]') && !document.querySelector('#modal').textContent.includes('当前改装')`), '保存弹窗不应出现当前改装位');
     check(await evaluate(`!!document.querySelector('#save-plan-name') && !!document.querySelector('#modal [data-action="save-plan-clear-name"]')`), '保存弹窗缺少方案命名输入或清除按钮');
+    check(await evaluate(`document.querySelectorAll('#modal .save-plan-slot.empty').length === 4`), '保存弹窗应识别出四个空方案位');
+    check(await evaluate(`[...document.querySelectorAll('#modal .save-plan-slot.empty')].every(el => !el.querySelector('img,svg') && el.querySelector('.save-plan-slot-name')?.textContent.trim() === '空方案')`), '保存弹窗空方案应显示空方案且不显示枪图');
+    check(await evaluate(`document.querySelectorAll('#modal .save-plan-slot[disabled]').length === 0`), '保存弹窗空方案仍应可选作保存位置');
+    check(await evaluate(`document.querySelector('#modal .save-plan-slot[data-index="1"] .save-plan-slot-name')?.textContent.trim() === '空方案'`), '保存弹窗应忽略空方案的旧名称');
     check(await evaluate(`document.querySelectorAll('#modal .save-plan-slot.selected').length === 1`), '保存弹窗应选中一个方案位');
     await shot('15-save-plan.png');
     await click('#modal [data-action="save-plan-clear-name"]');
@@ -355,7 +366,7 @@ async function main() {
     check(await waitFor(`!document.querySelector('#modal')?.open`), '取消覆盖保存后弹窗未关闭');
     await click('.gun-save-button');
     await click('#modal [data-action="save-plan-select"][data-index="2"]');
-    check(await evaluate(`document.querySelector('#save-plan-name')?.value === '方案3'`), '保存弹窗选择位置后方案名未联动');
+    check(await evaluate(`document.querySelector('#save-plan-name')?.value === ''`), '选择空方案位时不应回填存储名称');
     await evaluate(`(() => { const input = document.querySelector('#save-plan-name'); input.value = '远射方案'; input.dispatchEvent(new Event('input', {bubbles: true})); return true; })()`);
     await click('#modal [data-action="save-plan-submit"]');
     check(await waitFor(`!document.querySelector('#modal')?.open`), '保存方案弹窗未关闭');
@@ -370,6 +381,11 @@ async function main() {
     check(await waitFor(`document.querySelector('.plan-page') && document.querySelectorAll('.plan-list-item').length === 6`), '方案页应列出当前改装加五个方案');
     check(await evaluate(`document.querySelector('.plan-list-item')?.classList.contains('active') && document.querySelector('.plan-list-item')?.textContent.includes('当前改装')`), '方案页默认应选中当前改装');
     check(await evaluate(`!document.querySelector('.plan-page').textContent.includes('推荐方案') && !document.querySelector('.plan-page').textContent.includes('装弹方案') && !document.querySelector('.plan-page').textContent.includes('导入')`), '方案页不应包含推荐/装弹/导入');
+    check(await evaluate(`document.querySelectorAll('.plan-list-item:disabled').length === 3`), '方案页应禁用三个空方案行');
+    check(await evaluate(`[...document.querySelectorAll('.plan-list-item:disabled')].every(el => el.querySelector('.plan-list-name')?.textContent.trim() === '空方案')`), '方案页空方案行应统一显示空方案');
+    check(await evaluate(`!document.querySelector('.plan-list-item[data-index="1"]')?.textContent.includes('旧名字')`), '方案页不应显示空方案的旧名称');
+    await evaluate(`document.querySelector('.plan-list-item[data-index="1"]')?.click()`);
+    check(await evaluate(`document.querySelector('.plan-list-item.active')?.dataset.index === '-1'`), '空方案行不应可点击预览');
     const currentPlanImage = await evaluate(`document.querySelector('.plan-gun')?.innerHTML`);
     const currentPlanScores = await evaluate(`[...document.querySelectorAll('.plan-attributes .score-num')].map(el => el.textContent.trim()).join(',')`);
     await shot('17-plan-current.png');
@@ -406,10 +422,16 @@ async function main() {
     check(await waitFor(`document.querySelector('#modal .save-plan-source')?.textContent.includes('当前编辑配装')`), '方案页选中当前改装时保存源不正确');
     await click('#modal [data-action="modal-close"]');
 
+    await click('.plan-list-item[data-index="2"]');
+    check(await waitFor(`document.querySelector('.plan-list-item.active')?.dataset.index === '2'`), '无法预览待删除方案');
+    check(await evaluate(`document.querySelector('.plan-stage-caption')?.textContent.includes('远射方案')`), '方案预览标题未显示当前预览方案');
     await click('[data-action="open-plan-manage"]');
     check(await waitFor(`document.querySelector('#modal')?.open && document.querySelectorAll('#modal .plan-manage-card').length === 6`), '方案管理应显示六张卡片');
     check(await evaluate(`getComputedStyle(document.querySelector('#modal .plan-manage-grid')).gridTemplateColumns.split(' ').length === 2`), '方案管理应为两列三行卡片');
     check(await evaluate(`!document.querySelector('#modal .plan-manage-card.current [data-action="plan-delete"]') && !document.querySelector('#modal .plan-manage-card.current [data-action="plan-rename"]')`), '当前改装不可删除或重命名');
+    check(await evaluate(`document.querySelectorAll('#modal .plan-manage-card.empty').length === 2`), '方案管理应识别出两个空方案卡');
+    check(await evaluate(`[...document.querySelectorAll('#modal .plan-manage-card.empty')].every(card => !card.querySelector('img,svg') && !card.querySelector('[data-action="plan-apply"], [data-action="plan-rename"], [data-action="plan-delete"]') && card.querySelector('.plan-manage-head b')?.textContent.trim() === '空方案')`), '空方案卡应显示空方案、无枪图且没有应用/重命名/删除按钮');
+    check(await evaluate(`document.querySelector('#modal .plan-manage-card[data-index="1"] .plan-manage-head b')?.textContent.trim() === '空方案' && !document.querySelector('#modal').textContent.includes('旧名字')`), '方案管理应忽略空方案旧名称');
     check(await evaluate(`!document.querySelector('#modal').textContent.includes('导入') && !document.querySelector('#modal').textContent.includes('分享')`), '方案管理不应有导入/分享');
     await shot('19-plan-manage.png');
     const balanceBeforeManageCancel = await evaluate(`document.querySelector('#balance').textContent`);
@@ -419,20 +441,53 @@ async function main() {
     await click('#modal [data-action="modal-close"]');
     check(await evaluate(`document.querySelector('#balance').textContent`) === balanceBeforeManageCancel, '取消应用方案后余额被改动');
     await click('[data-action="open-plan-manage"]');
-    await click('#modal .plan-manage-card:not(.current) [data-action="plan-rename"][data-index="3"]');
+    await click('#modal .plan-manage-card:not(.current) [data-action="plan-rename"][data-index="2"]');
     check(await waitFor(`!!document.querySelector('#plan-name-input')`), '方案管理重命名弹窗未打开');
     await evaluate(`(() => { const input = document.querySelector('#plan-name-input'); input.value = '临时方案'; input.dispatchEvent(new Event('input', {bubbles: true})); return true; })()`);
     await click('#modal [data-action="plan-rename-confirm"]');
     check(await waitFor(`!document.querySelector('#modal')?.open`), '方案管理重命名后弹窗未关闭');
     const renamedState = await fetch(origin + '/api/state').then(response => response.json());
-    check(renamedState.state.profile.plans.standard[3].name === '临时方案', '方案管理重命名未写入');
+    check(renamedState.state.profile.plans.standard[2].name === '临时方案', '方案管理重命名未写入');
+    check(await evaluate(`document.querySelector('.plan-list-item.active')?.dataset.index === '2' && document.querySelector('.plan-stage-caption')?.textContent.includes('临时方案')`), '重命名后预览方案标题未更新');
     await click('[data-action="open-plan-manage"]');
-    await click('#modal .plan-manage-card:not(.current) [data-action="plan-delete"][data-index="3"]');
+    await click('#modal .plan-manage-card:not(.current) [data-action="plan-delete"][data-index="2"]');
     check(await waitFor(`document.querySelector('#modal [data-action="modal-confirm"]') && document.querySelector('#modal .modal-head h2')?.textContent.includes('删除方案')`), '方案管理删除未二次确认');
     await click('#modal [data-action="modal-confirm"]');
     check(await waitFor(`!document.querySelector('#modal')?.open`), '方案管理删除后弹窗未关闭');
     const deletedState = await fetch(origin + '/api/state').then(response => response.json());
-    check(deletedState.state.profile.plans.standard[3].name === '方案4' && Object.values(deletedState.state.profile.plans.standard[3].parts).every(value => value === null), '方案管理删除未恢复默认空方案');
+    check(Object.values(deletedState.state.profile.plans.standard[2].parts).every(value => value === null), '删除方案后未清空其配装');
+    check(await evaluate(`document.querySelector('.plan-list-item.active')?.dataset.index === '-1'`), '预览中的方案被删除后未回退到当前改装');
+    check(await evaluate(`(() => { const row = document.querySelector('.plan-list-item[data-index="2"]'); return row?.disabled && row.querySelector('.plan-list-name')?.textContent.trim() === '空方案'; })()`), '删除后的方案行未显示空方案并禁用');
+    await click('[data-action="open-plan-manage"]');
+    check(await waitFor(`document.querySelectorAll('#modal .plan-manage-card.empty').length === 3`), '删除后方案管理应多出一个空方案卡');
+    check(await evaluate(`(() => { const card = document.querySelector('#modal .plan-manage-card[data-index="2"]'); return card?.classList.contains('empty') && !card.querySelector('img,svg') && !card.querySelector('[data-action="plan-apply"], [data-action="plan-rename"], [data-action="plan-delete"]') && card.querySelector('.plan-manage-head b')?.textContent.trim() === '空方案'; })()`), '删除后的方案卡未变为空方案');
+    await click('#modal [data-action="modal-close"]');
+
+    // A gun with no installed extras still has a real 当前改装 preview; empty
+    // saved plans remain disabled. Then making the previewed plan empty via
+    // saving must also fall back to 当前改装.
+    const heavyState = await fetch(origin + '/api/state').then(response => response.json());
+    const heavyForEmptyPlan = heavyState.state.profile.items.find(item => item.defId === 'gun:heavy' && item.location?.type === 'warehouse');
+    check(heavyForEmptyPlan, '找不到用于空方案测试的重型步枪');
+    await evaluate(`(() => { const select = document.querySelector('#gun-select'); select.value = ${JSON.stringify(heavyForEmptyPlan.id)}; select.dispatchEvent(new Event('change', {bubbles: true})); return true; })()`);
+    check(await waitFor(`document.querySelector('#gun-select')?.value === ${JSON.stringify(heavyForEmptyPlan.id)} && document.querySelector('.plan-list-item.active')?.dataset.index === '-1'`), '切换无配件枪械失败');
+    check(await evaluate(`!document.querySelector('.plan-list-item[data-index="-1"]')?.disabled && !!document.querySelector('.plan-gun svg, .plan-gun img') && document.querySelectorAll('.plan-attributes .score-card').length === 4`), '无额外配件时当前改装仍应显示枪图和属性');
+    check(await evaluate(`[...document.querySelectorAll('.plan-list-item[data-index]')].filter(el => el.dataset.index !== '0' && el.dataset.index !== '-1').every(el => el.disabled && el.querySelector('.plan-list-name')?.textContent.trim() === '空方案') && !document.querySelector('.plan-list-item[data-index="0"]')?.disabled`), '无配件枪械的四个空方案行应禁用且保留已有方案');
+    await click('.plan-list-item[data-index="0"]');
+    check(await waitFor(`document.querySelector('.plan-list-item.active')?.dataset.index === '0'`), '无法预览重型步枪非空方案');
+    await click('.gunsmith-sections [data-action="gunsmith-section"][data-section="mod"]');
+    check(await waitFor(`document.querySelectorAll('.gslot').length === 8 && !document.querySelector('.plan-page')`), '重枪切换回枪械改装失败');
+    await click('.gun-save-button');
+    check(await waitFor(`document.querySelector('#modal')?.open && document.querySelector('#modal .save-plan-source')?.textContent.includes('当前编辑配装')`), '无配件当前改装的保存源不正确');
+    await click('#modal [data-action="save-plan-submit"]');
+    check(await waitFor(`document.querySelector('#modal [data-action="modal-confirm"]') && document.querySelector('#modal .modal-head h2')?.textContent.includes('覆盖已保存方案')`), '将当前空配装保存到已有方案应二次确认');
+    await click('#modal [data-action="modal-confirm"]');
+    check(await waitFor(`!document.querySelector('#modal')?.open`), '保存空配装后弹窗未关闭');
+    await click('.gunsmith-sections [data-action="gunsmith-section"][data-section="plans"]');
+    check(await waitFor(`document.querySelector('.plan-page') && document.querySelector('.plan-list-item.active')?.dataset.index === '-1'`), '预览方案变成空方案后未回退到当前改装');
+    check(await evaluate(`(() => { const row = document.querySelector('.plan-list-item[data-index="0"]'); return row?.disabled && row.querySelector('.plan-list-name')?.textContent.trim() === '空方案'; })()`), '保存空配装后方案行未显示空方案并禁用');
+    const heavyEmptyState = await fetch(origin + '/api/state').then(response => response.json());
+    check(Object.values(heavyEmptyState.state.profile.plans.heavy[0].parts).every(value => value === null), '保存空配装后方案未变为空');
     await click('.gunsmith-sections [data-action="gunsmith-section"][data-section="mod"]');
     check(await waitFor(`document.querySelectorAll('.gslot').length === 8 && !document.querySelector('.plan-page')`), '枪械改装与方案小界面切换失败');
 

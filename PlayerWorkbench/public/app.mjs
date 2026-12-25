@@ -451,7 +451,8 @@ function sanitizeGunsmith() {
         gs.detailPage = 'damage';
     }
     const plans = view.profile.plans?.[rawWeapon.id];
-    if (!Array.isArray(plans) || gs.planPreview >= plans.length) {
+    if (!Array.isArray(plans) || gs.planPreview >= plans.length ||
+        (gs.planPreview >= 0 && (!plans[gs.planPreview] || planIsEmpty(plans[gs.planPreview])))) {
         gs.planPreview = -1;
     }
 }
@@ -1466,6 +1467,18 @@ function plansFor(rawWeapon) {
     return rawWeapon ? (view.profile.plans?.[rawWeapon.id] ?? []) : [];
 }
 
+function planIsEmpty(plan) {
+    return !!plan && SLOT_KEYS.every(slot => !plan.parts?.[slot]);
+}
+
+function planDisplayName(plan) {
+    return planIsEmpty(plan) ? '空方案' : (plan?.name ?? '');
+}
+
+function emptyPlanArtHtml() {
+    return '<div class="plan-empty-art" aria-hidden="true"></div>';
+}
+
 function planPreviewModel(gun, plan) {
     return gunsmithModelFor(gun, planDefMap(plan));
 }
@@ -1477,7 +1490,7 @@ function planPreviewContext(gun) {
     }
     const plans = plansFor(rawWeapon);
     const index = ui.gunsmith.planPreview;
-    if (index >= 0 && plans[index]) {
+    if (index >= 0 && plans[index] && !planIsEmpty(plans[index])) {
         return {
             gun, rawWeapon, plans, index, plan: plans[index], source: 'plan',
             model: planPreviewModel(gun, plans[index])
@@ -1861,22 +1874,22 @@ function planPanelHtml(model) {
 }
 
 function planListHtml(plans) {
-    const item = (index, name) => `<button type="button" class="plan-list-item ${ui.gunsmith.planPreview === index ? 'active' : ''}" data-action="plan-preview" data-index="${index}">
+    const item = (index, name, disabled = false) => `<button type="button" class="plan-list-item ${ui.gunsmith.planPreview === index ? 'active' : ''} ${disabled ? 'empty' : ''}" data-action="plan-preview" data-index="${index}" ${disabled ? 'disabled aria-disabled="true" title="空方案不可预览"' : ''}>
         <span class="plan-list-name">${esc(name)}</span>
-        ${ui.gunsmith.planPreview === index ? '<span class="plan-list-active">预览中</span>' : ''}
+        ${!disabled && ui.gunsmith.planPreview === index ? '<span class="plan-list-active">预览中</span>' : ''}
     </button>`;
     return `<aside class="plan-list" aria-label="方案列表">
         <div class="plan-list-title">方案</div>
         ${item(-1, '当前改装')}
         <div class="plan-list-subtitle">自定义方案</div>
-        ${plans.map((plan, index) => item(index, plan.name)).join('')}
+        ${plans.map((plan, index) => item(index, planDisplayName(plan), planIsEmpty(plan))).join('')}
     </aside>`;
 }
 
 function planPageHtml(context) {
     const {rawWeapon, plans, plan, model} = context;
-    const selectedLabel = plan ? `方案「${plan.name}」` : '当前改装';
-    const subtitle = `${plan ? `方案「${plan.name}」` : '当前改装'}预览对比原厂；屏息基础 20 秒。`;
+    const selectedLabel = plan ? `方案「${planDisplayName(plan)}」` : '当前改装';
+    const subtitle = `${plan ? `方案「${planDisplayName(plan)}」` : '当前改装'}预览对比原厂；屏息基础 20 秒。`;
     return `<div class="plan-page">
         ${planListHtml(plans)}
         <div class="plan-attributes">${attrsPanelHtml(model, null, {
@@ -2009,7 +2022,7 @@ function highDetailModalHtml(modal) {
     } else if (modal.source === 'plan') {
         const rawWeapon = rawWeaponOfDefId(gun.defId);
         const plan = rawWeapon ? view.profile.plans?.[rawWeapon.id]?.[modal.planIndex] : null;
-        if (plan) {
+        if (plan && !planIsEmpty(plan)) {
             model = planPreviewModel(gun, plan);
             sourceLabel = `方案「${esc(plan.name)}」预览`;
         } else {
@@ -2390,6 +2403,10 @@ function openPlanApply(index) {
     if (!gun || !rawWeapon || !plan) {
         return;
     }
+    if (planIsEmpty(plan)) {
+        toast('空方案不可应用', 'error');
+        return;
+    }
     if (hasUnknownInstalledParts(gun)) {
         toast('这把枪有定义缺失的配件，暂不能应用方案', 'error');
         return;
@@ -2453,6 +2470,10 @@ function openPlanDelete(index) {
     if (!gun || !rawWeapon || !plan) {
         return;
     }
+    if (planIsEmpty(plan)) {
+        toast('空方案不可删除', 'error');
+        return;
+    }
     openConfirm({
         title: `删除方案 ${index + 1}`,
         bodyHtml: `<p>将清空方案「${esc(plan.name)}」的组合并恢复默认名称「方案${index + 1}」。每型号始终保留 5 套方案，本次操作不会影响实际安装。</p>`,
@@ -2463,14 +2484,6 @@ function openPlanDelete(index) {
             toast('方案已删除（已清空）', 'ok');
         }
     });
-}
-
-function defaultPlanName(index) {
-    return `方案${index + 1}`;
-}
-
-function planIsSaved(plan, index) {
-    return !!plan && (SLOT_KEYS.some(slot => !!plan.parts?.[slot]) || plan.name !== defaultPlanName(index));
 }
 
 function normalizedPlanParts(parts) {
@@ -2484,6 +2497,9 @@ function normalizedPlanParts(parts) {
 function planImageHtml(gun, plan = null) {
     if (!gun) {
         return '';
+    }
+    if (plan && planIsEmpty(plan)) {
+        return emptyPlanArtHtml();
     }
     const model = plan ? planPreviewModel(gun, plan) : gunsmithModelFor(gun);
     const def = definitionOf(gun.defId);
@@ -2509,10 +2525,10 @@ function openSavePlanModal() {
     let selected = 0;
     let sourceParts;
     let sourceLabel;
-    if (previewPlan) {
+    if (previewPlan && !planIsEmpty(previewPlan)) {
         selected = gs.planPreview;
         sourceParts = normalizedPlanParts(previewPlan.parts);
-        sourceLabel = `方案「${previewPlan.name}」预览`;
+        sourceLabel = `方案「${planDisplayName(previewPlan)}」预览`;
     } else {
         sourceParts = effectivePlanParts(gunsmithModelFor(gun));
         sourceLabel = '当前编辑配装（含预安装）';
@@ -2520,7 +2536,7 @@ function openSavePlanModal() {
     const destination = plans[selected] ?? plans[0];
     ui.modal = {
         type: 'savePlan', gunId: gun.id, gunBaseId: rawWeapon.id,
-        sourceParts, sourceLabel, selected, name: destination.name
+        sourceParts, sourceLabel, selected, name: planIsEmpty(destination) ? '' : destination.name
     };
     renderModal();
     requestAnimationFrame(() => {
@@ -2550,13 +2566,14 @@ function savePlanModalHtml(modal) {
         modal.selected = 0;
     }
     if (typeof modal.name !== 'string') {
-        modal.name = plans[modal.selected].name;
+        modal.name = planIsEmpty(plans[modal.selected]) ? '' : plans[modal.selected].name;
     }
     const cards = plans.map((plan, index) => {
         const selected = modal.selected === index;
-        return `<button type="button" class="save-plan-slot ${selected ? 'selected' : ''}" data-action="save-plan-select" data-index="${index}" aria-pressed="${selected}">
-            <span class="save-plan-slot-name">${esc(plan.name)}</span>
-            <span class="save-plan-slot-art">${planImageHtml(gun, plan)}</span>
+        const empty = planIsEmpty(plan);
+        return `<button type="button" class="save-plan-slot ${selected ? 'selected' : ''} ${empty ? 'empty' : ''}" data-action="save-plan-select" data-index="${index}" aria-pressed="${selected}">
+            <span class="save-plan-slot-name">${esc(planDisplayName(plan))}</span>
+            <span class="save-plan-slot-art">${empty ? emptyPlanArtHtml() : planImageHtml(gun, plan)}</span>
         </button>`;
     }).join('');
     const maxLength = view.limits?.planNameMax ?? 12;
@@ -2598,22 +2615,27 @@ function planManageModalHtml(modal) {
     }
     const plans = plansFor(rawWeapon);
     const current = gunsmithModelFor(gun);
-    const currentCard = `<article class="plan-manage-card current">
+    const currentCard = `<article class="plan-manage-card current" data-index="-1">
         <div class="plan-manage-head"><b>当前改装</b><span class="pill">当前状态</span></div>
         <div class="plan-manage-image">${planImageHtml(gun)}</div>
         <div class="plan-manage-note">当前编辑配装；不可删除或重命名。</div>
     </article>`;
-    const cards = plans.map((plan, index) => `<article class="plan-manage-card">
-        <div class="plan-manage-head"><b title="${esc(plan.name)}">${esc(plan.name)}</b><span class="muted">方案 ${index + 1}</span></div>
-        <div class="plan-manage-image">${planImageHtml(gun, plan)}</div>
-        <div class="plan-manage-actions">
-            <button type="button" class="small primary" data-action="plan-apply" data-index="${index}" ${current.hasBlocked ? 'disabled' : ''} title="${current.hasBlocked ? '请先恢复调参配置以处理缺失定义的配件' : ''}">应用</button>
-            <button type="button" class="small" data-action="plan-rename" data-index="${index}">重命名</button>
-            <button type="button" class="small danger" data-action="plan-delete" data-index="${index}">删除</button>
-        </div>
-    </article>`).join('');
+    const cards = plans.map((plan, index) => {
+        const empty = planIsEmpty(plan);
+        return `<article class="plan-manage-card ${empty ? 'empty' : ''}" data-index="${index}">
+            <div class="plan-manage-head"><b title="${esc(planDisplayName(plan))}">${esc(planDisplayName(plan))}</b><span class="muted">方案 ${index + 1}</span></div>
+            <div class="plan-manage-image ${empty ? 'empty' : ''}">${empty ? emptyPlanArtHtml() : planImageHtml(gun, plan)}</div>
+            ${empty
+                ? '<div class="plan-manage-note">空位置；可在保存方案时选用。</div>'
+                : `<div class="plan-manage-actions">
+                    <button type="button" class="small primary" data-action="plan-apply" data-index="${index}" ${current.hasBlocked ? 'disabled' : ''} title="${current.hasBlocked ? '请先恢复调参配置以处理缺失定义的配件' : ''}">应用</button>
+                    <button type="button" class="small" data-action="plan-rename" data-index="${index}">重命名</button>
+                    <button type="button" class="small danger" data-action="plan-delete" data-index="${index}">删除</button>
+                </div>`}
+        </article>`;
+    }).join('');
     return `<div class="modal-card">
-        ${modalHead('方案管理', '第一张为当前改装，其余是五个保存的方案；当前改装不可删除或重命名。')}
+        ${modalHead('方案管理', '第一张为当前改装，其余是五个方案位；空方案不可应用、重命名或删除；当前改装不可删除或重命名。')}
         <div class="modal-body"><div class="plan-manage-grid">${currentCard}${cards}</div></div>
         <div class="modal-foot"><button type="button" data-action="modal-close">关闭</button></div>
     </div>`;
@@ -3003,7 +3025,13 @@ async function handleAction(action, element) {
             render();
             break;
         case 'plan-preview':
-            gs.planPreview = Number(data.index);
+            {
+                const index = Number(data.index);
+                const gun = itemOf(gs.gunId);
+                const rawWeapon = gun ? rawWeaponOfDefId(gun.defId) : null;
+                const plan = rawWeapon ? view.profile.plans?.[rawWeapon.id]?.[index] : null;
+                gs.planPreview = index >= 0 && plan && !planIsEmpty(plan) ? index : -1;
+            }
             sanitizeGunsmith();
             render();
             break;
@@ -3024,7 +3052,7 @@ async function handleAction(action, element) {
                 break;
             }
             modal.selected = index;
-            modal.name = plan.name;
+            modal.name = planIsEmpty(plan) ? '' : plan.name;
             renderModal();
             break;
         }
@@ -3067,7 +3095,7 @@ async function handleAction(action, element) {
                 }
                 toast('方案已保存', 'ok');
             };
-            if (planIsSaved(destination, modal.selected)) {
+            if (!planIsEmpty(destination)) {
                 openConfirm({
                     title: '覆盖已保存方案',
                     bodyHtml: `<p>将用 ${esc(modal.sourceLabel)} 覆盖方案「${esc(destination.name)}」${name !== destination.name ? `，并重命名为「${esc(name)}」` : ''}。</p>
@@ -3092,7 +3120,8 @@ async function handleAction(action, element) {
                 gs.detailPage = 'damage';
             }
             const rawWeapon = rawWeaponOfDefId(gun.defId);
-            const source = gs.section === 'plans' && gs.planPreview >= 0 && plansFor(rawWeapon)[gs.planPreview] ? 'plan' : 'current';
+            const previewPlan = gs.planPreview >= 0 ? plansFor(rawWeapon)[gs.planPreview] : null;
+            const source = gs.section === 'plans' && previewPlan && !planIsEmpty(previewPlan) ? 'plan' : 'current';
             ui.modal = {type: 'detail', gunId: gun.id, source, planIndex: source === 'plan' ? gs.planPreview : null};
             renderModal();
             break;
@@ -3119,6 +3148,10 @@ async function handleAction(action, element) {
             if (!rawWeapon || !view.profile.plans?.[rawWeapon.id]?.[index]) {
                 break;
             }
+            if (planIsEmpty(view.profile.plans[rawWeapon.id][index])) {
+                toast('空方案不可重命名', 'error');
+                break;
+            }
             ui.modal = {type: 'planRename', gunBaseId: rawWeapon.id, index};
             renderModal();
             requestAnimationFrame(() => {
@@ -3134,6 +3167,11 @@ async function handleAction(action, element) {
             const modal = ui.modal;
             const input = $('#plan-name-input');
             if (!modal || modal.type !== 'planRename' || !input) {
+                break;
+            }
+            const currentPlan = view.profile.plans?.[modal.gunBaseId]?.[modal.index];
+            if (!currentPlan || planIsEmpty(currentPlan)) {
+                toast('空方案不可重命名', 'error');
                 break;
             }
             const ok = await submit(async () => {

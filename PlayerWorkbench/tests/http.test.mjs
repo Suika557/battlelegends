@@ -153,6 +153,15 @@ test('玩家工作台HTTP：收藏、方案保存与应用、出售与记录', a
     const deleteResult = await post('/api/plan/delete', {gunBaseId: 'standard', index: 0});
     assert.equal(deleteResult.status, 200);
     assert.equal((await deleteResult.json()).state.profile.plans.standard[0].name, '方案1');
+    const emptyApply = await post('/api/plan/apply', {gunId, index: 0, buyMissing: true});
+    assert.equal(emptyApply.status, 400);
+    assert.equal((await emptyApply.json()).code, 'EMPTY_PLAN');
+    const emptyRename = await post('/api/plan/rename', {gunBaseId: 'standard', index: 0, name: '空名'});
+    assert.equal(emptyRename.status, 400);
+    assert.equal((await emptyRename.json()).code, 'EMPTY_PLAN');
+    const emptyDelete = await post('/api/plan/delete', {gunBaseId: 'standard', index: 0});
+    assert.equal(emptyDelete.status, 400);
+    assert.equal((await emptyDelete.json()).code, 'EMPTY_PLAN');
 });
 
 test('玩家工作台HTTP：主档与备份双损坏时进入待重置状态，POST返回409', async t => {
