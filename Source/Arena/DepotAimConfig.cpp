@@ -96,6 +96,7 @@ bool FDepotAimCatalog::Read(const FJsonObject& Schema, const FJsonObject& Root, 
 	Rules.Add(TEXT("breathRate")).Member = &FDepotAimTuning::BreathRate;
 	Rules.Add(TEXT("heldScale")).Member = &FDepotAimTuning::HeldScale;
 	Rules.Add(TEXT("exhaustedScale")).Member = &FDepotAimTuning::ExhaustedScale;
+	Rules.Add(TEXT("breathCamera")).Member = &FDepotAimTuning::BreathCamera;
 	Rules.Add(TEXT("windowMs")).Member = &FDepotAimTuning::WindowMs;
 	Rules.Add(TEXT("innerDeg")).Member = &FDepotAimTuning::InnerDeg;
 	Rules.Add(TEXT("outerDeg")).Member = &FDepotAimTuning::OuterDeg;

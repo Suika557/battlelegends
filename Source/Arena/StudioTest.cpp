@@ -44,7 +44,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 
 		// One degree at the first peak, 60 percent left while firing, no pulse before the shot.
 		FDepotAimMotion Spring;
-		Spring.Fire(Settings, 1., 0., .1, true);
+		Spring.Fire(Settings, 1., 0., .1, true, false);
 		ensureAlways(Spring.Angle.IsZero() && Spring.OriginCm.IsZero());
 		const double Peak = Spring.Advance(Settings, .02, Still, 0., 1., true).Y;
 		ensureAlways(FMath::IsNearlyEqual(Peak, 1., 1.e-6));
@@ -52,18 +52,43 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		ensureAlways(FMath::IsNearlyEqual(Rest, .6, 1.e-6));
 		ensureAlways(Spring.Angle.IsZero() && Spring.OriginCm.IsZero());
 
+		// Check each shot after the previous sway has settled, without releasing the trigger.
+		FDepotAimMotion Burst;
+		FDepotAimTuning BurstSettings = Settings;
+		BurstSettings.PeakMs = 20.;
+		BurstSettings.AdsRecover = 100.;
+		BurstSettings.AdsX = BurstSettings.AdsY = 1.;
+		BurstSettings.AdsLimitX = BurstSettings.AdsLimitY = 1.;
+		BurstSettings.AdsCmX = BurstSettings.AdsCmY = 1.;
+		for (int32 ShotIndex = 1; ShotIndex <= 8; ++ShotIndex)
+		{
+			Burst.Fire(BurstSettings, 1., 0., .1, true, true);
+			const double ShotPeak = Burst.Advance(BurstSettings, .02, Still, 1., 0., true).Y;
+			const bool bExpectSway = ShotIndex == 3 || ShotIndex == 6;
+			ensureAlways(FMath::IsNearlyEqual(ShotPeak, 1., 1.e-6));
+			ensureAlways(Burst.Angle.IsZero() != bExpectSway && Burst.OriginCm.IsZero() != bExpectSway);
+			ensureAlways(Burst.CameraSway.Equals(FRotator(Burst.Angle.Y, Burst.Angle.X, 0.).Quaternion(), 1.e-8));
+			ensureAlways(Burst.SightRotation().IsIdentity());
+			const double Settled = ShotPeak + Burst.Advance(BurstSettings, .58, Still, 1., 0., true).Y;
+			ensureAlways(FMath::IsNearlyEqual(Settled, .6, 1.e-6));
+		}
+		Burst.Advance(BurstSettings, .01, Still, 0., 1., false);
+		Burst.Fire(BurstSettings, 1., 0., .1, true, true);
+		ensureAlways(FMath::IsNearlyEqual(Burst.Advance(BurstSettings, .02, Still, 1., 0., true).Y, 1., 1.e-6));
+		ensureAlways(Burst.Angle.IsZero() && Burst.OriginCm.IsZero() && Burst.CameraSway.IsIdentity());
+
 		// Isolate recentering from spring motion.
 		Settings.SpringY = 0.;
 		FDepotAimMotion Recovery;
-		Recovery.Fire(Settings, 1., 0., .1, false);
+		Recovery.Fire(Settings, 1., 0., .1, false, false);
 		ensureAlways(FMath::IsNearlyEqual(Recovery.Advance(Settings, .11, Still, 0., 1., false).Y, 1., 1.e-6));
 		ensureAlways(FMath::IsNearlyEqual(Recovery.Advance(Settings, .05, Still, 0., 1., false).Y, -.5, 1.e-6));
-		Recovery.Fire(Settings, 1., 0., .1, false);
+		Recovery.Fire(Settings, 1., 0., .1, false, false);
 		Recovery.Advance(Settings, .11, Still, 0., 1., true);
 		ensureAlways(FMath::IsNearlyEqual(Recovery.Advance(Settings, 1., Still, 0., 1., false).Y, -1.5, 1.e-5));
 
 		FDepotAimMotion Control;
-		Control.Fire(Settings, 1., 0., .1, false);
+		Control.Fire(Settings, 1., 0., .1, false, false);
 		Control.Advance(Settings, .11, Still, 0., 1., true);
 		FDepotAimMotion Partial = Control;
 		const FVector2D Pan((Settings.OuterDeg + Settings.InnerDeg) * .5, 0.);
@@ -75,13 +100,14 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		ensureAlways(FMath::IsNearlyEqual(Drag.Advance(Settings, 1., Still, 0., 1., false).Y, -.3, 1.e-5));
 
 		Control.Advance(Settings, .01, FVector2D(Settings.OuterDeg + 1., 0.), 0., 1., true);
-		Control.Fire(Settings, 1., 0., .1, false);
+		Control.Fire(Settings, 1., 0., .1, false, false);
 		Control.Advance(Settings, .2, Still, 0., 1., true);
 		ensureAlways(Control.Advance(Settings, .5, Still, 0., 1., false).IsNearlyZero());
-		Control.Fire(Settings, 1., 0., .1, false);
+		Control.Fire(Settings, 1., 0., .1, false, false);
 		Control.Advance(Settings, .11, Still, 0., 1., true);
 		ensureAlways(FMath::IsNearlyEqual(Control.Advance(Settings, 1., Still, 0., 1., false).Y, -1., 1.e-5));
 
+		Settings.BreathCamera = 50.;
 		FDepotAimMotion Breath;
 		Breath.Advance(Settings, .05, Still, 0., 1., false);
 		ensureAlways(Breath.Angle.IsZero() && Breath.OriginCm.IsZero());
@@ -91,6 +117,26 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		Held.Advance(Settings, .05, Still, 1., .15, false);
 		ensureAlways(!Breath.Angle.IsNearlyZero() && Held.Angle.Equals(Breath.Angle * .15, 1.e-6));
 		ensureAlways(!Breath.OriginCm.IsNearlyZero() && Held.OriginCm.Equals(Breath.OriginCm * .15, 1.e-6));
+		const FQuat FullBreath = FRotator(Breath.Angle.Y, Breath.Angle.X, 0.).Quaternion();
+		const FQuat HalfBreath = FRotator(Breath.Angle.Y * .5, Breath.Angle.X * .5, 0.).Quaternion();
+		ensureAlways(Breath.CameraSway.Equals(HalfBreath, 1.e-8));
+		ensureAlways((Breath.CameraSway * Breath.SightRotation()).Equals(FullBreath, 1.e-8));
+		Breath.Advance(Settings, .05, Still, 0., 1., false);
+		ensureAlways(Breath.CameraSway.IsIdentity() && Breath.SightRotation().IsIdentity());
+
+		// Match phase after half the time in disorder, then verify continuous normal motion.
+		FDepotAimMotion Disordered = Breath;
+		Disordered.Advance(Settings, .05, Still, 1., 6., false, 1.);
+		Breath.Advance(Settings, .1, Still, 1., 1., false);
+		ensureAlways(Disordered.Angle.Equals(Breath.Angle * 6., 1.e-6));
+		ensureAlways(Disordered.OriginCm.Equals(Breath.OriginCm * 6., 1.e-6));
+		Disordered.Advance(Settings, .05, Still, 1., 3.5, false, .5);
+		Breath.Advance(Settings, .075, Still, 1., 1., false);
+		ensureAlways(Disordered.Angle.Equals(Breath.Angle * 3.5, 1.e-6));
+		ensureAlways(Disordered.OriginCm.Equals(Breath.OriginCm * 3.5, 1.e-6));
+		Disordered.Advance(Settings, .05, Still, 1., 1., false);
+		Breath.Advance(Settings, .05, Still, 1., 1., false);
+		ensureAlways(Disordered.Angle.Equals(Breath.Angle, 1.e-6) && Disordered.CameraSway.Equals(Breath.CameraSway, 1.e-8));
 
 		for(int FPS : {30, 45, 60, 120, 144})
 		{
@@ -545,16 +591,21 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 603)
 	{
-		ensureAlways(Player.bBreathExhausted && !Player.bHoldingBreath && Player.Breath == 0.f && Player.BreathSwayScale() == 2.f);
+		ensureAlways(Player.bBreathExhausted && !Player.bHoldingBreath && Player.Breath == 0.f && Player.BreathSwayScale() == 6.f);
 		Key(EKeys::LeftShift, false);
 	}
 	if(Frame == 682)
 	{
 		ensureAlways(Player.bBreathExhausted && Player.Breath == 0.f);
 	}
+	if (Frame == 758)
+	{
+		ensureAlways(Player.BreathSwayScale() > 3.f && Player.BreathSwayScale() < 4.f);
+	}
 	if(Frame == 782)
 	{
 		ensureAlways(Player.bBreathExhausted && Player.Breath > 15.f && Player.Breath < 25.f);
+		ensureAlways(Player.BreathSwayScale() == 1.f);
 	}
 	if(Frame == 1152)
 	{

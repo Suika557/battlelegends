@@ -11,6 +11,8 @@ Object.assign(w.base,{falloffFirst:8,falloffSecond:30,retentionNear:100,retentio
 data.parts.find(p=>p.id==='muzzle-comp').mods.falloffFirst=25;
 w.base.damage=45;
 w.base.mag=35;
+// Match the independent StudioTest equipment fixture, including the half-thousandth rounding case.
+Object.assign(w.base,{kick:.45,aimKick:.28,yaw:.06});
 w.equipped=['muzzle-comp'];
 const active=validate(data);
 const dir=new URL('../../Saved/StudioTest/',import.meta.url);

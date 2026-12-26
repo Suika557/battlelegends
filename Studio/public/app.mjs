@@ -115,7 +115,7 @@ function aimEditor(w){
         ['回正与水平轨迹','extraDelay halfLife returnX returnY yawNoise'],
         ['单发回弹 · 玩家隐藏','springX springY springRate springDamping'],
         ['高级 · 累积与起点','hipLimitX hipLimitY adsLimitX adsLimitY breathCmX breathCmY hipCmX hipCmY adsCmX adsCmY'],
-        ['高级 · 转移与晃动规则','windowMs innerDeg outerDeg peakMs breathRate heldScale exhaustedScale frameScale']
+        ['高级 · 转移与晃动规则','windowMs innerDeg outerDeg peakMs breathRate heldScale exhaustedScale breathCamera frameScale']
     ];
     const pattern=owner.yawPattern?.join(', ')??'';
     const inherited=(w?data.yawPattern:null)??defaultPattern;

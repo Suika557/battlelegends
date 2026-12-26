@@ -38,6 +38,7 @@ struct FDepotAimTuning
 	double BreathRate = 0;
 	double HeldScale = 0;
 	double ExhaustedScale = 0;
+	double BreathCamera = 0;
 	double WindowMs = 0;
 	double InnerDeg = 0;
 	double OuterDeg = 0;
@@ -73,13 +74,15 @@ private:
 struct FDepotAimMotion
 {
 public:
-	void Fire(const FDepotAimTuning& Settings, double Pitch, double YawLimit, double Interval, bool bADS);
-	FVector2D Advance(const FDepotAimTuning& Settings, double Dt, FVector2D Look, double Zoom, double BreathScale, bool bFiring);
+	void Fire(const FDepotAimTuning& Settings, double Pitch, double YawLimit, double Interval, bool bADS, bool bAutomatic);
+	FVector2D Advance(const FDepotAimTuning& Settings, double Dt, FVector2D Look, double Zoom, double BreathScale, bool bFiring,
+					  double DisorderWeight = 0.);
 	void LimitPitch(double Clipped);
 	FQuat SightRotation(double Scale = 1.) const;
 
 public:
 	FVector2D Angle = FVector2D::ZeroVector;
+	FQuat CameraSway = FQuat::Identity;
 	FVector2D OriginCm = FVector2D::ZeroVector;
 
 private:
@@ -90,6 +93,7 @@ private:
 		double Age;
 		double RiseTime;
 		bool bADS;
+		bool bAutomatic;
 		bool bRecoverable;
 	};
 	struct FSample
@@ -97,7 +101,7 @@ private:
 		FVector2D Input;
 		double Time;
 	};
-	FVector2D UpdateSway(const FDepotAimTuning& Settings, double Dt, double Zoom, double BreathScale);
+	FVector2D UpdateSway(const FDepotAimTuning& Settings, double Dt, double Zoom, double BreathScale, double DisorderWeight);
 	void TrackInput(const FDepotAimTuning& Settings, double Dt, FVector2D Look);
 	void AdvanceSpring(const FDepotAimTuning& Settings, double Dt);
 	double ConsumeInput(double Input, double& InOutRemaining, double& InOutSpring, double& InOutVelocity) const;
@@ -112,6 +116,9 @@ private:
 	double Time = 0;
 	double Delay = 0;
 	double ReturnWeight = 1;
+	static constexpr double DisorderedBreathRateScale = 2.;
+	static constexpr int32 AutomaticShotsPerSway = 3;
+	int32 AutomaticShots = 0;
 	int32 PatternIndex = 0;
 	bool bTransferring = false;
 };

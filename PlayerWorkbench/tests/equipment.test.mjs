@@ -48,9 +48,9 @@ test('标准步枪：字段、秒换算、备弹与visuals只收集visual标记'
     assert.equal(entry.stats.reload, 1.848);
     assert.equal(entry.stats.ads, 0.224);
     assert.equal(entry.stats.runToFireDelay, 0.12);
-    assert.equal(entry.stats.kick, 0.396);
-    assert.equal(entry.stats.aimKick, 0.252);
-    assert.equal(entry.stats.yaw, 0.06);
+    assert.equal(entry.stats.kick, 0.792);
+    assert.equal(entry.stats.aimKick, 0.504);
+    assert.equal(entry.stats.yaw, 0.12);
     assert.equal(entry.stats.speed, 380);
     assert.equal(entry.stats.aimSpeed, 213.75);
     assert.equal(entry.stats.aiInterval, 0.32);
@@ -107,7 +107,7 @@ test('同型号两把枪使用不同实例与各自已安装配件', () => {
     assert.deepEqual(equipment.primary[1].equipped, ['grip-vertical']);
     assert.ok(profile.items.find(item => item.id === magId));
     assert.equal(equipment.primary[1].stats.mag, 30);
-    assert.equal(equipment.primary[0].stats.kick, 0.45);
+    assert.equal(equipment.primary[0].stats.kick, 0.9);
 });
 
 test('仓库存放或未装备的枪不进入equipment输出', () => {

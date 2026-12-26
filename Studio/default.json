@@ -28,9 +28,9 @@
         "reload": 1650,
         "ads": 200,
         "runToFireDelay": 120,
-        "kick": 0.45,
-        "aimKick": 0.28,
-        "yaw": 0.06,
+        "kick": 0.9,
+        "aimKick": 0.56,
+        "yaw": 0.12,
         "speed": 380,
         "aimSpeed": 225,
         "aiInterval": 320,
@@ -46,7 +46,19 @@
         "hipSpreadRecoveryDelay": 150,
         "hipSpreadRecoverySpeed": 12
       },
-      "equipped": []
+      "equipped": [],
+      "aim": {
+        "breathX": 0.2,
+        "breathY": 0.3,
+        "hipX": 0.042,
+        "hipY": 0.063,
+        "adsX": 0.014,
+        "adsY": 0.028,
+        "hipLimitX": 0.105,
+        "hipLimitY": 0.1575,
+        "adsLimitX": 0.028,
+        "adsLimitY": 0.0525
+      }
     },
     {
       "id": "sks",

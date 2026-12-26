@@ -111,6 +111,7 @@ class ADepotCharacter : public ACharacter
 public:
 	ADepotCharacter(const FObjectInitializer& ObjectInitializer);
 	virtual void Tick(float Dt) override;
+	virtual FRotator GetViewRotation() const override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	void Deploy(const FTransform& Spawn);
@@ -200,6 +201,7 @@ private:
 	void UpdateLowReady(const FHitResult& Sight, float Dt);
 	bool ResolveShot(const FHitResult& H);
 	bool IsFullyAimed() const;
+	float BreathDisorderWeight() const;
 	FHitResult PlayerShotTrace(bool bFullyAimed) const;
 	void AdvancePlayerAim(double Dt, FVector2D Look, bool bFiring);
 	float SpreadPostureMultiplier() const;
@@ -245,6 +247,7 @@ private:
 	static constexpr float DepotBreathRecovery = 10.f;
 	static constexpr float DepotBreathRecoveryDelay = 2.f;
 	static constexpr float DepotBreathDisorderSeconds = DepotBreathRecoveryDelay * 2.f;
+	static constexpr float DepotBreathFadeSeconds = 1.f;
 	static constexpr float DepotBreathFullSeconds = DepotBreathRecoveryDelay + DepotBreathMax / DepotBreathRecovery;
 	static constexpr double DepotPitchLimit = 85.;
 	static constexpr float DepotShotRange = 9000.f;

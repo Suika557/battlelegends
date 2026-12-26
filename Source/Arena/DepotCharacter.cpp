@@ -851,10 +851,21 @@ float ADepotCharacter::SpreadPostureMultiplier() const
 	return bMoving ? Balance.HipSpreadMoving : Balance.HipSpreadStanding;
 }
 
+FRotator ADepotCharacter::GetViewRotation() const
+{
+	const FRotator Base = Super::GetViewRotation();
+	if (AimMotion.CameraSway.IsIdentity())
+	{
+		return Base;
+	}
+
+	return (Base.Quaternion() * AimMotion.CameraSway).Rotator();
+}
+
 FHitResult ADepotCharacter::PlayerShotTrace(bool bFullyAimed) const
 {
 	const FVector Eye = EyesComp->GetComponentLocation();
-	const FQuat View = Controller->GetControlRotation().Quaternion();
+	const FQuat View = GetViewRotation().Quaternion();
 	const FVector Forward = (View * AimMotion.SightRotation()).GetForwardVector();
 	const FHitResult Target = TraceSight(Eye, Forward, DepotShotRange);
 	const FVector Point = Target.bBlockingHit ? Target.ImpactPoint : Target.TraceEnd;
@@ -892,7 +903,7 @@ void ADepotCharacter::AdvancePlayerAim(double Dt, FVector2D Look, bool bFiring)
 	FVector2D Motion = FVector2D::ZeroVector;
 	if (HasWeapon() && !bHolstered && SwitchPhase == EDepotSwitchPhase::None)
 	{
-		Motion = AimMotion.Advance(AimTuning, Dt, Look, Zoom, BreathSwayScale(), bFiring);
+		Motion = AimMotion.Advance(AimTuning, Dt, Look, Zoom, BreathSwayScale(), bFiring, BreathDisorderWeight());
 	}
 	View.Pitch = FMath::Clamp(Manual + Motion.Y, -DepotPitchLimit, DepotPitchLimit);
 	AimMotion.LimitPitch(Manual + Motion.Y - View.Pitch);
@@ -964,17 +975,25 @@ EDepotHitZone ADepotCharacter::HitZoneAt(const FVector& Point) const
 	return EDepotHitZone::Limb;
 }
 
+float ADepotCharacter::BreathDisorderWeight() const
+{
+	if (!bBreathExhausted)
+	{
+		return 0.f;
+	}
+
+	const float FadeStart = DepotBreathDisorderSeconds - DepotBreathFadeSeconds;
+	return 1.f - FMath::SmoothStep(FadeStart, DepotBreathDisorderSeconds, BreathExhaustedElapsed);
+}
+
 float ADepotCharacter::BreathSwayScale() const
 {
-	if(bHoldingBreath)
+	if (bHoldingBreath)
 	{
 		return AimTuning.HeldScale * .01;
 	}
-	if(bBreathExhausted && BreathExhaustedElapsed < DepotBreathDisorderSeconds)
-	{
-		return AimTuning.ExhaustedScale * .01;
-	}
-	return 1.f;
+
+	return FMath::Lerp(1., AimTuning.ExhaustedScale * .01, BreathDisorderWeight());
 }
 
 void ADepotCharacter::FireAI(FVector Start, FVector Direction)
@@ -1031,7 +1050,7 @@ bool ADepotCharacter::ResolveShot(const FHitResult& H)
 	if(IsPlayerControlled())
 	{
 		const bool bADS = IsFullyAimed();
-		AimMotion.Fire(AimTuning, bADS ? Stats.AimKick : Stats.Kick, Stats.Yaw, Stats.Interval, bADS);
+		AimMotion.Fire(AimTuning, bADS ? Stats.AimKick : Stats.Kick, Stats.Yaw, Stats.Interval, bADS, !Stats.Marksman);
 	}
 #if WITH_EDITOR
 	if(IsPlayerControlled())
@@ -1407,6 +1426,6 @@ void ADepotCharacter::InputFrame(float Dt)
 	}
 
 	// Interaction and low ready follow the camera centre, independently of weapon sway.
-	const FHitResult Sight = TraceSight(EyesComp->GetComponentLocation(), PC->GetControlRotation().Vector(), DepotShotRange);
+	const FHitResult Sight = TraceSight(EyesComp->GetComponentLocation(), GetViewRotation().Vector(), DepotShotRange);
 	UpdateLowReady(Sight, Dt);
 }

@@ -11,6 +11,8 @@ test('v4 profiles inherit defaults and allow weapon overrides without changing p
     for(const gun of d.weapons){delete gun.aim;delete gun.yawPattern}
     const legacy=resolve(validate(d),w);
     assert.equal(resolveAim(d,w).extraDelay,10);
+    assert.equal(resolveAim(d,w).exhaustedScale,600);
+    assert.equal(resolveAim(d,w).breathCamera,50);
     d.aim={extraDelay:30,adsX:.06};
     w.aim={adsX:.09};
     assert.equal(resolveAim(validate(d),w).adsX,.09);
@@ -36,7 +38,7 @@ test('aim modifiers stack by installed part and only permitted parts can alter s
     grip.aimMods={adsY:-15};
     const tuned=resolveAim(validate(d),w);
     assert.equal(tuned.springY,36);
-    assert.equal(tuned.adsY,.06);
+    assert.equal(tuned.adsY,.021);
     assert.equal(resolveAim(d,{...w,equipped:[]}).springY,40);
     assert(!Object.hasOwn(resolve(d,w),'springY'));
     for(const bad of [{springX:2},{springDamping:1},{windowMs:1},{adsX:'3'},{adsX:301}]){
@@ -53,13 +55,20 @@ test('aim schema, UE keys and three factory profiles agree',()=>{
     assert.deepEqual(d.weapons.map(w=>resolveAim(d,w).adsRecover),[130,180,140]);
     assert.deepEqual(d.weapons.map(w=>+(resolve(d,w).interval+resolveAim(d,w).extraDelay).toFixed(3)),[78.182,130,102.45]);
 });
+test('standard red dot keeps the approved recoil and sway without trial parts',()=>{
+    const d=validate(base()),w={...d.weapons.find(g=>g.id==='standard'),equipped:['optic-redDot']};
+    const {kick,aimKick,yaw}=resolve(d,w);
+    const {breathX,breathY,hipX,hipY,adsX,adsY}=resolveAim(d,w);
+    assert.deepEqual([kick,aimKick,yaw],[.9,.56,.12]);
+    assert.deepEqual([breathX,breathY,hipX,hipY,adsX,adsY],[.2,.3,.042,.063,.014,.028]);
+});
 test('standard rifle and shared attachment arithmetic',()=>{
     const d=base(),w=d.weapons[0];
     assert.deepEqual(metrics(resolve(validate(d),w)),{rpm:880,dps:469,shots:4,ttk:205});
     w.equipped=['muzzle-comp','grip-vertical','mag-ext'];
     const v=resolve(validate(d),w);
-    assert.equal(v.kick,.329);
-    assert.equal(v.aimKick,.21);
+    assert.equal(v.kick,.657);
+    assert.equal(v.aimKick,.42);
     assert.equal(v.mag,39);
     assert.equal(v.reserve,90);
     assert.equal(v.ads,210);

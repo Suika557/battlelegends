@@ -18,8 +18,8 @@ test('四维基础评分在0到100之间且无配件时等于原厂', () => {
         }
     }
     const standardBuild = ratings.scoreBuild(standard.base, []);
-    assert.equal(standardBuild.base.control, 70);
-    assert.equal(standardBuild.base.stability, 71);
+    assert.equal(standardBuild.base.control, 39);
+    assert.equal(standardBuild.base.stability, 51);
     assert.equal(standardBuild.base.handling, 49);
     assert.equal(standardBuild.base.hipfire, 60);
 });

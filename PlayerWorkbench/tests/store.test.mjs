@@ -103,7 +103,7 @@ test('保存后 equipment.json 输出字段、单位、备弹与外观标记', t
     // Exact example from the corrected delivery interface document.
     assert.deepEqual(entry.stats, {
         damage: 32, head: 60, mag: 39, reserve: 90, interval: 0.068182, reload: 1.848,
-        ads: 0.224, runToFireDelay: 0.12, kick: 0.45, aimKick: 0.28, yaw: 0.06, speed: 380,
+        ads: 0.224, runToFireDelay: 0.12, kick: 0.9, aimKick: 0.56, yaw: 0.12, speed: 380,
         aimSpeed: 225, aiInterval: 0.32, spread: 2.2, falloffFirst: 30, falloffSecond: 45,
         retentionNear: 100, retentionMid: 90, retentionFar: 75, hipSpreadBase: 2,
         hipSpreadPerShot: 0.2, hipSpreadMax: 5, hipSpreadRecoveryDelay: 0.15,

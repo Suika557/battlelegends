@@ -189,8 +189,14 @@
     },
     "exhaustedScale": {
       "min": 100,
-      "max": 500,
-      "value": 200,
+      "max": 600,
+      "value": 600,
+      "kind": "rule"
+    },
+    "breathCamera": {
+      "min": 0,
+      "max": 100,
+      "value": 50,
       "kind": "rule"
     },
     "windowMs": {
