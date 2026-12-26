@@ -300,9 +300,6 @@ void ADepotCharacter::Visuals(float Dt)
 	{
 		return;
 	}
-	AimTime = FMath::FInterpConstantTo(AimTime, Aim && ReloadPhase == EDepotReloadPhase::None && SwitchPhase == EDepotSwitchPhase::None ? 1.f : 0.f,
-									   Dt, float(1. / FMath::Max(.001, WeaponComp->Stats.AdsTime)));
-	Zoom = FMath::SmoothStep(0.f, 1.f, AimTime);
 	const bool Scoped = WeaponComp->Stats.IsScoped();
 	// Apply magnification about the crosshair. The viewmodel compensates for
 	// the FOV so the eyepiece diameter remains fixed while changing power.
@@ -313,8 +310,6 @@ void ADepotCharacter::Visuals(float Dt)
 	{
 		ScopeFrontComp->SetVisibility(Focus < .91f && !bHolstered);
 	}
-	CameraDrop = FMath::FInterpTo(CameraDrop, bIsCrouched ? 30.f : 0.f, Dt, 16);
-	EyesComp->SetRelativeLocation({0, 0, 65. - CameraDrop});
 	Stride += Dt * Speed * .026f;
 	float Bob = FMath::Min(Speed / 400.f, 1.f) * (1 - Zoom);
 	float Punch = WeaponComp->Stats.Interval > 0 ? FMath::Max(0., WeaponComp->Clock.Left) / WeaponComp->Stats.Interval : 0.f;
@@ -334,25 +329,25 @@ void ADepotCharacter::Visuals(float Dt)
 	Window += FVector(-Punch * (Scoped ? .35 : 1.5), .55 * Bob * sin(Stride), .44 * Bob * cos(Stride * 2) - Sprint * 3);
 	FRotator Tilt = Loadout->HipAngles * (1 - Zoom);
 	Tilt.Roll += Bob * sin(Stride) * 1.25 + Sprint * 3;
-	Tilt.Pitch += Punch * (1 - Zoom);
 	const FQuat Drop = FRotator(-Loadout->ViewDropDegrees * LowReady, 0, 0).Quaternion();
 	const FQuat Rotation = Drop * Tilt.Quaternion() * FRotator(0, -90, 0).Quaternion();
 	SightPose = FTransform(Rotation, Drop.RotateVector(Window) - Rotation.RotateVector(SightPoint()));
-	if(HasWeapon() && Zoom > 0)
+	FQuat Sway = FQuat::Identity;
+	if (HasWeapon() && !bHolstered)
 	{
-		BreathPhase += Dt * BreathSwayRate;
-		const float Sway = BreathSwayScale() * Zoom;
-		const FRotator SwayRot(FMath::Sin(BreathPhase) * BreathSwayDegrees * Sway,
-							   FMath::Sin(BreathPhase * .63f + 1.3f) * BreathSwayDegrees * .75f * Sway,
-							   FMath::Sin(BreathPhase * .47f + .6f) * BreathSwayDegrees * .5f * Sway);
-		const FVector Pivot = SightPose.TransformPosition(SightPoint());
-		SightPose = FTransform(SwayRot.Quaternion(), Pivot - SwayRot.RotateVector(Pivot)) * SightPose;
+		const bool bRedDot = WeaponComp->Stats.HasOptic() && !Scoped;
+		Sway = AimMotion.SightRotation(bRedDot ? AimTuning.FrameScale * .01 : 1.);
+		SightPose = FTransform(Sway * SightPose.GetRotation(), Sway.RotateVector(SightPose.GetTranslation()));
 	}
 
 	// A reload must follow the hands freely rather than stabilizing the sight.
 	FVector Offset = FMath::Lerp(Loadout->HipOffset, Loadout->AimOffset, Zoom);
 	Offset += FVector(-Punch * 3 + Swap * 12, -Swap * 21 + Bob * sin(Stride), Bob * cos(Stride * 2) - Sprint * 3);
 	ReloadPose = FTransform(Drop * FRotator(Punch * 2, -90 + Zoom * 2, Bob * sin(Stride) * 2 + Sprint * 3).Quaternion(), Drop.RotateVector(Offset));
+	if (!Loadout->OpenSight && !bReloadPose)
+	{
+		ReloadPose = FTransform(Sway * ReloadPose.GetRotation(), Sway.RotateVector(ReloadPose.GetTranslation()));
+	}
 	ReloadBlend = FMath::Clamp(Swap * 4.f, 0.f, 1.f);
 	AlignViewModel();
 }

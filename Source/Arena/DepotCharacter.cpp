@@ -153,7 +153,6 @@ void ADepotCharacter::Deploy(const FTransform& Spawn)
 	bBreathExhausted = false;
 	bHoldingBreath = false;
 	BreathExhaustedElapsed = 0;
-	BreathPhase = 0;
 	HP = MaxHealth;
 	LowReady = Wait = Reload = Slide = SlideLock = Kick = Hurt = Hit = AimTime = Zoom = CameraDrop = 0;
 	Aim = false;
@@ -173,6 +172,7 @@ void ADepotCharacter::Deploy(const FTransform& Spawn)
 
 void ADepotCharacter::Fall()
 {
+	AimMotion = {};
 	ClearSprintShot();
 	bReloadQueued = false;
 	bReloadUsesEvents = false;
@@ -229,6 +229,10 @@ void ADepotCharacter::ApplyWeaponDefinition()
 	if(IsPlayerControlled())
 	{
 		WeaponComp->ConfigureStats(Mode->FindPlayerStats(WeaponComp->Slot));
+		AimMotion = {};
+		auto& Stats = WeaponComp->Stats;
+		AimTuning = Mode->Balance.AimCatalog.Resolve(Stats.Id, Stats.EquippedParts, Stats.BreathTime);
+		Stats.BreathTime = AimTuning.BreathSeconds;
 	}
 	else
 	{
@@ -506,6 +510,7 @@ bool ADepotCharacter::BeginSwitch(int32 TargetSlot)
 	ReloadCancelRemaining = 0;
 	SwitchTargetSlot = TargetSlot;
 	SwitchTargetId = TargetId;
+	AimMotion = {};
 	SwitchPhase = EDepotSwitchPhase::Holster;
 	SwitchRemaining = FMath::Max(.02f, Loadout ? Loadout->HolsterSeconds : .18f);
 	return true;
@@ -814,7 +819,7 @@ FHitResult ADepotCharacter::CrosshairTrace(APlayerController& PC) const
 		Direction = View.Vector();
 	}
 	// Start at the camera, even for surfaces closer than the projection near plane.
-	return TraceSight(Origin, Direction, 9000.f);
+	return TraceSight(Origin, Direction, DepotShotRange);
 }
 
 bool ADepotCharacter::IsFullyAimed() const
@@ -846,19 +851,53 @@ float ADepotCharacter::SpreadPostureMultiplier() const
 	return bMoving ? Balance.HipSpreadMoving : Balance.HipSpreadStanding;
 }
 
-FHitResult ADepotCharacter::PlayerShotTrace(const FHitResult& Sight, bool bFullyAimed) const
+FHitResult ADepotCharacter::PlayerShotTrace(bool bFullyAimed) const
 {
-	if(bFullyAimed)
+	const FVector Eye = EyesComp->GetComponentLocation();
+	const FQuat View = Controller->GetControlRotation().Quaternion();
+	const FVector Forward = (View * AimMotion.SightRotation()).GetForwardVector();
+	const FHitResult Target = TraceSight(Eye, Forward, DepotShotRange);
+	const FVector Point = Target.bBlockingHit ? Target.ImpactPoint : Target.TraceEnd;
+
+	// An offset may not move the shot through the side of cover.
+	const FVector Shift = View.RotateVector(FVector(0., AimMotion.OriginCm.X, AimMotion.OriginCm.Y));
+	FVector Start = Eye;
+	if (!Shift.IsNearlyZero() && !TraceSight(Eye, Shift.GetSafeNormal(), Shift.Size()).bBlockingHit)
 	{
-		return Sight;
+		Start += Shift;
 	}
-	const float Spread = FMath::DegreesToRadians(HipSpread * SpreadPostureMultiplier());
-	if(Spread <= .001f)
+	if (Target.bStartPenetrating || (Point - Eye).IsNearlyZero())
 	{
-		return Sight;
+		return Target;
 	}
-	const FVector Direction = (Sight.TraceEnd - Sight.TraceStart).GetSafeNormal();
-	return TraceSight(Sight.TraceStart, FMath::VRandCone(Direction, Spread), 9000.f);
+
+	FVector Direction = (Point - Start).GetSafeNormal();
+	if (!bFullyAimed)
+	{
+		const float Spread = FMath::DegreesToRadians(HipSpread * SpreadPostureMultiplier());
+		if (Spread > .001f)
+		{
+			Direction = FMath::VRandCone(Direction, Spread);
+		}
+	}
+	return TraceSight(Start, Direction, DepotShotRange);
+}
+
+void ADepotCharacter::AdvancePlayerAim(double Dt, FVector2D Look, bool bFiring)
+{
+	FRotator View = Controller->GetControlRotation();
+	const double Before = FRotator::NormalizeAxis(View.Pitch);
+	const double Manual = FMath::Clamp(Before + Look.Y, -DepotPitchLimit, DepotPitchLimit);
+	Look.Y = Manual - Before;
+	FVector2D Motion = FVector2D::ZeroVector;
+	if (HasWeapon() && !bHolstered && SwitchPhase == EDepotSwitchPhase::None)
+	{
+		Motion = AimMotion.Advance(AimTuning, Dt, Look, Zoom, BreathSwayScale(), bFiring);
+	}
+	View.Pitch = FMath::Clamp(Manual + Motion.Y, -DepotPitchLimit, DepotPitchLimit);
+	AimMotion.LimitPitch(Manual + Motion.Y - View.Pitch);
+	View.Yaw += Look.X + Motion.X;
+	Controller->SetControlRotation(View);
 }
 
 void ADepotCharacter::ResetSpread()
@@ -929,11 +968,11 @@ float ADepotCharacter::BreathSwayScale() const
 {
 	if(bHoldingBreath)
 	{
-		return DepotBreathSwayHeld;
+		return AimTuning.HeldScale * .01;
 	}
 	if(bBreathExhausted && BreathExhaustedElapsed < DepotBreathDisorderSeconds)
 	{
-		return DepotBreathSwayDisorder;
+		return AimTuning.ExhaustedScale * .01;
 	}
 	return 1.f;
 }
@@ -991,13 +1030,8 @@ bool ADepotCharacter::ResolveShot(const FHitResult& H)
 	Kick = FMath::Min(3.f, Kick + .58f);
 	if(IsPlayerControlled())
 	{
-		auto R = Controller->GetControlRotation();
-		R.Pitch = FMath::Min(85., FRotator::NormalizeAxis(R.Pitch) + (Aim ? Stats.AimKick : Stats.Kick));
-		if(Stats.Yaw > 0)
-		{
-			R.Yaw += FMath::FRandRange(-Stats.Yaw, Stats.Yaw);
-		}
-		Controller->SetControlRotation(R);
+		const bool bADS = IsFullyAimed();
+		AimMotion.Fire(AimTuning, bADS ? Stats.AimKick : Stats.Kick, Stats.Yaw, Stats.Interval, bADS);
 	}
 #if WITH_EDITOR
 	if(IsPlayerControlled())
@@ -1182,6 +1216,7 @@ void ADepotCharacter::InputFrame(float Dt)
 		ClearSprintShot();
 		SwitchTargetSlot = INDEX_NONE;
 		SwitchTargetId.Reset();
+		AimMotion = {};
 		SwitchPhase = EDepotSwitchPhase::Holster;
 		SwitchRemaining = FMath::Max(.02f, Loadout ? Loadout->HolsterSeconds : .18f);
 	}
@@ -1245,10 +1280,6 @@ void ADepotCharacter::InputFrame(float Dt)
 		bLastScopeZoom = false;
 	}
 	float Sens = Scoped ? .16f / ScopePower : Aim ? .105f : .16f;
-	auto R = PC->GetControlRotation();
-	R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch) + Look.Y * Sens, -85., 85.);
-	R.Yaw += Look.X * Sens;
-	PC->SetControlRotation(R);
 	bool Fire = bFire;
 	bool Sprint = bSprintKey && !Aim && !Fire && SprintToFire <= 0.f && !bSprintShotPending && !bReloadBlocksMove;
 	const float DefaultSpeed = GetClass()->GetDefaultObject<ADepotCharacter>()->GetCharacterMovement()->MaxWalkSpeed;
@@ -1297,8 +1328,12 @@ void ADepotCharacter::InputFrame(float Dt)
 	{
 		ReloadWeapon();
 	}
-	// The visible reticle still drives low-ready and test-range interaction. Every bullet traces its own shot.
-	const FHitResult Sight = CrosshairTrace(*PC);
+	AimTime = FMath::FInterpConstantTo(AimTime, Aim && ReloadPhase == EDepotReloadPhase::None && SwitchPhase == EDepotSwitchPhase::None ? 1.f : 0.f,
+									   Dt, float(1. / FMath::Max(.001, WeaponComp->Stats.AdsTime)));
+	Zoom = FMath::SmoothStep(0.f, 1.f, AimTime);
+	CameraDrop = FMath::FInterpTo(CameraDrop, bIsCrouched ? 30.f : 0.f, Dt, 16);
+	EyesComp->SetRelativeLocation({0, 0, 65. - CameraDrop});
+
 	const bool bInteractKey = IsInputDown(*PC, TEXT("IA_Interact"));
 	const bool bSelect1Key = IsInputDown(*PC, TEXT("IA_SelectWeapon1"));
 	const bool bSelect2Key = IsInputDown(*PC, TEXT("IA_SelectWeapon2"));
@@ -1313,7 +1348,7 @@ void ADepotCharacter::InputFrame(float Dt)
 	bLastSelect3 = bSelect3Key;
 	if(auto Practice = GetWorld()->GetAuthGameMode<ADepotRange>())
 	{
-		Practice->HandleInput(*this, Sight, bSelect1Pressed, bSelect2Pressed, bSelect3Pressed, bInteractPressed);
+		Practice->HandleInput(*this, CrosshairTrace(*PC), bSelect1Pressed, bSelect2Pressed, bSelect3Pressed, bInteractPressed);
 	}
 	else
 	{
@@ -1326,7 +1361,6 @@ void ADepotCharacter::InputFrame(float Dt)
 			BeginSwitch(1);
 		}
 	}
-	UpdateLowReady(Sight, Dt);
 	const bool bFullyAimed = IsFullyAimed();
 	const bool bSprintReady = SprintToFire <= 0.f;
 	bool Trigger = HasWeapon() && !bHolstered && (WeaponComp->Stats.Marksman ? bFirePressed : Fire);
@@ -1339,13 +1373,24 @@ void ADepotCharacter::InputFrame(float Dt)
 		Trigger = true;
 		bSprintShotPending = false;
 	}
-	if(Trigger)
+	const bool bAutomatic = Trigger && !WeaponComp->Stats.Marksman && Ammo > 0;
+	// Advance to each due round separately when several shots fall inside the same frame.
+	double TimeLeft = Dt;
+	FVector2D ManualLook = Look * Sens;
+	if (Trigger)
 	{
-		// Bound catch-up after hitches. Never accumulate credit while the trigger is up.
-		for(int32 I = 0; I < (WeaponComp->Stats.Marksman ? 1 : 4) && WeaponComp->Clock.IsReady() && Ammo > 0; ++I)
+		for (int32 I = 0; I < (WeaponComp->Stats.Marksman ? 1 : 4) && WeaponComp->Clock.IsReady() && Ammo > 0; ++I)
 		{
-			const FHitResult Shot = PlayerShotTrace(Sight, bFullyAimed);
-			if(ResolveShot(Shot) && !bFullyAimed)
+			const double Overrun = bAutomatic && !bFirePressed ? FMath::Clamp(-WeaponComp->Clock.Left, 0., TimeLeft) : 0.;
+			AdvancePlayerAim(TimeLeft - Overrun, ManualLook, bAutomatic);
+			ManualLook = FVector2D::ZeroVector;
+			TimeLeft = Overrun;
+			const FHitResult Shot = PlayerShotTrace(bFullyAimed);
+			if (!ResolveShot(Shot))
+			{
+				break;
+			}
+			if (!bFullyAimed)
 			{
 				HipSpread = FMath::Min(WeaponComp->Stats.HipSpreadMax, HipSpread + WeaponComp->Stats.HipSpreadPerShot);
 				HipSpreadDelay = WeaponComp->Stats.HipSpreadRecoveryDelay;
@@ -1356,4 +1401,12 @@ void ADepotCharacter::InputFrame(float Dt)
 	{
 		WeaponComp->Clock.Left = FMath::Max(0., WeaponComp->Clock.Left);
 	}
+	if (TimeLeft > 0. || !ManualLook.IsZero())
+	{
+		AdvancePlayerAim(TimeLeft, ManualLook, bAutomatic);
+	}
+
+	// Interaction and low ready follow the camera centre, independently of weapon sway.
+	const FHitResult Sight = TraceSight(EyesComp->GetComponentLocation(), PC->GetControlRotation().Vector(), DepotShotRange);
+	UpdateLowReady(Sight, Dt);
 }

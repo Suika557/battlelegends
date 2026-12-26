@@ -142,6 +142,10 @@ public:
 	}
 	EDepotHitZone HitZoneAt(const FVector& Point) const;
 	float BreathSwayScale() const;
+	FQuat GetSightRotation() const
+	{
+		return AimMotion.SightRotation();
+	}
 	float BreathAlpha() const
 	{
 		return Breath / DepotBreathMax;
@@ -157,7 +161,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Depot", meta = (ClampMin = 1, ClampMax = 50)) float HeadZone = 29;
 	UPROPERTY(EditDefaultsOnly, Category = "Depot", meta = (ClampMin = 0, ClampMax = 80)) float ChestZone = 30;
 	UPROPERTY(EditDefaultsOnly, Category = "Depot", meta = (ClampMin = 0, ClampMax = 80)) float AbdomenZone = 30;
-	// Placeholder viewmodel sway; it does not affect shot direction or spread.
+	// Retained for serialized loadouts. Studio now supplies player sway.
 	UPROPERTY(EditDefaultsOnly, Category = "Depot", meta = (ClampMin = 0)) float BreathSwayDegrees = .55f;
 	UPROPERTY(EditDefaultsOnly, Category = "Depot", meta = (ClampMin = 0)) float BreathSwayRate = 1.4f;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Depot") TObjectPtr<UDepotLoadout> Loadout;
@@ -194,9 +198,10 @@ private:
 	FHitResult TraceSight(FVector Start, FVector Direction, float Range) const;
 	FHitResult CrosshairTrace(APlayerController& PC) const;
 	void UpdateLowReady(const FHitResult& Sight, float Dt);
-	bool ResolveShot(const FHitResult& Sight);
+	bool ResolveShot(const FHitResult& H);
 	bool IsFullyAimed() const;
-	FHitResult PlayerShotTrace(const FHitResult& Sight, bool bFullyAimed) const;
+	FHitResult PlayerShotTrace(bool bFullyAimed) const;
+	void AdvancePlayerAim(double Dt, FVector2D Look, bool bFiring);
 	float SpreadPostureMultiplier() const;
 	void UpdateSpread(float Dt);
 	void ResetSpread();
@@ -241,8 +246,8 @@ private:
 	static constexpr float DepotBreathRecoveryDelay = 2.f;
 	static constexpr float DepotBreathDisorderSeconds = DepotBreathRecoveryDelay * 2.f;
 	static constexpr float DepotBreathFullSeconds = DepotBreathRecoveryDelay + DepotBreathMax / DepotBreathRecovery;
-	static constexpr float DepotBreathSwayHeld = .15f;
-	static constexpr float DepotBreathSwayDisorder = 2.f;
+	static constexpr double DepotPitchLimit = 85.;
+	static constexpr float DepotShotRange = 9000.f;
 	struct FDepotWeaponState
 	{
 		int32 Ammo = 0;
@@ -259,7 +264,8 @@ private:
 	float AimTime = 0, ReloadBlend = 0;
 	float HipSpreadDelay = 0;
 	float BreathExhaustedElapsed = 0;
-	float BreathPhase = 0;
+	FDepotAimTuning AimTuning;
+	FDepotAimMotion AimMotion;
 	float SwitchRemaining = 0, ReloadCancelRemaining = 0;
 	int32 SwitchTargetSlot = INDEX_NONE;
 	FString SwitchTargetId;

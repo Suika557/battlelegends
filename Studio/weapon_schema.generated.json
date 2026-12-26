@@ -1,5 +1,236 @@
 {
   "schemaVersion": 3,
+  "aimFields": {
+    "breathX": {
+      "min": 0,
+      "max": 3,
+      "value": 0.1,
+      "kind": "normal"
+    },
+    "breathY": {
+      "min": 0,
+      "max": 3,
+      "value": 0.15,
+      "kind": "normal"
+    },
+    "hipX": {
+      "min": 0,
+      "max": 3,
+      "value": 0.12,
+      "kind": "normal"
+    },
+    "hipY": {
+      "min": 0,
+      "max": 3,
+      "value": 0.18,
+      "kind": "normal"
+    },
+    "adsX": {
+      "min": 0,
+      "max": 3,
+      "value": 0.04,
+      "kind": "normal"
+    },
+    "adsY": {
+      "min": 0,
+      "max": 3,
+      "value": 0.08,
+      "kind": "normal"
+    },
+    "hipRecover": {
+      "min": 1,
+      "max": 1500,
+      "value": 110,
+      "kind": "normal"
+    },
+    "adsRecover": {
+      "min": 1,
+      "max": 1500,
+      "value": 130,
+      "kind": "normal"
+    },
+    "breathSeconds": {
+      "min": 0.1,
+      "max": 120,
+      "value": 20,
+      "kind": "normal"
+    },
+    "springX": {
+      "min": 0,
+      "max": 100,
+      "value": 30,
+      "kind": "spring"
+    },
+    "springY": {
+      "min": 0,
+      "max": 100,
+      "value": 40,
+      "kind": "spring"
+    },
+    "springRate": {
+      "min": 5,
+      "max": 160,
+      "value": 48,
+      "kind": "spring"
+    },
+    "springDamping": {
+      "min": 0.4,
+      "max": 2,
+      "value": 1,
+      "kind": "spring"
+    },
+    "returnX": {
+      "min": 0,
+      "max": 100,
+      "value": 100,
+      "kind": "normal"
+    },
+    "returnY": {
+      "min": 0,
+      "max": 100,
+      "value": 100,
+      "kind": "normal"
+    },
+    "halfLife": {
+      "min": 1,
+      "max": 1000,
+      "value": 50,
+      "kind": "normal"
+    },
+    "extraDelay": {
+      "min": 0,
+      "max": 2000,
+      "value": 10,
+      "kind": "normal"
+    },
+    "yawNoise": {
+      "min": 0,
+      "max": 100,
+      "value": 18,
+      "kind": "normal"
+    },
+    "breathCmX": {
+      "min": 0,
+      "max": 8,
+      "value": 1,
+      "kind": "normal"
+    },
+    "breathCmY": {
+      "min": 0,
+      "max": 8,
+      "value": 1.5,
+      "kind": "normal"
+    },
+    "hipCmX": {
+      "min": 0,
+      "max": 8,
+      "value": 0.8,
+      "kind": "normal"
+    },
+    "hipCmY": {
+      "min": 0,
+      "max": 8,
+      "value": 1.2,
+      "kind": "normal"
+    },
+    "adsCmX": {
+      "min": 0,
+      "max": 8,
+      "value": 0.5,
+      "kind": "normal"
+    },
+    "adsCmY": {
+      "min": 0,
+      "max": 8,
+      "value": 1,
+      "kind": "normal"
+    },
+    "hipLimitX": {
+      "min": 0,
+      "max": 8,
+      "value": 0.3,
+      "kind": "normal"
+    },
+    "hipLimitY": {
+      "min": 0,
+      "max": 8,
+      "value": 0.45,
+      "kind": "normal"
+    },
+    "adsLimitX": {
+      "min": 0,
+      "max": 8,
+      "value": 0.08,
+      "kind": "normal"
+    },
+    "adsLimitY": {
+      "min": 0,
+      "max": 8,
+      "value": 0.15,
+      "kind": "normal"
+    },
+    "peakMs": {
+      "min": 1,
+      "max": 150,
+      "value": 15,
+      "kind": "rule"
+    },
+    "breathRate": {
+      "min": 0.1,
+      "max": 10,
+      "value": 1.4,
+      "kind": "rule"
+    },
+    "heldScale": {
+      "min": 0,
+      "max": 100,
+      "value": 15,
+      "kind": "rule"
+    },
+    "exhaustedScale": {
+      "min": 100,
+      "max": 500,
+      "value": 200,
+      "kind": "rule"
+    },
+    "windowMs": {
+      "min": 20,
+      "max": 500,
+      "value": 100,
+      "kind": "rule"
+    },
+    "innerDeg": {
+      "min": 0,
+      "max": 30,
+      "value": 3,
+      "kind": "rule"
+    },
+    "outerDeg": {
+      "min": 1,
+      "max": 90,
+      "value": 12,
+      "kind": "rule"
+    },
+    "frameScale": {
+      "min": 0,
+      "max": 100,
+      "value": 45,
+      "kind": "rule"
+    }
+  },
+  "springParts": [
+    "stock-tactical"
+  ],
+  "defaultPattern": [
+    0.3,
+    0.55,
+    0.85,
+    0.4,
+    -0.35,
+    -0.7,
+    -0.5,
+    0.2
+  ],
   "fields": {
     "damage": {
       "min": 1,

@@ -29,9 +29,68 @@ export const slots={body:'枪身',muzzle:'枪口',barrel:'枪管',grip:'前握�
 export const visuals={Advanced:['body','SKS 先进枪身'],Long:['barrel','SKS 长枪管'],Vertical:['grip','垂直握把'],Zoom37:['optic','3–7 倍光学瞄准镜'],Tactical:['stock','战术枪托'],Flash:['muzzle','消焰器']};
 export const previews={Brake:['muzzle','制退器'],Short:['barrel','短枪管'],Rubber:['rearGrip','橡胶后握把'],Light:['stock','轻型枪托'],Extended:['mag','扩容弹匣'],Dot:['optic','红点瞄具']};
 const fieldRules=defs=>Object.fromEntries(Object.entries(defs).map(([id,[,,min,max]])=>[id,{min,max,whole:integer.includes(id)}]));
+// Sway is resolved separately from public stats so it never enters equipment or player ratings.
+export const aimFields={
+    breathX:['水平呼吸','°',0,3,0.1],
+    breathY:['垂直呼吸','°',0,3,0.15],
+    hipX:['腰射水平晃动','°',0,3,0.12],
+    hipY:['腰射垂直晃动','°',0,3,0.18],
+    adsX:['开镜水平晃动','°',0,3,0.04],
+    adsY:['开镜垂直晃动','°',0,3,0.08],
+    hipRecover:['腰射晃动恢复','ms',1,1500,110],
+    adsRecover:['开镜晃动恢复','ms',1,1500,130],
+    breathSeconds:['屏息时长','s',0.1,120,20],
+    springX:['水平回弹比例','%',0,100,30,'spring'],
+    springY:['垂直回弹比例','%',0,100,40,'spring'],
+    springRate:['回弹强度','rad/s',5,160,48,'spring'],
+    springDamping:['回弹阻尼比','',0.4,2,1,'spring'],
+    returnX:['水平回正比例','%',0,100,100],
+    returnY:['垂直回正比例','%',0,100,100],
+    halfLife:['回正半衰期','ms',1,1000,50],
+    extraDelay:['额外回正延迟','ms',0,2000,10],
+    yawNoise:['水平轨迹随机量','%',0,100,18],
+    breathCmX:['呼吸起点水平','cm',0,8,1],
+    breathCmY:['呼吸起点垂直','cm',0,8,1.5],
+    hipCmX:['腰射起点水平','cm',0,8,0.8],
+    hipCmY:['腰射起点垂直','cm',0,8,1.2],
+    adsCmX:['开镜起点水平','cm',0,8,0.5],
+    adsCmY:['开镜起点垂直','cm',0,8,1],
+    hipLimitX:['腰射水平累积上限','°',0,8,0.3],
+    hipLimitY:['腰射垂直累积上限','°',0,8,0.45],
+    adsLimitX:['开镜水平累积上限','°',0,8,0.08],
+    adsLimitY:['开镜垂直累积上限','°',0,8,0.15],
+    peakMs:['晃动达峰','ms',1,150,15,'rule'],
+    breathRate:['呼吸频率系数','rad/s',0.1,10,1.4,'rule'],
+    heldScale:['屏息晃动','%',0,100,15,'rule'],
+    exhaustedScale:['耗尽晃动','%',100,500,200,'rule'],
+    windowMs:['转移检测时长','ms',20,500,100,'rule'],
+    innerDeg:['完全回正范围','°',0,30,3,'rule'],
+    outerDeg:['停止回正阈值','°',1,90,12,'rule'],
+    frameScale:['红点镜框跟随','%',0,100,45,'rule']
+};
+export const springParts=['stock-tactical'];
+export const defaultPattern=[.3,.55,.85,.4,-.35,-.7,-.5,.2];
+export const aimModAllowed=(part,key)=>Object.hasOwn(aimFields,key)&&aimFields[key][5]!=='rule'&&
+    (aimFields[key][5]!=='spring'||springParts.includes(part.id));
+export function aimBase(data,gun,key){
+    return gun?.aim?.[key]??data.aim?.[key]??aimFields[key][4];
+}
+export function resolveAim(data,gun){
+    const out={};
+    for(const [k,[,,lo,hi,,kind]] of Object.entries(aimFields)){
+        if(kind==='rule'){out[k]=aimBase(data,gun,k);continue}
+        const sum=gun.equipped.reduce((n,id)=>n+(find(data.parts,id)?.aimMods?.[k]??0),0);
+        const result=Math.floor(aimBase(data,gun,k)*(1+sum*.01)*1000+.500000001)/1000;
+        out[k]=Math.min(hi,Math.max(lo,result));
+    }
+    return out;
+}
 export function gameSchema(){
     return {
         schemaVersion:3,
+        aimFields:Object.fromEntries(Object.entries(aimFields).map(([k,[,,min,max,value,kind]])=>
+            [k,{min,max,value,kind:kind??'normal'}])),
+        springParts,defaultPattern,
         fields:fieldRules(fields),
         hipSpreadPosture:Object.fromEntries(postureKeys.map(k=>[k,{min:postureLimits.min,max:postureLimits.max}])),
         slots:Object.keys(slots),
@@ -120,8 +179,34 @@ export function validate(d){
             require(has(fields,k)&&Number.isFinite(n)&&n>=limits.minModPercent&&n<=limits.maxModPercent,
                 p.name+' 的修正须在 '+limits.minModPercent+'% 至 +'+limits.maxModPercent+'% 之间');
     }
+    function checkAim(owner,label){
+        if(has(owner,'aim')){
+            require(obj(owner.aim),label+'瞄准设置格式错误');
+            for(const [k,v] of Object.entries(owner.aim)){
+                require(has(aimFields,k),label+'存在未知瞄准属性');
+                const [name,,lo,hi]=aimFields[k];
+                require(Number.isFinite(v)&&v>=lo&&v<=hi,label+name+'应为 '+lo+' 至 '+hi);
+            }
+        }
+        require(aimBase(d,owner,'innerDeg')<aimBase(d,owner,'outerDeg'),label+'完全回正范围须小于停止回正阈值');
+        if(has(owner,'yawPattern')){
+            const path=owner.yawPattern;
+            require(Array.isArray(path)&&path.length>0&&path.length<=64&&path.every(v=>Number.isFinite(v)&&Math.abs(v)<=1),
+                label+'水平轨迹须包含 1 至 64 个介于 -1 和 1 之间的值');
+        }
+    }
+    checkAim(d,'全局');
+    for(const part of d.parts){
+        if(!has(part,'aimMods'))continue;
+        require(obj(part.aimMods),part.name+' 瞄准修正格式错误');
+        for(const [k,n] of Object.entries(part.aimMods)){
+            require(aimModAllowed(part,k)&&Number.isFinite(n)&&n>=limits.minModPercent&&n<=limits.maxModPercent,
+                part.name+' 无权修改该瞄准属性或修正超出范围');
+        }
+    }
     const fixed={standard:'rifle',heavy:'rifle',sks:'sks'};
     for(const w of d.weapons){
+        checkAim(w,w.name);
         require(w.model===undefined||['sks','rifle'].includes(w.model),'未知枪型');
         require(!has(fixed,w.id)||family(w)===fixed[w.id],'内置武器与枪型不一致');
         const used=new Set();

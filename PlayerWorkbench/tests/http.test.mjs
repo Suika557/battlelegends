@@ -1,9 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createService} from '../server.mjs';
-import {tempProject} from './helpers.mjs';
+import {createService,stateView} from '../server.mjs';
+import {tempProject,defaultCatalog,defaultBalance} from './helpers.mjs';
 import {playerPaths} from '../lib/store.mjs';
+
+test('player responses omit tuning, private modifiers and recoil paths',()=>{
+    const data=defaultBalance();
+    data.aim={springY:50};
+    const stock=data.parts.find(p=>p.id==='stock-tactical');
+    stock.aimMods={springY:-20};
+    const catalog=defaultCatalog(data);
+    const response=stateView({balance:{data},catalog});
+    assert.doesNotMatch(JSON.stringify(response),/"(aimMods|springY|aim|yawPattern)":/);
+    assert.equal(stock.aimMods.springY,-20);
+    assert.equal(data.aim.springY,50);
+    assert.equal(response.balance.weapons[0].base.kick,data.weapons[0].base.kick);
+});
 
 async function start(t) {
     const root = tempProject(null);

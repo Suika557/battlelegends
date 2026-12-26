@@ -4,6 +4,7 @@
 #include "DepotCharacter.h"
 #include "Engine/World.h"
 #include "Engine/Canvas.h"
+#include "GameFramework/PlayerController.h"
 
 void AYardHUD::DrawFatalLine(const FString& Text, float CenterY, float Scale, FLinearColor Color)
 {
@@ -76,7 +77,20 @@ void AYardHUD::DrawHUD()
 	float X = Canvas->SizeX * .5f, Y = Canvas->SizeY * .5f;
 	FLinearColor Blue(.09f, .64f, 1), Dark(.012f, .03f, .055f, .92f), Red(1, .2f, .06f), White = FLinearColor::White;
 	const bool Scope = A->WeaponComp->Stats.IsScoped() && A->SightBlend() > .91f;
-	if(Scope)
+	// Use the actual camera projection, including scope zoom and aspect ratio.
+	float AimX = X;
+	float AimY = Y;
+	if (A->HasWeapon() && PlayerOwner)
+	{
+		FVector Eye;
+		FRotator View;
+		PlayerOwner->GetPlayerViewPoint(Eye, View);
+		const FVector Ray = (View.Quaternion() * A->GetSightRotation()).GetForwardVector();
+		const FVector Screen = Canvas->Project(Eye + Ray * 100.);
+		AimX = Screen.X;
+		AimY = Screen.Y;
+	}
+	if (Scope)
 	{
 		const FLinearColor Ink(.002f, .003f, .005f, .95f);
 		// Vignette the periphery of the full-camera zoom, leaving the physical
@@ -84,7 +98,7 @@ void AYardHUD::DrawHUD()
 		TArray<FCanvasUVTri> Rim;
 		constexpr int Segments = 96;
 		Rim.Reserve(Segments * 2);
-		const FVector2D Centre(X, Y);
+		const FVector2D Centre(AimX, AimY);
 		const float Fade = FMath::SmoothStep(.91f, .99f, A->SightBlend());
 		const FLinearColor Inner(0, 0, 0, .48f * Fade), Outer(0, 0, 0, .98f * Fade);
 		FVector2D Last(1, 0);
@@ -110,18 +124,18 @@ void AYardHUD::DrawHUD()
 		const float R = X * .409f / (1.f + 5.65f * FMath::Tan(FMath::DegreesToRadians(47.f)) / (5.6f * A->ScopePower));
 		for(int Sign : {-1, 1})
 		{
-			DrawLine(X + Sign * 6, Y, X + Sign * R, Y, Ink, 1);
-			DrawLine(X, Y + Sign * 6, X, Y + Sign * R, Ink, 1);
-			DrawLine(X + Sign * R * .56f, Y, X + Sign * R, Y, Ink, 4);
+			DrawLine(AimX + Sign * 6, AimY, AimX + Sign * R, AimY, Ink, 1);
+			DrawLine(AimX, AimY + Sign * 6, AimX, AimY + Sign * R, Ink, 1);
+			DrawLine(AimX + Sign * R * .56f, AimY, AimX + Sign * R, AimY, Ink, 4);
 			for(int I = 1; I <= 6; I++)
 			{
 				const float D = Sign * R * .078f * I, T = (I % 2 ? .015f : .029f) * R;
-				DrawLine(X + D, Y - T, X + D, Y + T, Ink, 1);
-				DrawLine(X - T, Y + D, X + T, Y + D, Ink, 1);
+				DrawLine(AimX + D, AimY - T, AimX + D, AimY + T, Ink, 1);
+				DrawLine(AimX - T, AimY + D, AimX + T, AimY + D, Ink, 1);
 			}
 		}
-		DrawLine(X, Y + R * .56f, X, Y + R, Ink, 4);
-		DrawCenteredText(FString::Printf(TEXT("%dX"), A->ScopePower), X + R * .47f, Y + R * .5f, 1.24f, Ink);
+		DrawLine(AimX, AimY + R * .56f, AimX, AimY + R, Ink, 4);
+		DrawCenteredText(FString::Printf(TEXT("%dX"), A->ScopePower), AimX + R * .47f, AimY + R * .5f, 1.24f, Ink);
 	}
 	if(auto Range = GetWorld()->GetAuthGameMode<ADepotRange>())
 	{
@@ -164,16 +178,16 @@ void AYardHUD::DrawHUD()
 		if(Scope || (A->WeaponComp->Stats.HasOptic() && !A->WeaponComp->Stats.IsScoped() && A->SightBlend() > .82f))
 		{
 			float Radius = FMath::Max(1.05f, Canvas->SizeX * .0011f);
-			DrawRect(FLinearColor(1, .015f, .001f, .28f), X - Radius - 1, Y - Radius - 1, Radius * 2 + 2, Radius * 2 + 2);
-			DrawRect(A->Hit > 0 ? White : FLinearColor(1, .03f, .008f), X - Radius, Y - Radius, Radius * 2, Radius * 2);
+			DrawRect(FLinearColor(1, .015f, .001f, .28f), AimX - Radius - 1, AimY - Radius - 1, Radius * 2 + 2, Radius * 2 + 2);
+			DrawRect(A->Hit > 0 ? White : FLinearColor(1, .03f, .008f), AimX - Radius, AimY - Radius, Radius * 2, Radius * 2);
 		}
 		else
 		{
 			for(int S : {-1, 1})
 			{
 				float Gap = 4 + A->Kick * 3;
-				DrawLine(X + Gap * S, Y, X + (Gap + 8) * S, Y, A->Hit > 0 ? Red : White, 2);
-				DrawLine(X, Y + Gap * S, X, Y + (Gap + 8) * S, A->Hit > 0 ? Red : White, 2);
+				DrawLine(AimX + Gap * S, AimY, AimX + (Gap + 8) * S, AimY, A->Hit > 0 ? Red : White, 2);
+				DrawLine(AimX, AimY + Gap * S, AimX, AimY + (Gap + 8) * S, A->Hit > 0 ? Red : White, 2);
 			}
 		}
 	}

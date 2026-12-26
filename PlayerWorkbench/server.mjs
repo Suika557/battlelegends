@@ -46,6 +46,9 @@ const contentTypes = {
 
 export function stateView(state) {
     const catalog = state.catalog;
+    const {aim,yawPattern,...balance} = state.balance.data;
+    balance.weapons = balance.weapons.map(({aim,yawPattern,...weapon}) => weapon);
+    balance.parts = balance.parts.map(({aimMods,...part}) => part);
     return {
         profile: state.profile,
         catalog: {
@@ -53,7 +56,7 @@ export function stateView(state) {
             sizes: catalog.sizes,
             sizesSignature: catalog.sizesSignature
         },
-        balance: state.balance.data,
+        balance,
         balanceSource: state.balance.source,
         warnings: state.warnings,
         source: state.source,

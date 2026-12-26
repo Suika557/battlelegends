@@ -123,3 +123,27 @@ footer{justify-content:flex-end;margin-top:20px}.changes{display:grid;grid-templ
  .size-row{grid-template-columns:1fr;align-items:flex-start}
  .size-fields{justify-content:flex-start}
 }
+
+.tabs{overflow-x:auto}.tabs button{flex-shrink:0}
+.aim-group>summary{cursor:pointer;font-weight:650;font-size:15px;padding-bottom:5px}
+.aim-group[open]>summary{color:var(--violet)}
+.aim-group>summary::marker{color:var(--violet)}
+.aim-row{display:grid;align-items:center;gap:12px;padding:8px 0;grid-template-columns:minmax(130px,1fr) minmax(86px,120px) 72px minmax(76px,1fr);border-top:1px solid var(--line)}
+.aim-row input{width:100%;min-width:0;text-align:right;font-variant-numeric:tabular-nums}
+.aim-row output{text-align:right;color:var(--violet);font-weight:650;font-variant-numeric:tabular-nums}
+.aim-row input:invalid{border-color:var(--red)}
+.aim-head{font-size:12px;color:var(--muted);border-top:none}
+.aim-head span:last-child{text-align:right}
+.aim-path{display:block;margin:10px 0;color:var(--muted)}
+.aim-path input{display:block;width:100%;margin-top:6px}
+.aim-group #return-delay{font-weight:600;color:var(--violet)}
+@media(max-width:1230px){
+ .aim-row{gap:5px;grid-template-columns:minmax(100px,1fr) 80px 44px minmax(64px,.6fr)}
+ .aim-group{padding:14px}
+}
+@media(max-width:520px){
+ .aim-row{font-size:12px;grid-template-columns:minmax(80px,1fr) 68px 34px 58px}
+ .aim-row input{padding:5px 3px}
+ .aim-group{padding:10px}
+ .tabs{padding:0 10px;gap:12px}
+}

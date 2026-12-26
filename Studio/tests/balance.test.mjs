@@ -4,8 +4,55 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {service} from '../server.mjs';
-import {damageAt,metrics,resolve,validate,platform,openSlots,switchPart,gameSchema,slots} from '../public/model.mjs';
+import {resolveAim,damageAt,metrics,resolve,validate,platform,openSlots,switchPart,gameSchema,slots} from '../public/model.mjs';
 const base=()=>JSON.parse(fs.readFileSync(new URL('../default.json',import.meta.url)));
+test('v4 profiles inherit defaults and allow weapon overrides without changing public stats',()=>{
+    const d=base(),w=d.weapons[0];
+    for(const gun of d.weapons){delete gun.aim;delete gun.yawPattern}
+    const legacy=resolve(validate(d),w);
+    assert.equal(resolveAim(d,w).extraDelay,10);
+    d.aim={extraDelay:30,adsX:.06};
+    w.aim={adsX:.09};
+    assert.equal(resolveAim(validate(d),w).adsX,.09);
+    assert.equal(resolveAim(d,w).extraDelay,30);
+    assert.equal(resolveAim(d,d.weapons[1]).adsX,.06);
+    assert.deepEqual(legacy,resolve(d,w));
+    for(const yawPattern of [[],[1.2],['1'],Array(65).fill(.1)]){
+        w.yawPattern=yawPattern;
+        assert.throws(()=>validate(d));
+    }
+    w.yawPattern=[-.6,.3];
+    for(const bad of [{innerDeg:12},{windowMs:0},{extraDelay:-1},{adsX:null},{springDamping:0},{unknown:1}]){
+        w.aim=bad;
+        assert.throws(()=>validate(d));
+    }
+});
+test('aim modifiers stack by installed part and only permitted parts can alter spring settings',()=>{
+    const d=base(),w=d.weapons[0];
+    const stock=d.parts.find(p=>p.id==='stock-tactical');
+    const grip=d.parts.find(p=>p.id==='grip-vertical');
+    w.equipped=[stock.id,grip.id];
+    stock.aimMods={springY:-10,adsY:-10};
+    grip.aimMods={adsY:-15};
+    const tuned=resolveAim(validate(d),w);
+    assert.equal(tuned.springY,36);
+    assert.equal(tuned.adsY,.06);
+    assert.equal(resolveAim(d,{...w,equipped:[]}).springY,40);
+    assert(!Object.hasOwn(resolve(d,w),'springY'));
+    for(const bad of [{springX:2},{springDamping:1},{windowMs:1},{adsX:'3'},{adsX:301}]){
+        grip.aimMods=bad;
+        assert.throws(()=>validate(d));
+    }
+});
+test('aim schema, UE keys and three factory profiles agree',()=>{
+    const d=validate(base());
+    const cpp=fs.readFileSync(new URL('../../Source/Arena/DepotAimConfig.cpp',import.meta.url),'utf8');
+    const bindings=[...cpp.matchAll(/Rules\.Add\(TEXT\("([a-zA-Z]+)"\)\)\.Member = &FDepotAimTuning::(\w+);/g)];
+    assert.deepEqual(bindings.map(m=>m[1]).sort(),Object.keys(gameSchema().aimFields).sort());
+    for(const [,key,member] of bindings)assert.equal(member,key[0].toUpperCase()+key.slice(1));
+    assert.deepEqual(d.weapons.map(w=>resolveAim(d,w).adsRecover),[130,180,140]);
+    assert.deepEqual(d.weapons.map(w=>+(resolve(d,w).interval+resolveAim(d,w).extraDelay).toFixed(3)),[78.182,130,102.45]);
+});
 test('standard rifle and shared attachment arithmetic',()=>{
     const d=base(),w=d.weapons[0];
     assert.deepEqual(metrics(resolve(validate(d),w)),{rpm:880,dps:469,shots:4,ttk:205});

@@ -21,6 +21,7 @@ class FDepotBalanceParser
 	};
 	struct FSchema
 	{
+		TSharedPtr<FJsonObject> Source;
 		TArray<FFieldRule> Fields;
 		TMap<FString, FFieldRule> RulesById;
 		TArray<FFieldRule> PostureFields;
@@ -129,6 +130,7 @@ class FDepotBalanceParser
 		{
 			return false;
 		}
+		OutSchema.Source = Root;
 		double SchemaVersion;
 		if(!ReadNumber(Root, TEXT("schemaVersion"), SchemaVersion) || SchemaVersion != 3)
 		{
@@ -732,7 +734,7 @@ public:
 			return false;
 		}
 		FDepotBalance Next;
-		if(!Parse(Root, Schema, Next))
+		if (!Parse(Root, Schema, Next) || !Next.AimCatalog.Read(*Schema.Source, *Root, Schema.Limits.MinModPercent, Schema.Limits.MaxModPercent))
 		{
 			return false;
 		}

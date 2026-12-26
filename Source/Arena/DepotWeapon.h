@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "DepotAim.h"
 #include "DepotWeapon.generated.h"
 
 // Gameplay is per instance. No shared DataAsset is edited on equip or reload.
@@ -43,6 +44,7 @@ public:
 	const FDepotStats* Find(int32 Slot, bool AI) const;
 
 public:
+	FDepotAimCatalog AimCatalog;
 	TMap<FString, FDepotStats> Weapons;
 	TArray<FString> Range;
 	FString Match, Bot;

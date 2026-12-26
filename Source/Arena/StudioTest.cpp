@@ -33,6 +33,65 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	auto& Gun = Player.WeaponComp->Stats;
 	if(Frame == 4)
 	{
+		FDepotAimTuning Settings = Mode->Balance.AimCatalog.Resolve(TEXT("standard"), {}, 20.);
+		ensureAlways(Settings.ExtraDelay == 10. && !Settings.Pattern.IsEmpty());
+		Settings.SpringRate = 50.;
+		Settings.SpringDamping = 1.;
+		Settings.SpringY = 40.;
+		Settings.HalfLife = 50.;
+		Settings.ReturnY = 100.;
+		const FVector2D Still = FVector2D::ZeroVector;
+
+		// One degree at the first peak, 60 percent left while firing, no pulse before the shot.
+		FDepotAimMotion Spring;
+		Spring.Fire(Settings, 1., 0., .1, true);
+		ensureAlways(Spring.Angle.IsZero() && Spring.OriginCm.IsZero());
+		const double Peak = Spring.Advance(Settings, .02, Still, 0., 1., true).Y;
+		ensureAlways(FMath::IsNearlyEqual(Peak, 1., 1.e-6));
+		const double Rest = Peak + Spring.Advance(Settings, .6, Still, 0., 1., true).Y;
+		ensureAlways(FMath::IsNearlyEqual(Rest, .6, 1.e-6));
+		ensureAlways(Spring.Angle.IsZero() && Spring.OriginCm.IsZero());
+
+		// Isolate recentering from spring motion.
+		Settings.SpringY = 0.;
+		FDepotAimMotion Recovery;
+		Recovery.Fire(Settings, 1., 0., .1, false);
+		ensureAlways(FMath::IsNearlyEqual(Recovery.Advance(Settings, .11, Still, 0., 1., false).Y, 1., 1.e-6));
+		ensureAlways(FMath::IsNearlyEqual(Recovery.Advance(Settings, .05, Still, 0., 1., false).Y, -.5, 1.e-6));
+		Recovery.Fire(Settings, 1., 0., .1, false);
+		Recovery.Advance(Settings, .11, Still, 0., 1., true);
+		ensureAlways(FMath::IsNearlyEqual(Recovery.Advance(Settings, 1., Still, 0., 1., false).Y, -1.5, 1.e-5));
+
+		FDepotAimMotion Control;
+		Control.Fire(Settings, 1., 0., .1, false);
+		Control.Advance(Settings, .11, Still, 0., 1., true);
+		FDepotAimMotion Partial = Control;
+		const FVector2D Pan((Settings.OuterDeg + Settings.InnerDeg) * .5, 0.);
+		Partial.Advance(Settings, .01, Pan, 0., 1., true);
+		Partial.Advance(Settings, .01, Still, 0., 1., true);
+		ensureAlways(FMath::IsNearlyEqual(Partial.Advance(Settings, 1., Still, 0., 1., false).Y, -.5, 1.e-5));
+		FDepotAimMotion Drag = Control;
+		Drag.Advance(Settings, .01, FVector2D(0., -.7), 0., 1., true);
+		ensureAlways(FMath::IsNearlyEqual(Drag.Advance(Settings, 1., Still, 0., 1., false).Y, -.3, 1.e-5));
+
+		Control.Advance(Settings, .01, FVector2D(Settings.OuterDeg + 1., 0.), 0., 1., true);
+		Control.Fire(Settings, 1., 0., .1, false);
+		Control.Advance(Settings, .2, Still, 0., 1., true);
+		ensureAlways(Control.Advance(Settings, .5, Still, 0., 1., false).IsNearlyZero());
+		Control.Fire(Settings, 1., 0., .1, false);
+		Control.Advance(Settings, .11, Still, 0., 1., true);
+		ensureAlways(FMath::IsNearlyEqual(Control.Advance(Settings, 1., Still, 0., 1., false).Y, -1., 1.e-5));
+
+		FDepotAimMotion Breath;
+		Breath.Advance(Settings, .05, Still, 0., 1., false);
+		ensureAlways(Breath.Angle.IsZero() && Breath.OriginCm.IsZero());
+		Breath.Advance(Settings, .05, Still, 1., 1., false);
+		FDepotAimMotion Held = Breath;
+		Breath.Advance(Settings, .05, Still, 1., 1., false);
+		Held.Advance(Settings, .05, Still, 1., .15, false);
+		ensureAlways(!Breath.Angle.IsNearlyZero() && Held.Angle.Equals(Breath.Angle * .15, 1.e-6));
+		ensureAlways(!Breath.OriginCm.IsNearlyZero() && Held.OriginCm.Equals(Breath.OriginCm * .15, 1.e-6));
+
 		for(int FPS : {30, 45, 60, 120, 144})
 		{
 			for(double Period : {.095, .063, .24, .035})
@@ -183,7 +242,8 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		const auto Local = Player.EyesComp->GetComponentTransform().InverseTransformPosition(
 			Player.FirstGunComp->GetComponentTransform().TransformPosition(Player.SightPoint()));
-		ensureAlways(FMath::Abs(Local.Y) + FMath::Abs(Local.Z) < .2f * Player.BreathSwayScale());
+		const FVector SightError = Player.GetSightRotation().UnrotateVector(Local);
+		ensureAlways(FMath::Abs(SightError.Y) + FMath::Abs(SightError.Z) < .2f * Player.BreathSwayScale());
 		ensureAlways(Player.ScopePower == (Frame == 89 ? 3 : 7));
 		Capture(Frame == 89 ? TEXT("SKS-3x") : TEXT("SKS-7x"));
 	}

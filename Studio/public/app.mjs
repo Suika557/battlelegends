@@ -1,6 +1,6 @@
 import {chart,sightLine} from './curves.mjs';
 import {loadProfiles,profile} from './kit.mjs';
-import {slots,find,resolve,damageAt,metrics,validate,visuals,exclusive,fits,previews,family,families,platform,advanced,openSlots,switchPart,limits,integer,hipSpreadPosture,fields,keys} from './model.mjs';
+import {slots,find,resolve,damageAt,metrics,validate,visuals,exclusive,fits,previews,family,families,platform,advanced,openSlots,switchPart,limits,integer,hipSpreadPosture,fields,keys,aimFields,aimBase,resolveAim,aimModAllowed,defaultPattern} from './model.mjs';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icons={
@@ -23,7 +23,7 @@ const icon=k=>k?`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path 
 const btn=(action,title,i='',cls='',id='')=>`<button type="button" class="${cls}" data-action="${action}" data-id="${esc(id)}" title="${esc(title)}">${icon(i)}${title}</button>`;
 const options=(obj,current)=>Object.entries(obj).map(([k,v])=>`<option value="${esc(k)}" ${current===k?'selected':''}>${esc(v)}</option>`).join('');
 const pages={gun:'武器配置',parts:'配件库',settings:'游戏分配',sizes:'物品尺寸',history:'版本记录'};
-const tabs={base:'基础属性',kit:'配件装配',compare:'数值对比'};
+const tabs={base:'基础属性',aim:'瞄准与回弹',kit:'配件装配',compare:'数值对比'};
 const groupsV3=[
     ['target','火力参数',['damage','head','interval','mag','reserve']],
     ['chart','射程与伤害衰减（三段阶梯）',['falloffFirst','falloffSecond','retentionNear','retentionMid','retentionFar']],
@@ -103,10 +103,57 @@ function weaponPage(){
     </div>`;
     const actions=btn('rename','重命名','edit')+btn('remove','删除','trash','danger');
     const title=`<span class="row">${esc(w.name)}<span class="pill">${based(w)}</span></span>`;
-    const nav=`<div class="tabs">${Object.entries(tabs).map(([k,t])=>btn('tab',t,k==='base'?'settings':k==='compare'?'chart':'parts',k===tab?'active':'',k)).join('')}</div>`;
-    const content=tab==='compare'?compare():tab==='kit'?kit(w):params(w);
+    const nav=`<div class="tabs">${Object.entries(tabs).map(([k,t])=>btn('tab',t,k==='base'?'settings':k==='aim'?'target':k==='compare'?'chart':'parts',k===tab?'active':'',k)).join('')}</div>`;
+    const content=tab==='aim'?aimEditor(w):tab==='compare'?compare():tab==='kit'?kit(w):params(w);
     const editor=`<div class="panel">${nav}${content}</div>`;
     return head(title,'武器 ID　'+esc(w.id),actions)+picker+(tab==='compare'?editor:`<div class="layout">${editor}<div id="preview" class="panel preview"></div></div>`);
+}
+function aimEditor(w){
+    const owner=w??data,values=w?resolveAim(data,w):null;
+    const groups=[
+        ['据枪稳定性','breathX breathY breathSeconds hipX hipY hipRecover adsX adsY adsRecover'],
+        ['回正与水平轨迹','extraDelay halfLife returnX returnY yawNoise'],
+        ['单发回弹 · 玩家隐藏','springX springY springRate springDamping'],
+        ['高级 · 累积与起点','hipLimitX hipLimitY adsLimitX adsLimitY breathCmX breathCmY hipCmX hipCmY adsCmX adsCmY'],
+        ['高级 · 转移与晃动规则','windowMs innerDeg outerDeg peakMs breathRate heldScale exhaustedScale frameScale']
+    ];
+    const pattern=owner.yawPattern?.join(', ')??'';
+    const inherited=(w?data.yawPattern:null)??defaultPattern;
+    const note=w?'灰色数字为全局值。清空输入即可恢复继承。配装值已计入配件修正。':'留空恢复内置值。武器单独设置的属性优先。';
+    return `<div class="help">${note}</div>`+groups.map(([title,list],i)=>{
+        const rows=list.split(' ').map(k=>{
+            const [name,unit,lo,hi,initial]=aimFields[k];
+            const inherited=w?aimBase(data,null,k):initial;
+            return `<div class="aim-row"><label for="aim-${k}">${name}</label>
+              <input type="number" id="aim-${k}" data-aim="${k}" min="${lo}" max="${hi}" step="any"
+                title="${lo} – ${hi}" placeholder="${inherited}" value="${owner.aim?.[k]??''}">
+              <span class="unit">${unit}</span>${w?`<output id="final-${k}" for="aim-${k}">${values[k]}</output>`:''}</div>`;
+        }).join('');
+        const path=i===1?`<label class="aim-path">水平轨迹 · 每发依次取值，循环使用，范围 -1 至 1
+          <input type="text" data-aim="yawPattern" placeholder="${inherited.join(', ')}" value="${esc(pattern)}"></label>
+          ${w?`<p id="return-delay">停火回正等待 ${+(resolve(data,w).interval+values.extraDelay).toFixed(3)} ms</p>`:''}`:'';
+        const head=`<div class="aim-row aim-head"><span>属性</span><span>${w?"武器设置":"全局设置"}</span><span>单位</span><span>${w?"配装值":""}</span></div>`;
+        return `<details class="group aim-group" ${w&&i===0?'open':''}><summary>${title}</summary>${head}${rows}${path}</details>`;
+    }).join('');
+}
+function updateAim(el){
+    const w=page==='gun'?gun():null,owner=w??data,k=el.dataset.aim;
+    if(!el.dataset.changed){checkpoint();el.dataset.changed='1'}
+    if(k==='yawPattern'){
+        if(!el.value.trim())delete owner.yawPattern;
+        else owner.yawPattern=el.value.trim().split(/[,，]/).map(x=>x.trim()&&Number.isFinite(Number(x))?Number(x):null);
+    }else if(el.value===''&&!el.validity.badInput){
+        if(owner.aim)delete owner.aim[k];
+    }else{
+        owner.aim??={};
+        owner.aim[k]=Number.isFinite(el.valueAsNumber)?el.valueAsNumber:null;
+    }
+    if(w&&k!=='yawPattern'){
+        const final=resolveAim(data,w);
+        $('final-'+k).textContent=final[k];
+        $('return-delay').textContent='停火回正等待 '+(+(resolve(data,w).interval+final.extraDelay).toFixed(3))+' ms';
+    }
+    status();
 }
 function params(w){
     const defs=activeFields();
@@ -147,7 +194,7 @@ function preview(){
     }).join('')}</div><div class="help">按所选距离和部位连续命中估算，不计换弹。首发记为 0 ms。单匣不足击杀时显示 —。</div>`;
 }
 function mods(p){
-    return Object.entries(p.mods).map(([k,n])=>`<span class="chip">${activeFields()[k][0]} ${delta(k,n)||0}%</span>`).join('');
+    return Object.entries({...p.mods,...p.aimMods}).map(([k,n])=>`<span class="chip">${(fields[k]??aimFields[k])[0]} ${delta(k,n)||0}%</span>`).join('');
 }
 function kit(w){
     const sks=family(w)==='sks';
@@ -249,7 +296,7 @@ function settingsPage(){
     <p>玩家物品尺寸在独立的「物品尺寸」页逐件编辑，保存到 PlayerWorkbench/sizes.json；尺寸变化会触发玩家工作台重新整理仓库。</p>
     <div class="toolbar">${btn('page','玩家物品尺寸','sizes','','sizes')}${btn('resetPlayer','重置玩家资料','trash','danger')}</div></div>`;
     return head('游戏分配','AI 工厂武器仍在本页配置；玩家测试场与正式对局的两把主武器来自 PlayerWorkbench，旧测试夹具不再决定玩家武器。')+
-    posture+`<div class="panel box"><h2>角色生命值</h2>
+    `<div class="panel box"><h2>全局瞄准与回弹</h2>${aimEditor(null)}</div><br>`+posture+`<div class="panel box"><h2>角色生命值</h2>
     <div class="health"><label for="maxHealth">玩家与 AI 共同上限</label><input type="number" min="1" max="1000" step="1" id="maxHealth" value="${data.maxHealth??''}"><span>HP</span></div>
     <small>默认 100，范围 1 至 1000。上限变化时，测试场中存活的角色恢复满血。击杀目标仍为 100。</small></div>`+
     `<br>${ai}<br>${legacy}<br>${player}
@@ -367,7 +414,8 @@ function addMod(key='',value=0){
     const row=document.createElement('div');
     row.className='changes';
     const taken=Array.from($('mods').querySelectorAll('select')).map(e=>e.value);
-    const ids=activeKeys(),defs=activeFields();
+    const part={id:$('mods').dataset.part};
+    const ids=[...keys,...Object.keys(aimFields).filter(k=>aimModAllowed(part,k))],defs={...fields,...aimFields};
     if(taken.length>=ids.length)return;
     row.innerHTML=`<select aria-label="属性">${options(Object.fromEntries(ids.map(k=>[k,defs[k][0]])),key||ids.find(k=>!taken.includes(k)))}</select>
     <input type="number" aria-label="修正百分比" min="-95" max="300" step="any" value="${value}" required>
@@ -379,7 +427,7 @@ function partForm(part){
     `<label>安装槽位<select id="partSlot" disabled>${options(slots,part.slot)}</select></label>
     <label>配件外观<select id="partVisual"></select></label>
     <div class="line"><h3>属性修正（%）</h3>${btn('addMod','添加属性','plus','link')}</div>
-    <div id="mods"></div><p class="muted">输入 -15 表示减少 15%，输入 10 表示增加 10%。</p>`,()=>{
+    <div id="mods"></div><p class="muted">回弹修正仅对指定配件开放，玩家端隐藏。</p><p class="muted">输入 -15 表示减少 15%，输入 10 表示增加 10%。</p>`,()=>{
         const mods={};
         for(const row of $('mods').children){
             const k=row.querySelector('select').value;
@@ -388,6 +436,12 @@ function partForm(part){
         }
         const look=$('partVisual').value;
         const p={id:part.id,name:getName(),slot:part.slot,mods};
+        for(const k of Object.keys(mods)){
+            if(!Object.hasOwn(aimFields,k))continue;
+            p.aimMods??={};
+            p.aimMods[k]=mods[k];
+            delete mods[k];
+        }
         if(look)p[Object.hasOwn(visuals,look)?'visual':'preview']=look;
         if(data.weapons.some(w=>w.equipped.includes(p.id)&&!fits(w,p)))throw Error('请先从其他枪型上卸下此配件');
         if(data.parts.some(x=>x.name===p.name&&x.id!==p.id)) throw Error('名称已存在');
@@ -401,7 +455,8 @@ function partForm(part){
     };
     $('partSlot').onchange=showVisuals;
     showVisuals();
-    Object.entries(part.mods).forEach(([k,v])=>addMod(k,v));
+    $('mods').dataset.part=part.id;
+    Object.entries({...part.mods,...part.aimMods}).forEach(([k,v])=>addMod(k,v));
 }
 function loadDraft(d){
     d=validate(d);
@@ -502,6 +557,7 @@ $('view').oninput=e=>{
         else $('distance').value=range.meters;
         redraw();return;
     }
+    if(el.dataset.aim){updateAim(el);return}
     if(el.dataset.posture){
         if(!el.dataset.changed){checkpoint();el.dataset.changed='1'}
         const v=el.valueAsNumber;
@@ -525,6 +581,7 @@ $('view').onchange=e=>{
     const el=e.target,{key,slot,bind}=el.dataset;
     if(el.id==='meters'){el.value=range.meters.toFixed(1);return}
     if(el.id==='maxHealth'){delete el.dataset.changed;return}
+    if(el.dataset.aim){delete el.dataset.changed;return}
     if(el.dataset.posture){delete el.dataset.changed;return}
     if(el.id==='zone'){range.head=el.selectedIndex===1;redraw();return}
     if(el.id==='compareTo'){compareId=el.value;redraw();return}
