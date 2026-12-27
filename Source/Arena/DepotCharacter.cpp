@@ -154,7 +154,8 @@ void ADepotCharacter::Deploy(const FTransform& Spawn)
 	bHoldingBreath = false;
 	BreathExhaustedElapsed = 0;
 	HP = MaxHealth;
-	LowReady = Wait = Reload = Slide = SlideLock = Kick = Hurt = Hit = AimTime = Zoom = CameraDrop = 0;
+	LowReady = Wait = Reload = Slide = SlideLock = Kick = Hurt = AimTime = Zoom = CameraDrop = 0;
+	HitMarker = {};
 	Aim = false;
 	Shield = 1.2f;
 	LastPose = LastArmPose = -1;
@@ -1081,7 +1082,12 @@ bool ADepotCharacter::ResolveShot(const FHitResult& H)
 					FString::Printf(TEXT("%s  %.1f m    伤害 %d    扣血 %d"), ZoneName, H.Distance * .01, Damage, Loss);
 				Practice->HitUntil = GetWorld()->GetTimeSeconds() + 2.5;
 			}
-			Hit = .15f;
+			// Keep a kill visible through the next nonlethal hit in a burst.
+			const bool bKilled = Victim->HP == 0;
+			if(IsPlayerControlled() && Loss > 0 && (HitMarker.Remaining <= 0.f || !HitMarker.bKill || bKilled))
+			{
+				HitMarker = {FDepotHitMarker::Duration, HeadHit, bKilled};
+			}
 			Victim->Hurt = .26f;
 			if(!Victim->HP)
 			{
@@ -1164,7 +1170,7 @@ void ADepotCharacter::Tick(float Dt)
 	Shield -= Dt;
 	WeaponComp->Clock.Advance(Dt);
 	Hurt -= Dt;
-	Hit -= Dt;
+	HitMarker.Remaining = FMath::Max(0.f, HitMarker.Remaining - Dt);
 	Frag -= Dt;
 	SlideLock -= Dt;
 	Kick = FMath::Max(0.f, Kick - Dt * 3);

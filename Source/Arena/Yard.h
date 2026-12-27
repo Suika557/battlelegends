@@ -112,6 +112,7 @@ public:
 	void DrawRange(class ADepotRange& Range, ADepotCharacter& Player);
 
 private:
+	void DrawHitMarker(const ADepotCharacter& Player, float AimX, float AimY);
 	void DrawFatalLine(const FString& Text, float CenterY, float Scale, FLinearColor Color);
 	void DrawCenteredText(const FString& Text, float CenterX, float CenterY, float Scale, FLinearColor Color);
 	void DrawRangeText(const FString& Text, float CenterX, float CenterY, float Size, FLinearColor Color);

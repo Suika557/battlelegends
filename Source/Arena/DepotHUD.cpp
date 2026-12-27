@@ -6,6 +6,48 @@
 #include "Engine/Canvas.h"
 #include "GameFramework/PlayerController.h"
 
+void AYardHUD::DrawHitMarker(const ADepotCharacter& Player, float AimX, float AimY)
+{
+	const FDepotHitMarker& Marker = Player.HitMarker;
+	constexpr float ReferenceHeight = 1080.f;
+	constexpr float InnerRadius = 25.f;
+	constexpr float Length = 18.f;
+	constexpr float Travel = 5.f;
+	constexpr float Separation = 4.5f;
+	constexpr float ContractEnd = .35f;
+	constexpr float FadeStart = .5f;
+	constexpr float HitWidth = 1.4f;
+	constexpr float KillWidth = 2.f;
+	constexpr float OutlineWidth = .8f;
+
+	const float Scale = Canvas->SizeY / ReferenceHeight;
+	const float Phase = 1.f - Marker.Remaining / FDepotHitMarker::Duration;
+	const float Alpha = 1.f - FMath::SmoothStep(FadeStart, 1.f, Phase);
+	const float Radius = InnerRadius + Travel * (1.f - FMath::SmoothStep(0.f, ContractEnd, Phase));
+	const float Width = FMath::Max(1.f, (Marker.bKill ? KillWidth : HitWidth) * Scale);
+	const FLinearColor Color = Marker.bKill ? FLinearColor(1.f, .58f, .035f, Alpha) : FLinearColor(1.f, 1.f, 1.f, Alpha);
+	const FVector2D Center(AimX, AimY);
+
+	// Keep each pair centered on its diagonal and leave the sight picture open.
+	for(int32 Horizontal : {-1, 1})
+	{
+		for(int32 Vertical : {-1, 1})
+		{
+			const FVector2D Direction = FVector2D(Horizontal, Vertical).GetSafeNormal();
+			const FVector2D Normal(-Direction.Y, Direction.X);
+			const int32 Count = Marker.bHeadshot ? 2 : 1;
+			for(int32 Index = 0; Index < Count; ++Index)
+			{
+				const float Shift = (Index - (Count - 1) * .5f) * Separation;
+				const FVector2D Start = Center + (Direction * Radius + Normal * Shift) * Scale;
+				const FVector2D End = Start + Direction * (Length * Scale);
+				DrawLine(Start.X, Start.Y, End.X, End.Y, FLinearColor(0.f, 0.f, 0.f, .48f * Alpha), Width + OutlineWidth * Scale);
+				DrawLine(Start.X, Start.Y, End.X, End.Y, Color, Width);
+			}
+		}
+	}
+}
+
 void AYardHUD::DrawFatalLine(const FString& Text, float CenterY, float Scale, FLinearColor Color)
 {
 	DrawCenteredText(Text, Canvas->SizeX * .5f, CenterY, Scale, Color);
@@ -173,23 +215,27 @@ void AYardHUD::DrawHUD()
 							 .8f, Color);
 		}
 	}
-	if(A->HasWeapon())
+	if(A->HasWeapon() && !A->IsHolstered() && A->HP > 0)
 	{
 		if(Scope || (A->WeaponComp->Stats.HasOptic() && !A->WeaponComp->Stats.IsScoped() && A->SightBlend() > .82f))
 		{
 			float Radius = FMath::Max(1.05f, Canvas->SizeX * .0011f);
 			DrawRect(FLinearColor(1, .015f, .001f, .28f), AimX - Radius - 1, AimY - Radius - 1, Radius * 2 + 2, Radius * 2 + 2);
-			DrawRect(A->Hit > 0 ? White : FLinearColor(1, .03f, .008f), AimX - Radius, AimY - Radius, Radius * 2, Radius * 2);
+			DrawRect(FLinearColor(1, .03f, .008f), AimX - Radius, AimY - Radius, Radius * 2, Radius * 2);
 		}
-		else
+		else if(!A->Aim && A->SightBlend() <= 0.f)
 		{
+			const float Gap = 4 + A->Kick * 3;
 			for(int S : {-1, 1})
 			{
-				float Gap = 4 + A->Kick * 3;
-				DrawLine(AimX + Gap * S, AimY, AimX + (Gap + 8) * S, AimY, A->Hit > 0 ? Red : White, 2);
-				DrawLine(AimX, AimY + Gap * S, AimX, AimY + (Gap + 8) * S, A->Hit > 0 ? Red : White, 2);
+				DrawLine(AimX + Gap * S, AimY, AimX + (Gap + 8) * S, AimY, White, 2);
+				DrawLine(AimX, AimY + Gap * S, AimX, AimY + (Gap + 8) * S, White, 2);
 			}
 		}
+	}
+	if(A->HP > 0 && A->HitMarker.Remaining > 0.f)
+	{
+		DrawHitMarker(*A, AimX, AimY);
 	}
 	if(A->Frag > 0)
 	{

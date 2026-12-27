@@ -44,6 +44,14 @@ enum class EDepotHitZone : uint8
 	Limb
 };
 
+struct FDepotHitMarker
+{
+	static constexpr float Duration = .15f;
+	float Remaining = 0.f;
+	bool bHeadshot = false;
+	bool bKill = false;
+};
+
 // Shared art library. Mesh pivots are in the hand socket's rifle space (+Y forward).
 UCLASS(BlueprintType)
 class UDepotArsenal : public UDataAsset
@@ -191,7 +199,8 @@ public:
 	FHitResult LastPlayerShot;
 #endif
 	int32 ScopePower = 3;
-	float Wait = 0, Shield = 0, Hurt = 0, Hit = 0, Frag = 0, Kick = 0;
+	FDepotHitMarker HitMarker;
+	float Wait = 0, Shield = 0, Hurt = 0, Frag = 0, Kick = 0;
 	float SprintToFire = 0, HipSpread = 0;
 
 private:
