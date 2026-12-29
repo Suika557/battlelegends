@@ -1,6 +1,7 @@
 #include "DepotCharacter.h"
 #if WITH_EDITOR
 #include "DepotTests.h"
+#include "DepotMotion.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "InputKeyEventArgs.h"
@@ -51,12 +52,24 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool IsFinish
 	}
 	if(Frame == 24 || Frame == 40)
 	{
-		auto InCamera = Player.FirstGunComp->GetComponentTransform().GetRelativeTransform(Player.EyesComp->GetComponentTransform());
-		FVector Center = InCamera.TransformPosition(Player.Loadout->SightCenter);
-		UE_LOG(LogTemp, Display, TEXT("DepotTest %s window %s"), Frame == 24 ? TEXT("hip") : TEXT("ADS"), *Center.ToString());
-		if(Player.Loadout->OpenSight && Frame == 40)
+		FVector Center, Bore;
+		if(Player.MotionView)
 		{
-			const FVector Bore = InCamera.TransformVectorNoScale(FVector::RightVector);
+			const FTransform Sight = Player.MotionView->MeasureSight(Player);
+			Center = Sight.GetLocation();
+			Bore = Sight.TransformVectorNoScale(FVector::ForwardVector);
+		}
+		else
+		{
+			const auto Camera = Player.EyesComp->GetComponentTransform();
+			const auto Gun = Player.FirstGunComp->GetComponentTransform().GetRelativeTransform(Camera);
+			Center = Player.GetSightRotation().UnrotateVector(Gun.TransformPosition(Player.SightPoint()));
+			Bore = Player.GetSightRotation().UnrotateVector(Gun.TransformVectorNoScale(FVector::RightVector));
+		}
+		UE_LOG(LogTemp, Display, TEXT("DepotTest %s window %s bore %s"), Frame == 24 ? TEXT("hip") : TEXT("ADS"),
+			   *Center.ToString(), *Bore.ToString());
+		if((Player.MotionView || Player.Loadout->OpenSight) && Frame == 40)
+		{
 			ensureAlways(Player.SightBlend() > .99f && Center.X > 0 && FMath::Abs(Center.Y) < .05 && FMath::Abs(Center.Z) < .05);
 			ensureAlways(Bore.X > .9999);
 		}
@@ -120,13 +133,12 @@ void TickDepotTest(ADepotCharacter& Player, APlayerController& PC, bool IsFinish
 	case 144:
 	{
 		const auto& Impact = Player.LastPlayerShot;
-		// A level aim at this fixture should hit the crate centre line.
-		const FVector Ray = (Impact.TraceEnd - Impact.TraceStart).GetSafeNormal();
-		double Lateral = FVector::CrossProduct(Impact.ImpactPoint - Impact.TraceStart, Ray).Size();
-		UE_LOG(LogTemp, Display, TEXT("DepotTest wall hit %d distance %.2f off-axis %.4f ammo %d"), Impact.bBlockingHit, Impact.Distance, Lateral,
+		// Compare with the dynamic target sampled before this round applied its recoil.
+		const double Error = FVector::Dist(Impact.ImpactPoint, Player.LastAimPoint);
+		UE_LOG(LogTemp, Display, TEXT("DepotTest wall hit %d distance %.2f aim error %.4f ammo %d"), Impact.bBlockingHit, Impact.Distance, Error,
 			   Player.Ammo);
-		ensureAlways(Impact.bBlockingHit && FMath::IsNearlyEqual(Impact.Distance, 42.5f, .25f) && Ray.X > .9999 && Lateral < .1 &&
-					 Player.Ammo < Player.WeaponComp->Stats.Magazine);
+		ensureAlways(Impact.bBlockingHit && !Impact.bStartPenetrating && FMath::IsNearlyEqual(Impact.Distance, 42.5f, .25f));
+		ensureAlways(Error < .1 && Player.Ammo < Player.WeaponComp->Stats.Magazine);
 		Key(EKeys::LeftMouseButton, false);
 		Key(EKeys::RightMouseButton, false);
 		Key(EKeys::R, true);

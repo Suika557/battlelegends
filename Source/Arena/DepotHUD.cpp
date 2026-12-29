@@ -137,35 +137,7 @@ void AYardHUD::DrawHUD()
 	if (Scope)
 	{
 		const FLinearColor Ink(.002f, .003f, .005f, .95f);
-		// Vignette the periphery of the full-camera zoom, leaving the physical
-		// eyepiece and centre sight picture clear. Scale with the current aspect.
-		TArray<FCanvasUVTri> Rim;
-		constexpr int Segments = 96;
-		Rim.Reserve(Segments * 2);
-		const FVector2D Centre(AimX, AimY);
-		const float Fade = FMath::SmoothStep(.91f, .99f, A->SightBlend());
-		const FLinearColor Inner(0, 0, 0, .48f * Fade), Outer(0, 0, 0, .98f * Fade);
-		FVector2D Last(1, 0);
-		for(int I = 1; I <= Segments; I++)
-		{
-			const float Angle = 2 * PI * I / Segments;
-			const FVector2D Next(FMath::Cos(Angle), FMath::Sin(Angle));
-			FCanvasUVTri T;
-			T.V0_Pos = Centre + Last * (X * .466);
-			T.V0_Color = Inner;
-			T.V1_Pos = Centre + Last * (X + Y);
-			T.V1_Color = Outer;
-			T.V2_Pos = Centre + Next * (X + Y);
-			T.V2_Color = Outer;
-			Rim.Add(T);
-			T.V1_Pos = Centre + Next * (X * .466);
-			T.V1_Color = Inner;
-			Swap(T.V0_Pos, T.V1_Pos);
-			Rim.Add(T);
-			Last = Next;
-		}
-		Canvas->K2_DrawTriangle(nullptr, MoveTemp(Rim));
-		const float R = X * .409f / (1.f + 5.65f * FMath::Tan(FMath::DegreesToRadians(47.f)) / (5.6f * A->ScopePower));
+		const float R = A->MotionView ? X * .085f : X * .409f / (1.f + 5.65f * FMath::Tan(FMath::DegreesToRadians(47.f)) / (5.6f * A->ScopePower));
 		for(int Sign : {-1, 1})
 		{
 			DrawLine(AimX + Sign * 6, AimY, AimX + Sign * R, AimY, Ink, 1);
@@ -179,7 +151,14 @@ void AYardHUD::DrawHUD()
 			}
 		}
 		DrawLine(AimX, AimY + R * .56f, AimX, AimY + R, Ink, 4);
-		DrawCenteredText(FString::Printf(TEXT("%dX"), A->ScopePower), AimX + R * .47f, AimY + R * .5f, 1.24f, Ink);
+		if(A->MotionView)
+		{
+			DrawCenteredText(FString::Printf(TEXT("%dX"), A->ScopePower), AimX + R * 1.75f, AimY + R * 1.75f, 1.f, White);
+		}
+		else
+		{
+			DrawCenteredText(FString::Printf(TEXT("%dX"), A->ScopePower), AimX + R * .47f, AimY + R * .5f, 1.24f, Ink);
+		}
 	}
 	if(auto Range = GetWorld()->GetAuthGameMode<ADepotRange>())
 	{
@@ -210,11 +189,16 @@ void AYardHUD::DrawHUD()
 		}
 		if(A->Aim || A->bBreathExhausted || A->bHoldingBreath)
 		{
-			const FLinearColor Color = A->bBreathExhausted ? Red : A->bHoldingBreath ? FLinearColor(.3f, 1, .55f) : FLinearColor(.75f, .9f, 1);
+			const bool bPenalty = A->bBreathExhausted && A->BreathSwayScale() > 1.f;
+			const bool bRecovering = !A->bHoldingBreath && A->BreathAlpha() < 1.f;
+			const FLinearColor Color = bPenalty ? Red : A->bHoldingBreath ? FLinearColor(.3f, 1, .55f) : FLinearColor(.75f, .9f, 1);
+			constexpr float RecoveryOpacity = .64f;
+			FLinearColor Fill = Color;
+			Fill.A = bRecovering ? RecoveryOpacity : 1.f;
 			DrawRect(Dark, 2 * X - 202, 2 * Y - 104, 180, 10);
-			DrawRect(Color, 2 * X - 200, 2 * Y - 102, 176.f * A->BreathAlpha(), 6);
-			DrawCenteredText(A->bBreathExhausted ? TEXT("屏息耗尽") : A->bHoldingBreath ? TEXT("屏息") : TEXT("呼吸恢复"), 2 * X - 112, 2 * Y - 114,
-							 .8f, Color);
+			DrawRect(Fill, 2 * X - 200, 2 * Y - 102, 176.f * A->BreathAlpha(), 6);
+			const TCHAR* Label = bPenalty ? TEXT("呼吸紊乱") : A->bHoldingBreath ? TEXT("屏息") : bRecovering ? TEXT("呼吸恢复") : TEXT("呼吸正常");
+			DrawCenteredText(Label, 2 * X - 112, 2 * Y - 114, .8f, Color);
 		}
 	}
 	if(A->HasWeapon() && !A->IsHolstered() && A->HP > 0)

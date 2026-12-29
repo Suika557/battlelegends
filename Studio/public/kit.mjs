@@ -1,13 +1,15 @@
 import {platform,advanced} from './model.mjs';
 
 const layout={
+    m249:{file:'m249',view:'0 -16 900 292',muzzle:[826,111],sight:[340,65],grip:[540,145],rear:[269,155,17]},
+    awm:{file:'awm',view:'0 -16 900 292',muzzle:[826,108],sight:[348,74],grip:[498,145],rear:[216,150,17]},
     standard:{file:'rifle',view:'-4 -30 813 315',muzzle:[738,92],sight:[312,54],grip:[523,126],rear:[291,147,17],stock:[13,65,1],mag:133},
     heavy:{file:'heavy',view:'20 0 805 347',muzzle:[743,121],sight:[301,86],grip:[480,151],rear:[211,156,20],stock:[34,105,.92],mag:145},
     sks:{file:'sks',view:'-4 -34 1000 342',muzzle:[859,76],sight:[339,54],grip:[545,113],rear:[232,129,24],stock:[15,80,1.05],mag:116}
 };
 const templates=new Map();
 export async function loadProfiles(){
-    await Promise.all(['rifle','heavy','sks','sks-advanced'].map(async file=>{
+    await Promise.all(Object.values(layout).map(p=>p.file).concat('sks-advanced').map(async file=>{
         const r=await fetch('/'+file+'.svg');
         if(!r.ok)throw Error('无法读取枪身 '+file);
         const svg=new DOMParser().parseFromString(await r.text(),'image/svg+xml').documentElement;
@@ -53,6 +55,12 @@ export function profile(w,parts){
         layer.innerHTML=attachments[kind];
         svg.appendChild(layer);
     }
+    if(chosen.optic==='Scope8')chosen.optic='Zoom37';
+    if(type==='m249'&&chosen.mag==='BoxMag'){
+        node('belt').remove();
+        node('magazine').setAttribute('d','M364 145h57l-5 74h-59z');
+        node('magazine').setAttribute('fill','#353f48');
+    }
     const dx=chosen.barrel==='Long'?60:chosen.barrel==='Short'?-36:0;
     if(dx){
         if(type==='sks'){
@@ -71,7 +79,7 @@ export function profile(w,parts){
         node('front-sight').remove();
         add(chosen.optic,pos.sight);
     }
-    const sight=chosen.optic==='Dot'?'红点瞄具':chosen.optic==='Zoom37'?'3–7 倍光学瞄准镜':'机械瞄具';
+    const sight=parts.some(p=>p.id==='optic-8x')?'8 倍瞄准镜':chosen.optic==='Dot'?'红点瞄具':chosen.optic==='Zoom37'?'3–7 倍光学瞄准镜':'机械瞄具';
     svg.setAttribute('aria-label',baseLabel+' · '+sight);
     svg.querySelector('title').textContent=svg.getAttribute('aria-label');
     if(chosen.stock){
@@ -82,5 +90,19 @@ export function profile(w,parts){
     add(chosen.grip,pos.grip);
     add(chosen.rearGrip,pos.rear,`rotate(${pos.rear[2]})`);
     add(chosen.muzzle,[pos.muzzle[0]+dx,pos.muzzle[1]]);
+    const stations = {patchTop:[-28,-49],patchLeft:[-60,-35],patchRight:[-60,-21],railLeft:[5,-35],railRight:[5,-21]};
+    const styles = {xtm:['#535f6e',5],kac:['#77684c',8],bcm:['#344542',3],railscales:['#292d37',11]};
+    for(const part of parts){
+        const offset = stations[part.slot];
+        const style = styles[part.id.split('-')[1]];
+        if(!offset || !style)continue;
+        const x = pos.grip[0]+offset[0], y = pos.grip[1]+offset[1];
+        const patch=document.createElementNS(svg.namespaceURI,'g');
+        patch.dataset.part=part.id;
+        patch.setAttribute('transform',`translate(${x} ${y})`);
+        patch.innerHTML=`<rect width="59" height="12" rx="3" fill="${style[0]}" stroke="#161e2b" stroke-width="2"/>`
+            +repeat(style[1],i=>`<path d="M${4+i*52/style[1]} 3l3 6" stroke="#b6b7ad" stroke-width="2"/>`);
+        svg.appendChild(patch);
+    }
     return svg.outerHTML;
 }

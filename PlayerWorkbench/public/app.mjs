@@ -28,6 +28,8 @@ const GUN_ATTRIBUTE_KEYS = [
 // rear-grip positions follow the layout anchors in Studio/public/kit.mjs; body,
 // barrel and magazine are approximations for the placeholder overlay.
 const SLOT_ANCHORS = {
+    awm: {optic:[.41,.3], muzzle:[.91,.4]},
+    m249: {optic:[.38,.3], muzzle:[.91,.4], mag:[.47,.66]},
     standard: {body: [0.55, 0.42], muzzle: [0.913, 0.387], barrel: [0.69, 0.42], grip: [0.648, 0.495], rearGrip: [0.363, 0.562], stock: [0.06, 0.36], mag: [0.52, 0.75], optic: [0.389, 0.267]},
     heavy: {body: [0.55, 0.42], muzzle: [0.898, 0.349], barrel: [0.7, 0.4], grip: [0.571, 0.435], rearGrip: [0.237, 0.45], stock: [0.06, 0.36], mag: [0.5, 0.75], optic: [0.349, 0.248]},
     sks: {body: [0.55, 0.42], muzzle: [0.863, 0.322], barrel: [0.68, 0.38], grip: [0.549, 0.43], rearGrip: [0.236, 0.477], stock: [0.06, 0.36], mag: [0.5, 0.75], optic: [0.343, 0.257]}
@@ -364,7 +366,7 @@ function slotLockReason(slot, rawWeapon, actualIds) {
         return 'SKS 弹匣固定，不能更换';
     }
     if (!slotAccessible(slot, rawWeapon, actualIds)) {
-        return '需先安装 SKS 先进枪身';
+        return sks ? '需先安装 SKS 先进枪身' : '此枪型不支持该槽位';
     }
     return '';
 }
@@ -376,6 +378,7 @@ function defaultSlotFor(rawWeapon, actualIds) {
 
 function defaultSlotLabel(slot, rawWeapon) {
     const sks = rawWeapon && studio.family(rawWeapon) === 'sks';
+    if (rawWeapon?.id === 'm249' && slot === 'mag') return '原厂弹箱';
     if (sks && slot === 'body') {
         return '原厂木托';
     }
@@ -1152,6 +1155,11 @@ function renderModal() {
     if (!dialog) {
         return;
     }
+    // Keep the same live region and its timeout across dialog re-renders.
+    const notice = $('#toast');
+    if (dialog.contains(notice)) {
+        document.body.append(notice);
+    }
     if (!view || ui.resetRequired || !ui.modal) {
         if (dialog.open) {
             dialog.close();
@@ -1164,6 +1172,7 @@ function renderModal() {
     const sizes = {detail: 'detail', market: 'wide', sellGun: 'wide', savePlan: 'plan-save', planManage: 'plan-manage', weaponDetail: 'weapon-detail'};
     dialog.className = 'modal ' + (modal.size ?? sizes[modal.type] ?? '');
     dialog.innerHTML = modalHtml(modal);
+    dialog.append(notice);
     if (!dialog.open) {
         dialog.showModal();
     }
@@ -1183,7 +1192,7 @@ function modalWrapper(inner, {size = '', head = ''} = {}) {
 function purchaseDefs() {
     const query = ui.marketSearch.trim().toLowerCase();
     return (view.catalog?.items ?? []).filter(def => {
-        if (ui.marketCategory !== 'all' && def.kind !== ui.marketCategory) {
+        if (ui.marketCategory === 'panels' ? !Object.hasOwn(studio.panels,def.slot) : ui.marketCategory !== 'all' && def.kind !== ui.marketCategory) {
             return false;
         }
         if (ui.marketFavoritesOnly && !view.profile.favorites.includes(def.id)) {
@@ -1212,7 +1221,7 @@ function productCardsHtml(list) {
 
 function renderPurchase() {
     const list = purchaseDefs();
-    const categories = [['all', '全部'], ['gun', '枪械'], ['part', '配件']];
+    const categories = [['all', '全部'], ['gun', '枪械'], ['part', '配件'], ['panels', '贴片与导轨']];
     return `<div class="market-layout">
         <aside class="market-side">
             <h3>名称搜索</h3>
@@ -1377,7 +1386,7 @@ function marketModalHtml(modal) {
         const raw = rawPartOfDefId(def.id);
         const guns = (def.applicableGuns ?? []).map(id => definitionOf('gun:' + id)?.name ?? id);
         attributes = `<p class="muted" style="margin-top:12px"><b>属性修正（相对原厂）</b></p><div class="effects">${raw ? effectChips(raw) : '<span class="muted">无属性变化</span>'}</div>`;
-        extra = `<p class="muted">安装槽位：${esc(SLOT_LABELS[def.slot] ?? def.slot)} · 适用枪械：${esc(guns.join('、') || '当前配置中没有兼容枪械')}${def.preview ? ' · 当前仅有网页预览外观，游戏模型待制作' : ''}</p>`;
+        extra = `<p class="muted">安装槽位：${esc(SLOT_LABELS[def.slot] ?? def.slot)} · 适用枪械：${esc(guns.join('、') || '当前配置中没有兼容枪械')}${def.slot === 'barrel' || def.partId === 'mag-ext' ? ' · 第一人称沿用原厂外观' : ['stock','rearGrip'].includes(def.slot) ? ' · 标准步枪支持替换模型' : ''}</p>`;
     }
     return `<div class="modal-card">
         ${modalHead(def.name, `${def.kind === 'gun' ? '枪械' : '配件'} · ${esc(def.id)}`)}
@@ -1918,7 +1927,7 @@ function renderGunsmith() {
     const section = gs.section;
     const subtitle = section === 'plans'
         ? '方案页只切换预览的枪械大图与属性，不改实际配装；保存取当前预览方案，当前改装选中时取当前编辑配装（含预安装）。'
-        : '二维侧视图 · 八个槽位卡 · 预安装参与计算但不扣款、不占库存 · 屏息时长本轮占位为 20 秒。';
+        : '按枪型显示可用槽位。每个贴片位置独立选购，预安装可先对比属性，不扣款、不占库存。';
     const head = `<div class="view-head">
         <div><h1>改枪台</h1><p>${subtitle}</p></div>
         <div class="gun-picker">${selector}</div>
@@ -1942,11 +1951,11 @@ function renderGunsmith() {
     }
     const candidate = candidateContext(model, gs.candidate);
     const pendingCount = Object.keys(gs.pending).length;
-    const slotCards = SLOT_KEYS.map(slot => slotCardHtml(slot, model)).join('');
+    const slotCards = SLOT_KEYS.filter(slot => model.accessible[slot]).map(slot => slotCardHtml(slot, model)).join('');
     const stage = `<div class="gunsmith-work" id="gunsmith-work">
         <svg class="slot-lines" id="slot-lines" aria-hidden="true"></svg>
         <div class="gun-stage">
-            <span class="gun-caption">${esc(model.rawWeapon.name)} · 二维侧视图（占位）</span>
+            <span class="gun-caption">${esc(model.rawWeapon.name)} · 配装示意图</span>
             <div class="gun-canvas">${gunSvgHtml(model)}</div>
             <div class="gun-tagline">${pendingCount ? `当前编辑含 ${pendingCount} 件预安装（不扣款、不占库存）` : '当前配装'}</div>
             <button type="button" class="gun-save-button" data-action="open-save-plan">保存方案</button>
@@ -2119,7 +2128,8 @@ function drawSlotLines() {
             continue;
         }
         const cardRect = card.getBoundingClientRect();
-        const anchor = anchors[slot] ?? [0.5, 0.5];
+        const panels = {patchTop:[.65,.29],patchLeft:[.63,.39],patchRight:[.63,.45],railLeft:[.71,.39],railRight:[.71,.45]};
+        const anchor = anchors[slot] ?? panels[slot] ?? [0.5, 0.5];
         const endX = pictureRect.left - workRect.left + anchor[0] * pictureRect.width;
         const endY = pictureRect.top - workRect.top + anchor[1] * pictureRect.height;
         const startX = cardRect.left - workRect.left;
@@ -2303,10 +2313,10 @@ function weaponDetailModalHtml(modal) {
             <div class="modal-foot"><button type="button" data-action="modal-close">关闭</button></div></div>`;
     }
     const sellBlocked = !gunCanBeSold(gun);
-    const partTiles = SLOT_KEYS.map(slot => {
+    const partTiles = SLOT_KEYS.filter(slot => model.accessible[slot] || model.actual[slot]).map(slot => {
         const installed = model.actual[slot];
         const accessible = model.accessible[slot];
-        const label = installed ? installed.name : accessible ? '原厂 / 空' : '不可用';
+        const label = installed ? installed.name : accessible ? defaultSlotLabel(slot,model.rawWeapon) : '不可用';
         const art = installed ? partSwatch(installed) : `<div class="part-swatch empty">${accessible ? '空' : '—'}</div>`;
         return `<div class="weapon-part-tile ${installed ? 'installed' : ''} ${accessible ? '' : 'locked'}">
             <div class="weapon-part-icon">${art}</div>

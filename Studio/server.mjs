@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {readWorkbenchFile} from './preview.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -10,7 +11,7 @@ import {readPlayerSizes,savePlayerSizes} from '../PlayerWorkbench/lib/sizes-edit
 const here=path.dirname(fileURLToPath(import.meta.url));
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
 const defaults=validate(read(path.join(here,'default.json')));
-const publicFiles={'/':'index.html','/style.css':'style.css','/app.mjs':'app.mjs','/model.mjs':'model.mjs','/rifle.svg':'rifle.svg','/heavy.svg':'heavy.svg','/sks.svg':'sks.svg','/sks-advanced.svg':'sks-advanced.svg','/kit.mjs':'kit.mjs','/curves.mjs':'curves.mjs'};
+const publicFiles={'/m249.svg':'m249.svg','/awm.svg':'awm.svg','/':'index.html','/style.css':'style.css','/app.mjs':'app.mjs','/model.mjs':'model.mjs','/rifle.svg':'rifle.svg','/heavy.svg':'heavy.svg','/sks.svg':'sks.svg','/sks-advanced.svg':'sks-advanced.svg','/kit.mjs':'kit.mjs','/curves.mjs':'curves.mjs'};
 const types={'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.svg':'image/svg+xml'};
 
 export function service(dir){
@@ -32,7 +33,7 @@ export function service(dir){
             if(req.method==='GET'){
                 if(Object.hasOwn(publicFiles,req.url)){
                     const name=publicFiles[req.url];
-                    return send(200,fs.readFileSync(path.join(here,'public',name),'utf8'),types[path.extname(name)]);
+                    return send(200,readWorkbenchFile(path.join(here,'public'),name),types[path.extname(name)]);
                 }
                 if(req.url==='/api/data'){
                     let data=defaults,warning='';
@@ -87,7 +88,7 @@ export function service(dir){
 }
 
 if(process.argv[1]===fileURLToPath(import.meta.url)){
-    const port=47831;
+    const port=47841;
     const url='http://127.0.0.1:'+port;
     const open=()=>{if(!process.argv.includes('--no-open'))spawn('rundll32.exe',['url.dll,FileProtocolHandler',url],{windowsHide:true,stdio:'ignore'}).unref()};
     const server=service(path.resolve(here,'../Saved/Balance'));

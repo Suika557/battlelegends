@@ -9,6 +9,8 @@
 #include "Yard.generated.h"
 
 class ADepotCharacter;
+class UDecalComponent;
+class UMaterialInterface;
 class UDepotLoadout;
 class UDepotLoadoutCatalog;
 
@@ -47,12 +49,22 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") int32 Goal = 100;
 };
 
+USTRUCT()
+struct FDepotImpactStyle
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TObjectPtr<UMaterialInterface> Material;
+	UPROPERTY() FVector2D DiameterCm = FVector2D::ZeroVector;
+};
+
 UCLASS()
 class AYardMode : public AGameModeBase
 {
 	GENERATED_BODY()
 public:
 	AYardMode();
+	void ShowBulletHole(const FHitResult& Hit);
 	bool IsBalanceFatal() const
 	{
 		return bBalanceFatal;
@@ -97,8 +109,22 @@ private:
 	FString PlayerEquipmentPath() const;
 	void LoadStartupBalance();
 	void LoadPlayerEquipment();
+	FName FindImpactSurface(const UPrimitiveComponent& HitComp) const;
 
 private:
+	static constexpr int32 MaxBulletHoles = 192;
+	static constexpr float HoleLifetime = 45.f, HoleFade = 3.f;
+	static constexpr double HoleDepth = .45;
+	static constexpr double FloorPaintThickness = 3.;
+	static constexpr double PanelDepthRatio = .3;
+	static constexpr double PanelAspectLimit = 1.5;
+	static constexpr float WoodRollVariation = 9.f;
+	inline static const FName ConcreteTag{TEXT("Impact.Concrete")};
+	inline static const FName MetalTag{TEXT("Impact.Metal")};
+	inline static const FName WoodTag{TEXT("Impact.Wood")};
+	UPROPERTY() TMap<FName, FDepotImpactStyle> ImpactStyles;
+	TArray<TWeakObjectPtr<UDecalComponent>> BulletHoles;
+	int32 NextHole = 0;
 	bool bBalanceFatal = false;
 	int32 NextStart[2] = {0, 0};
 };

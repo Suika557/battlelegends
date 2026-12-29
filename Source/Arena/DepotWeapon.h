@@ -8,9 +8,33 @@
 struct FDepotStats
 {
 public:
+	bool IsAdvanced() const
+	{
+		return Marksman && EquippedParts.Contains(TEXT("body-advanced-sks"));
+	}
+	bool IsWood() const
+	{
+		return Marksman && !IsAdvanced();
+	}
+	bool IsBoxMagazine() const
+	{
+		return Id == TEXT("m249") && EquippedParts.Contains(TEXT("mag-m249"));
+	}
+	bool IsBolt() const
+	{
+		return Id == TEXT("awm");
+	}
+	bool IsSingleFire() const
+	{
+		return Marksman || IsBolt();
+	}
+	bool HasFixedScope() const
+	{
+		return EquippedParts.Contains(TEXT("optic-8x"));
+	}
 	bool IsScoped() const
 	{
-		return EquippedParts.Contains(TEXT("optic-37"));
+		return HasFixedScope() || EquippedParts.Contains(TEXT("optic-37"));
 	}
 	bool HasOptic() const
 	{

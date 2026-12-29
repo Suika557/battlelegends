@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultCatalog, newProfile} from './helpers.mjs';
 import {buildEquipment, roundSeconds} from '../lib/equipment.mjs';
-import {buy, equipGun, installPart} from '../lib/domain.mjs';
+import {buy, equipGun, installPart, savePlan, applyPlan} from '../lib/domain.mjs';
 import {keys} from '../lib/model.mjs';
 
 const catalog = defaultCatalog();
@@ -116,4 +116,47 @@ test('仓库存放或未装备的枪不进入equipment输出', () => {
     profile = result.profile;
     const equipment = buildEquipment(profile, catalog);
     assert.deepEqual(equipment.primary, [null, null]);
+});
+
+test('五个位置各占一个库存件，重复图案分别计入属性', () => {
+    const ids = ['patchTop-xtm','patchLeft-kac','patchRight-kac','railLeft-bcm','railRight-railscales'];
+    const {profile} = equipGunWithParts(catalog, 'gun:standard', ids.map(id => 'part:' + id));
+    const entry = buildEquipment(profile, catalog).primary[0];
+    assert.deepEqual(entry.equipped,ids);
+    assert.equal(entry.stats.kick,.846);
+    assert.equal(entry.stats.aimKick,.549);
+    assert.equal(entry.stats.yaw,.116);
+    assert.equal(entry.stats.ads,.196);
+    assert.throws(() => equipGunWithParts(catalog,'gun:sks',['part:patchTop-xtm']));
+});
+
+test('弹箱、独立弹匣和栓动瞄具不跨枪型', () => {
+    const build = (id, parts) => buildEquipment(equipGunWithParts(catalog,'gun:'+id,parts).profile,catalog).primary[0];
+    assert.equal(build('m249',[]).stats.mag,200);
+    assert.equal(build('m249',['part:mag-m249']).stats.mag,30);
+    assert.equal(build('m249',['part:mag-m249']).stats.reload,2.6);
+    assert.equal(build('awm',[]).stats.mag,5);
+    assert.deepEqual(build('awm',[]).equipped,[]);
+    assert.throws(() => build('m249',['part:mag-ext']));
+    assert.throws(() => build('standard',['part:mag-m249']));
+    assert.throws(() => build('heavy',['part:optic-8x']));
+});
+
+test('同型号双枪的贴片方案独立，拆装后复用已有库存', () => {
+    const starter = equipGunWithParts(catalog,'gun:standard',['part:patchLeft-xtm']);
+    const purchase = buy(starter.profile,catalog,'gun:standard');
+    const second = purchase.result.itemId;
+    let profile = equipGun(purchase.profile,catalog,second,1).profile;
+    profile = savePlan(profile,catalog,'standard',0,{patchLeft:'part:patchLeft-xtm',patchRight:'part:patchRight-bcm'}).profile;
+    profile = savePlan(profile,catalog,'standard',1,{railLeft:'part:railLeft-kac'}).profile;
+    const first = applyPlan(profile,catalog,second,0);
+    assert.equal(first.result.purchased,2);
+    const swap = applyPlan(first.profile,catalog,second,1);
+    const reapply = applyPlan(swap.profile,catalog,second,0);
+    assert.equal(reapply.result.purchased,0);
+    const [a,b] = buildEquipment(reapply.profile,catalog).primary;
+    assert.deepEqual(a.equipped,['patchLeft-xtm']);
+    assert.deepEqual(b.equipped,['patchLeft-xtm','patchRight-bcm']);
+    assert.equal(a.stats.ads,.2);
+    assert.equal(b.stats.ads,.196);
 });

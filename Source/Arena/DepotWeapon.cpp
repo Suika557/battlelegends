@@ -388,7 +388,8 @@ class FDepotBalanceParser
 				return false;
 			}
 			S.Id = Id;
-			if(Gun->HasField(TEXT("model")) && (!Gun->TryGetStringField(TEXT("model"), Model) || (Model != TEXT("sks") && Model != TEXT("rifle"))))
+			if(Gun->HasField(TEXT("model")) && (!Gun->TryGetStringField(TEXT("model"), Model) ||
+			   (Model != TEXT("sks") && Model != TEXT("rifle") && Model != TEXT("lmg") && Model != TEXT("sniper"))))
 			{
 				return false;
 			}
@@ -419,6 +420,16 @@ class FDepotBalanceParser
 					return false;
 				}
 				S.EquippedParts.Add(FName(*Key));
+				const bool bBelt = Id == TEXT("m249");
+				const bool bBolt = Id == TEXT("awm");
+				const bool bPanel = Part->Slot.StartsWith(TEXT("patch")) || Part->Slot.StartsWith(TEXT("rail"));
+				const bool bUniversal = Part->Slot == TEXT("muzzle") || Part->Slot == TEXT("optic") || bPanel;
+				if(((bBelt || bBolt) && !bUniversal && Key != TEXT("mag-m249")) ||
+				   (Key == TEXT("mag-m249") && !bBelt) || (Key == TEXT("optic-8x") && !bBolt) ||
+				   ((bBelt || bBolt) && Part->Slot == TEXT("patchTop")))
+				{
+					return false;
+				}
 				if(S.Marksman && Part->Slot == TEXT("mag"))
 				{
 					return false;
@@ -476,7 +487,7 @@ class FDepotBalanceParser
 			}
 			S.Damage = int32(Values.FindChecked(TEXT("damage")));
 			S.HeadDamage = int32(Values.FindChecked(TEXT("head")));
-			S.Magazine = int32(Values.FindChecked(TEXT("mag")));
+			S.Magazine = S.IsBoxMagazine() ? 30 : int32(Values.FindChecked(TEXT("mag")));
 			S.Reserve = int32(Values.FindChecked(TEXT("reserve")));
 			S.Interval = Values.FindChecked(TEXT("interval")) * .001;
 			S.ReloadTime = Values.FindChecked(TEXT("reload")) * .001;
@@ -673,7 +684,7 @@ class FDepotBalanceParser
 			if(!Entry->TryGetStringField(TEXT("instance"), Instance) || Instance.IsEmpty() || Instance.Len() > Schema.Limits.MaxIdLength ||
 			   Instances.Contains(Instance) ||
 			   !Entry->TryGetStringField(TEXT("weapon"), Weapon) ||
-			   (Weapon != TEXT("standard") && Weapon != TEXT("heavy") && Weapon != TEXT("sks")))
+			   (Weapon != TEXT("standard") && Weapon != TEXT("heavy") && Weapon != TEXT("sks") && Weapon != TEXT("m249") && Weapon != TEXT("awm")))
 			{
 				return false;
 			}
@@ -704,6 +715,10 @@ class FDepotBalanceParser
 			for(auto& Id : Equipped)
 			{
 				Stats.EquippedParts.Add(FName(*Id));
+			}
+			if(Stats.IsBoxMagazine() && Stats.Magazine != 30)
+			{
+				return false;
 			}
 			for(auto& Id : Visuals)
 			{

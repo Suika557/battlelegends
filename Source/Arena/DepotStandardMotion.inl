@@ -38,7 +38,8 @@ struct FDepotStandard
 	static constexpr float WalkSpeed = 307.f, WalkResponse = 11.f, CrouchResponse = 12.f;
 	static constexpr float WalkRate = .88f, RunRate = 1.58f, MinPace = .13f, BreathSeconds = 3.6f;
 	static constexpr float AimStride = .94f, RunStride = .82f, StrideScale = .73f, RunRise = 1.35f;
-	static constexpr float LandingSpeed = 530.f, LandingDecay = 8.f, VerticalSpeed = 447.f, SideSpeed = 470.f;
+	static constexpr float LandingSpeed = 530.f, VerticalSpeed = 447.f, SideSpeed = 470.f;
+	static constexpr float RiseSmoothing = .06f, FallSmoothing = .07f, LandingIn = .10f, LandingOut = .22f;
 	static constexpr float TurnGain = .58f, TurnLimit = 4.5f, TurnDecay = 9.f, KickLimit = 1.6f, KickDecay = 15.f;
 	static constexpr float VerticalPitch = 3.f, LandingPitch = 2.f, BobPitch = .76f, WaveYaw = .67f, SideRoll = 3.4f, CrouchRoll = 3.2f;
 	static constexpr float LandBack = 2.8f, TurnSide = .44f, LandDrop = 2.55f, VerticalDrop = .96f, CrouchDrop = .61f;

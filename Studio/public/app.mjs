@@ -37,10 +37,12 @@ const activeFields=()=>fields;
 const activeKeys=()=>keys;
 const groups=()=>groupsV3;
 const falloffHint=()=>'距离按 0.1 米取整。第一衰减距离前使用近距离保留，第一与第二衰减距离之间使用中距离保留，之后使用远距离保留；三段为阶梯跳变。';
-const supportTag=p=>p.visual?'游戏模型支持':p.preview?'网页预览（游戏模型待制作）':'仅数值（无游戏模型）';
-const artLabel=p=>p.visual?`${visuals[p.visual]?.[1]??'游戏外观'} · 游戏模型支持`
-    :p.preview?`${previews[p.preview]?.[1]??'网页预览'} · 网页预览（游戏模型待制作）`
-    :'仅数值（无游戏模型）';
+const supportTag=p=>{
+    if(['barrel','rearGrip','stock'].includes(p.slot)||p.id==='mag-ext')return '部分枪型仅数值';
+    if(p.visual||p.preview||/^(rail|patch)/.test(p.slot))return '第一人称模型';
+    return '仅数值';
+};
+const artLabel=p=>(visuals[p.visual]?.[1]??previews[p.preview]?.[1]??slots[p.slot])+' · '+supportTag(p);
 const range={meters:20,head:false};
 let compareId='';
 const gun=()=>find(data.weapons,selected)??data.weapons[0];
@@ -89,7 +91,7 @@ function render(){
         const members=data.weapons.filter(w=>family(w)===key);
         const active=family(g)===key&&page==='gun';
         return `<button data-action="category" data-id="${key}" class="${active?'active':''}">
-            <b>${key==='sks'?'DMR':'AR'}</b><span>${name}</span><small>${members.length}</small></button>`;
+            <b>${({sks:'DMR',rifle:'AR',lmg:'LMG',sniper:'SR'})[key]}</b><span>${name}</span><small>${members.length}</small></button>`;
     }).join('');
     $('view').innerHTML=({gun:weaponPage,parts:partsPage,settings:settingsPage,sizes:sizesPage,history:versions})[page]();
     status();
@@ -175,8 +177,8 @@ function preview(){
     const fitted=equipment.filter(p=>p.slot!=='body');
     const count=frame?'先进枪身 · ':'';
     const optic=equipment.find(p=>p.slot==='optic'&&(p.visual||p.preview));
-    const label=sks?(frame?'SKS 精确射手步枪':'SKS 射手步枪'):platform(w)==='heavy'?'重型步枪':'标准步枪';
-    const finish=sks?(frame?'先进枪身':'原厂木托'):'全自动';
+    const label=['m249','awm'].includes(platform(w))?esc(w.name):sks?(frame?'SKS 精确射手步枪':'SKS 射手步枪'):platform(w)==='heavy'?'重型步枪':'标准步枪';
+    const finish=platform(w)==='awm'?'栓动':sks?(frame?'先进枪身':'原厂木托'):'全自动';
     const sight=optic?esc(optic.name)+' · '+supportTag(optic):'机械瞄具';
     const total=openSlots(w,data.parts).length;
     const numbers=[['理论射速',m.rpm,'RPM'],['理论秒伤',m.dps,'DPS'],['理论击杀时间',m.ttk,'ms'],['击杀所需',m.shots,'发']];
@@ -204,15 +206,15 @@ function kit(w){
         const all=data.parts.filter(p=>p.slot===slot&&fits(w,p));
         const current=all.find(p=>w.equipped.includes(p.id));
         const choices=Object.fromEntries(all.map(p=>[p.id,p.name]));
-        const empty=slot==='body'?'原厂枪身':'无配件';
+        const empty=slot==='body'?'原厂枪身':slot==='mag'&&platform(w)==='m249'?'原厂弹箱 · 200 发':'无配件';
         return `<div class="slot"><label for="kit-${slot}">${slots[slot]}</label>
             <select id="kit-${slot}" data-slot="${slot}">${options({'':empty,...choices},current?.id||'')}</select>
             ${current?'<small class="chips">'+mods(current)+'</small>':''}</div>`;
     };
     return `<div class="box"><div class="line"><h3>配件装配</h3>${btn('page','管理配件 →','','link','parts')}</div>
-    ${sks?`<div class="chassis">${picker('body')}<small>${body?'先进枪身已安装，开放除弹匣外的 6 个配件槽位。':'木托可装枪口和瞄具。安装先进枪身后解锁枪管、前握把、后握把和枪托槽位，弹匣固定不可更换。'}</small></div>`:''}
+    ${sks?`<div class="chassis">${picker('body')}<small>${body?'先进枪身已安装，开放枪管、握把、枪托和贴片等槽位。':'木托可装枪口和瞄具。安装先进枪身后解锁枪管、前握把、后握把和枪托槽位，弹匣固定不可更换。'}</small></div>`:''}
     ${available.map(picker).join('')}</div>
-    <div class="help">无配件时显示原厂部件和机械瞄具。配件支持情况：游戏模型支持、网页预览（游戏模型待制作）、仅数值（无游戏模型）。</div>`;
+    <div class="help">无配件时显示原厂部件和机械瞄具。贴片按安装位置独立选购。短枪管、长枪管、扩容弹匣仅修改数值和网页外观，独立后握把和枪托适用于标准步枪。</div>`;
 }
 function equip(slot,id){
     const w=gun(),{equipped,removed}=switchPart(w,data.parts,slot,id);

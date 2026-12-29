@@ -25,9 +25,10 @@ export const limits={
     maxIdLength:48,maxNameLength:24,minModPercent:-95,maxModPercent:300,
     minHealth:1,maxHealth:1000,maxFileBytes:1048576
 };
-export const slots={body:'枪身',muzzle:'枪口',barrel:'枪管',grip:'前握把',rearGrip:'后握把',stock:'枪托',mag:'弹匣',optic:'瞄具'};
+export const panels={"patchTop": "上贴片", "patchLeft": "左贴片", "patchRight": "右贴片", "railLeft": "左导轨", "railRight": "右导轨"};
+export const slots={body:'枪身',muzzle:'枪口',barrel:'枪管',grip:'前握把',rearGrip:'后握把',stock:'枪托',mag:'弹匣',optic:'瞄具',...panels};
 export const visuals={Advanced:['body','SKS 先进枪身'],Long:['barrel','SKS 长枪管'],Vertical:['grip','垂直握把'],Zoom37:['optic','3–7 倍光学瞄准镜'],Tactical:['stock','战术枪托'],Flash:['muzzle','消焰器']};
-export const previews={Brake:['muzzle','制退器'],Short:['barrel','短枪管'],Rubber:['rearGrip','橡胶后握把'],Light:['stock','轻型枪托'],Extended:['mag','扩容弹匣'],Dot:['optic','红点瞄具']};
+export const previews={BoxMag:['mag','M249 弹匣'],Scope8:['optic','8 倍镜'],Brake:['muzzle','制退器'],Short:['barrel','短枪管'],Rubber:['rearGrip','橡胶后握把'],Light:['stock','轻型枪托'],Extended:['mag','扩容弹匣'],Dot:['optic','红点瞄具']};
 const fieldRules=defs=>Object.fromEntries(Object.entries(defs).map(([id,[,,min,max]])=>[id,{min,max,whole:integer.includes(id)}]));
 // Sway is resolved separately from public stats so it never enters equipment or player ratings.
 export const aimFields={
@@ -100,13 +101,22 @@ export function gameSchema(){
         limits
     };
 }
-export const families={rifle:'突击步枪',sks:'精确射手步枪'};
+export const families={rifle:'突击步枪',sks:'精确射手步枪',lmg:'轻机枪',sniper:'狙击步枪'};
 export const family=w=>w.model||'rifle';
-export const platform=w=>family(w)==='sks'?'sks':(w.id==='heavy'?'heavy':'standard');
+export const platform=w=>family(w)==='lmg'?'m249':family(w)==='sniper'?'awm':family(w)==='sks'?'sks':(w.id==='heavy'?'heavy':'standard');
 export const exclusive=p=>p.slot==='body'||p.visual==='Long';
-export const fits=(w,p)=>!exclusive(p)||family(w)==='sks';
+const fixedSlots=['muzzle','optic','patchLeft','patchRight','railLeft','railRight'];
+export function fits(w,p){
+    const type=platform(w);
+    if(p.id==='mag-m249')return type==='m249';
+    if(p.id==='optic-8x')return type==='awm';
+    if(type==='m249'||type==='awm')return fixedSlots.includes(p.slot);
+    return !exclusive(p)||family(w)==='sks';
+}
 export const advanced=(w,parts)=>family(w)==='sks'&&parts.some(p=>p.visual==='Advanced'&&w.equipped.includes(p.id));
 export function openSlots(w,parts){
+    if(platform(w)==='m249')return [...fixedSlots,'mag'];
+    if(platform(w)==='awm')return [...fixedSlots];
     if(family(w)==='sks'&&!advanced(w,parts))return ['muzzle','optic'];
     if(family(w)==='sks')return Object.keys(slots).filter(k=>k!=='body'&&k!=='mag');
     return Object.keys(slots).filter(k=>k!=='body');
@@ -132,6 +142,7 @@ export function resolve(data,gun){
         const scale=integer.includes(k)?1:1000;
         out[k]=Math.floor(gun.base[k]*(1+sum*.01)*scale+.500000001)/scale;
     }
+    if(platform(gun)==='m249'&&gun.equipped.includes('mag-m249'))out.mag=30;
     return out;
 }
 export function damageAt(s,meters,head=false){
@@ -205,10 +216,10 @@ export function validate(d){
                 part.name+' 无权修改该瞄准属性或修正超出范围');
         }
     }
-    const fixed={standard:'rifle',heavy:'rifle',sks:'sks'};
+    const fixed={standard:'rifle',heavy:'rifle',sks:'sks',m249:'lmg',awm:'sniper'};
     for(const w of d.weapons){
         checkAim(w,w.name);
-        require(w.model===undefined||['sks','rifle'].includes(w.model),'未知枪型');
+        require(w.model===undefined||has(families,w.model),'未知枪型');
         require(!has(fixed,w.id)||family(w)===fixed[w.id],'内置武器与枪型不一致');
         const used=new Set();
         require(obj(w.base)&&Object.keys(w.base).length===keys.length&&keys.every(k=>has(w.base,k))&&Array.isArray(w.equipped),'武器数据不完整');
@@ -216,7 +227,7 @@ export function validate(d){
         for(const id of w.equipped){
             const p=find(d.parts,id);
             require(p&&!used.has(p.slot),w.name+' 存在无效或重复槽位');
-            require(fits(w,p),p.name+' 仅适用于 SKS');
+            require(fits(w,p),p.name+(exclusive(p)?' 仅适用于 SKS':' 与当前枪型不兼容'));
             require(!(family(w)==='sks'&&p.slot==='mag'),w.name+' 的 SKS 弹匣不可更换，不能安装'+p.name);
             require(p.slot==='body'||allowed.includes(p.slot),w.name+' 需安装先进枪身后才能使用'+p.name);
             used.add(p.slot);

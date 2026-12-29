@@ -2,7 +2,7 @@ import {fits, openSlots, family} from './model.mjs';
 import {sizeForDefinition, sizesSignature} from './sizes.mjs';
 import {ITEM_PRICE, SLOT_KEYS} from './constants.mjs';
 
-const gunImages = {standard: '/rifle.svg', heavy: '/heavy.svg', sks: '/sks.svg'};
+const gunImages = {m249: '/m249.svg', awm: '/awm.svg', standard: '/rifle.svg', heavy: '/heavy.svg', sks: '/sks.svg'};
 
 // A part is listed as suitable for a gun only when there is at least one valid
 // configuration that can hold it. SKS barrel / stock / grips need the advanced

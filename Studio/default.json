@@ -62,8 +62,25 @@
     },
     {
       "id": "sks",
-      "aim": {"breathX":0.06,"breathY":0.09,"breathCmX":0.6,"breathCmY":0.9,"adsX":0.05,"adsY":0.14,"adsLimitX":0.09,"adsLimitY":0.24,"adsCmX":0.6,"adsCmY":1.5,"adsRecover":180},
-      "yawPattern": [0.2,-0.45,0.65,-0.25],
+      "aim": {
+        "breathX": 0.06,
+        "breathY": 0.09,
+        "breathCmX": 0.6,
+        "breathCmY": 0.9,
+        "adsX": 0.05,
+        "adsY": 0.14,
+        "adsLimitX": 0.09,
+        "adsLimitY": 0.24,
+        "adsCmX": 0.6,
+        "adsCmY": 1.5,
+        "adsRecover": 180
+      },
+      "yawPattern": [
+        0.2,
+        -0.45,
+        0.65,
+        -0.25
+      ],
       "model": "sks",
       "name": "SKS 射手步枪",
       "base": {
@@ -72,7 +89,7 @@
         "mag": 10,
         "reserve": 30,
         "interval": 120,
-        "reload": 2350,
+        "reload": 7200,
         "ads": 280,
         "runToFireDelay": 180,
         "kick": 1,
@@ -97,8 +114,29 @@
     },
     {
       "id": "heavy",
-      "aim": {"breathX":0.08,"breathY":0.12,"breathCmX":0.8,"breathCmY":1.2,"adsX":0.06,"adsY":0.1,"adsLimitX":0.1,"adsLimitY":0.18,"adsCmX":0.7,"adsCmY":1.2,"adsRecover":140},
-      "yawPattern": [-0.5,-0.85,-0.3,0.2,0.6,0.95,0.5,-0.2],
+      "aim": {
+        "breathX": 0.08,
+        "breathY": 0.12,
+        "breathCmX": 0.8,
+        "breathCmY": 1.2,
+        "adsX": 0.06,
+        "adsY": 0.1,
+        "adsLimitX": 0.1,
+        "adsLimitY": 0.18,
+        "adsCmX": 0.7,
+        "adsCmY": 1.2,
+        "adsRecover": 140
+      },
+      "yawPattern": [
+        -0.5,
+        -0.85,
+        -0.3,
+        0.2,
+        0.6,
+        0.95,
+        0.5,
+        -0.2
+      ],
       "name": "重型步枪",
       "base": {
         "damage": 39,
@@ -128,6 +166,98 @@
         "hipSpreadRecoverySpeed": 10
       },
       "equipped": []
+    },
+    {
+      "id": "m249",
+      "name": "M249 轻机枪",
+      "model": "lmg",
+      "base": {
+        "damage": 30,
+        "head": 55,
+        "mag": 200,
+        "reserve": 400,
+        "interval": 100,
+        "reload": 5000,
+        "ads": 375,
+        "runToFireDelay": 260,
+        "kick": 0.38,
+        "aimKick": 0.23,
+        "yaw": 0.09,
+        "speed": 315,
+        "aimSpeed": 155,
+        "aiInterval": 320,
+        "spread": 2.2,
+        "falloffFirst": 40,
+        "falloffSecond": 55,
+        "retentionNear": 100,
+        "retentionMid": 90,
+        "retentionFar": 75,
+        "hipSpreadBase": 2.5,
+        "hipSpreadPerShot": 0.3,
+        "hipSpreadMax": 6,
+        "hipSpreadRecoveryDelay": 180,
+        "hipSpreadRecoverySpeed": 10
+      },
+      "equipped": [],
+      "aim": {
+        "breathX": 0.08,
+        "breathY": 0.12,
+        "breathCmX": 0.8,
+        "breathCmY": 1.2,
+        "adsX": 0.06,
+        "adsY": 0.1,
+        "adsLimitX": 0.1,
+        "adsLimitY": 0.18,
+        "adsCmX": 0.7,
+        "adsCmY": 1.2,
+        "adsRecover": 140
+      }
+    },
+    {
+      "id": "awm",
+      "name": "AWM 狙击步枪",
+      "model": "sniper",
+      "base": {
+        "damage": 105,
+        "head": 205,
+        "mag": 5,
+        "reserve": 25,
+        "interval": 1400,
+        "reload": 3000,
+        "ads": 445,
+        "runToFireDelay": 280,
+        "kick": 3.1,
+        "aimKick": 2.1,
+        "yaw": 0.04,
+        "speed": 320,
+        "aimSpeed": 135,
+        "aiInterval": 600,
+        "spread": 1.45,
+        "falloffFirst": 70,
+        "falloffSecond": 85,
+        "retentionNear": 100,
+        "retentionMid": 90,
+        "retentionFar": 80,
+        "hipSpreadBase": 5,
+        "hipSpreadPerShot": 0.4,
+        "hipSpreadMax": 10,
+        "hipSpreadRecoveryDelay": 200,
+        "hipSpreadRecoverySpeed": 8
+      },
+      "equipped": [],
+      "aim": {
+        "breathX": 0.06,
+        "breathY": 0.09,
+        "breathCmX": 0.6,
+        "breathCmY": 0.9,
+        "adsX": 0.05,
+        "adsY": 0.14,
+        "adsLimitX": 0.09,
+        "adsLimitY": 0.24,
+        "adsCmX": 0.6,
+        "adsCmY": 1.5,
+        "adsRecover": 180
+      }
     }
   ],
   "parts": [
@@ -201,7 +331,7 @@
       "mods": {
         "ads": 10,
         "runToFireDelay": 10,
-        "reload": 20,
+        "reload": -60.833333333333336,
         "aimKick": -10,
         "aimSpeed": -7.895,
         "mag": 100,
@@ -259,6 +389,186 @@
       "slot": "optic",
       "preview": "Dot",
       "mods": {}
+    },
+    {
+      "id": "mag-m249",
+      "name": "M249 弹匣 · 30 发",
+      "slot": "mag",
+      "mods": {
+        "reload": -48,
+        "ads": -8,
+        "speed": 5
+      },
+      "preview": "BoxMag"
+    },
+    {
+      "id": "optic-8x",
+      "name": "AWM 8 倍瞄准镜",
+      "slot": "optic",
+      "mods": {
+        "ads": 12
+      },
+      "preview": "Scope8"
+    },
+    {
+      "id": "patchTop-xtm",
+      "name": "上贴片 · XTM",
+      "slot": "patchTop",
+      "mods": {
+        "aimKick": -2
+      }
+    },
+    {
+      "id": "patchTop-kac",
+      "name": "上贴片 · KAC",
+      "slot": "patchTop",
+      "mods": {
+        "kick": -3
+      }
+    },
+    {
+      "id": "patchTop-bcm",
+      "name": "上贴片 · BCM",
+      "slot": "patchTop",
+      "mods": {
+        "ads": -2
+      }
+    },
+    {
+      "id": "patchTop-railscales",
+      "name": "上贴片 · RAILSCALES",
+      "slot": "patchTop",
+      "mods": {
+        "yaw": -3
+      }
+    },
+    {
+      "id": "patchLeft-xtm",
+      "name": "左贴片 · XTM",
+      "slot": "patchLeft",
+      "mods": {
+        "aimKick": -2
+      }
+    },
+    {
+      "id": "patchLeft-kac",
+      "name": "左贴片 · KAC",
+      "slot": "patchLeft",
+      "mods": {
+        "kick": -3
+      }
+    },
+    {
+      "id": "patchLeft-bcm",
+      "name": "左贴片 · BCM",
+      "slot": "patchLeft",
+      "mods": {
+        "ads": -2
+      }
+    },
+    {
+      "id": "patchLeft-railscales",
+      "name": "左贴片 · RAILSCALES",
+      "slot": "patchLeft",
+      "mods": {
+        "yaw": -3
+      }
+    },
+    {
+      "id": "patchRight-xtm",
+      "name": "右贴片 · XTM",
+      "slot": "patchRight",
+      "mods": {
+        "aimKick": -2
+      }
+    },
+    {
+      "id": "patchRight-kac",
+      "name": "右贴片 · KAC",
+      "slot": "patchRight",
+      "mods": {
+        "kick": -3
+      }
+    },
+    {
+      "id": "patchRight-bcm",
+      "name": "右贴片 · BCM",
+      "slot": "patchRight",
+      "mods": {
+        "ads": -2
+      }
+    },
+    {
+      "id": "patchRight-railscales",
+      "name": "右贴片 · RAILSCALES",
+      "slot": "patchRight",
+      "mods": {
+        "yaw": -3
+      }
+    },
+    {
+      "id": "railLeft-xtm",
+      "name": "左导轨 · XTM",
+      "slot": "railLeft",
+      "mods": {
+        "aimKick": -2
+      }
+    },
+    {
+      "id": "railLeft-kac",
+      "name": "左导轨 · KAC",
+      "slot": "railLeft",
+      "mods": {
+        "kick": -3
+      }
+    },
+    {
+      "id": "railLeft-bcm",
+      "name": "左导轨 · BCM",
+      "slot": "railLeft",
+      "mods": {
+        "ads": -2
+      }
+    },
+    {
+      "id": "railLeft-railscales",
+      "name": "左导轨 · RAILSCALES",
+      "slot": "railLeft",
+      "mods": {
+        "yaw": -3
+      }
+    },
+    {
+      "id": "railRight-xtm",
+      "name": "右导轨 · XTM",
+      "slot": "railRight",
+      "mods": {
+        "aimKick": -2
+      }
+    },
+    {
+      "id": "railRight-kac",
+      "name": "右导轨 · KAC",
+      "slot": "railRight",
+      "mods": {
+        "kick": -3
+      }
+    },
+    {
+      "id": "railRight-bcm",
+      "name": "右导轨 · BCM",
+      "slot": "railRight",
+      "mods": {
+        "ads": -2
+      }
+    },
+    {
+      "id": "railRight-railscales",
+      "name": "右导轨 · RAILSCALES",
+      "slot": "railRight",
+      "mods": {
+        "yaw": -3
+      }
     }
   ],
   "maxHealth": 100

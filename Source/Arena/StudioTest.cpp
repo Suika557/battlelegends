@@ -1,6 +1,8 @@
 #if WITH_EDITOR
 #include "DepotTests.h"
 #include "DepotCharacter.h"
+#include "DepotMotion.h"
+#include "Engine/StaticMesh.h"
 #include "DepotRange.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
@@ -253,7 +255,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 54)
 	{
-		CheckParts(Player.FirstGunComp, 8);
+		CheckParts(Player.FirstGunComp, Player.MotionView ? 3 : 8);
 		CheckParts(Player.WorldGunComp, 8);
 		ensureAlways(Player.Ammo == 20 && Player.Reserve == 60);
 		ensureAlways(Gun.Marksman && Gun.IsScoped() && Gun.Magazine == 20 && Gun.Reserve == 60 && Gun.Damage == 48);
@@ -273,8 +275,38 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 			}
 			USkeletalMeshComponent* Body = Actor == &Player ? Actor->ArmsComp.Get() : Actor->GetMesh();
 			auto Rifle = Actor == &Player ? Actor->FirstGunComp.Get() : Actor->WorldGunComp.Get();
-			const auto Index = Rifle->GetComponentTransform().InverseTransformPosition(Body->GetSocketLocation(TEXT("index_01_l")));
-			ensureAlways(FMath::Abs(Index.Y - 32.) < 2. && FMath::Abs(Index.Z - 2.) < 2.);
+			const FVector Finger = Body->GetSocketLocation(TEXT("index_01_l"));
+			if(Actor == &Player && Player.MotionView)
+			{
+				TSet<FName> Mounted;
+				for(USceneComponent* ChildComp : Rifle->GetAttachChildren())
+				{
+					auto* PartComp = Cast<UStaticMeshComponent>(ChildComp);
+					if(!PartComp || !PartComp->ComponentHasTag(TEXT("Kit")) || !PartComp->GetStaticMesh())
+					{
+						continue;
+					}
+
+					const FName PartName = PartComp->GetStaticMesh()->GetFName();
+					Mounted.Add(PartName);
+					if(PartName == TEXT("SM_fg_rvg"))
+					{
+						const FVector Index = PartComp->GetComponentTransform().InverseTransformPosition(Finger);
+						const FBox Bounds = PartComp->GetStaticMesh()->GetBoundingBox();
+						UE_LOG(LogTemp, Display, TEXT("Studio grip index %s, bounds %s"), *Index.ToString(), *Bounds.ToString());
+						ensureAlways(Bounds.ExpandBy(3.).IsInside(Index));
+					}
+				}
+
+				ensureAlways(Mounted.Contains(TEXT("SM_Clear_sb_pmii")));
+				ensureAlways(Mounted.Contains(TEXT("SM_fg_rvg")));
+				ensureAlways(Mounted.Contains(TEXT("SM_mz_a2")));
+			}
+			else
+			{
+				const FVector Index = Rifle->GetComponentTransform().InverseTransformPosition(Finger);
+				ensureAlways(FMath::Abs(Index.Y - 32.) < 2. && FMath::Abs(Index.Z - 2.) < 2.);
+			}
 			break;
 		}
 	}
@@ -288,9 +320,19 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 89 || Frame == 109)
 	{
-		const auto Local = Player.EyesComp->GetComponentTransform().InverseTransformPosition(
-			Player.FirstGunComp->GetComponentTransform().TransformPosition(Player.SightPoint()));
-		const FVector SightError = Player.GetSightRotation().UnrotateVector(Local);
+		FVector SightError;
+		if(Player.MotionView)
+		{
+			SightError = Player.MotionView->MeasureSight(Player).GetLocation();
+		}
+		else
+		{
+			const FVector Sight = Player.FirstGunComp->GetComponentTransform().TransformPosition(Player.SightPoint());
+			const FVector Local = Player.EyesComp->GetComponentTransform().InverseTransformPosition(Sight);
+			SightError = Player.GetSightRotation().UnrotateVector(Local);
+		}
+
+		UE_LOG(LogTemp, Display, TEXT("Studio sight %dx %s"), Player.ScopePower, *SightError.ToString());
 		ensureAlways(FMath::Abs(SightError.Y) + FMath::Abs(SightError.Z) < .2f * Player.BreathSwayScale());
 		ensureAlways(Player.ScopePower == (Frame == 89 ? 3 : 7));
 		Capture(Frame == 89 ? TEXT("SKS-3x") : TEXT("SKS-7x"));

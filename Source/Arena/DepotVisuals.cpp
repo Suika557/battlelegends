@@ -111,7 +111,11 @@ void ADepotCharacter::MountRifle(USkeletalMeshComponent* Gun, USkeletalMeshCompo
 		{
 			ScopeFrontComp = HousingComp;
 		}
-		AddRiflePart(Gun, TEXT("Ocular"), SightPoint(), Local);
+		auto* OcularComp = AddRiflePart(Gun, TEXT("Ocular"), SightPoint(), Local);
+		if(OcularComp && OcularFinish)
+		{
+			OcularComp->SetMaterial(0, OcularFinish);
+		}
 	}
 	else if(Stats.HasOptic())
 	{

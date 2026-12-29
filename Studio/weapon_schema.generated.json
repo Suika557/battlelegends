@@ -398,7 +398,12 @@
     "rearGrip",
     "stock",
     "mag",
-    "optic"
+    "optic",
+    "patchTop",
+    "patchLeft",
+    "patchRight",
+    "railLeft",
+    "railRight"
   ],
   "visuals": {
     "Advanced": "body",
@@ -409,6 +414,8 @@
     "Flash": "muzzle"
   },
   "previews": {
+    "BoxMag": "mag",
+    "Scope8": "optic",
     "Brake": "muzzle",
     "Short": "barrel",
     "Rubber": "rearGrip",

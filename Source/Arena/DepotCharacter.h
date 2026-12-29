@@ -198,6 +198,7 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") bool bHoldingBreath = false;
 #if WITH_EDITOR
 	FHitResult LastPlayerShot;
+	FVector LastAimPoint = FVector::ZeroVector;
 #endif
 	int32 ScopePower = 3;
 	TSharedPtr<class FDepotMotion> MotionView;
@@ -214,7 +215,7 @@ private:
 	bool ResolveShot(const FHitResult& H);
 	bool IsFullyAimed() const;
 	float BreathDisorderWeight() const;
-	FHitResult PlayerShotTrace(bool bFullyAimed) const;
+	FHitResult PlayerShotTrace(bool bFullyAimed);
 	void AdvancePlayerAim(double Dt, FVector2D Look, bool bFiring);
 	float SpreadPostureMultiplier() const;
 	void UpdateSpreadPosture(float Dt);
@@ -241,6 +242,7 @@ private:
 	void InitializeWeaponState();
 	void AdvanceSwitch(float Dt);
 	void AdvanceReload(float Dt);
+	void AdvanceWoodReload(float Dt);
 	void StartReload(EDepotReloadPhase FromPhase, bool bStartedEmpty);
 	void UpdateBreath(float Dt);
 	void ExhaustBreath();
@@ -286,14 +288,20 @@ private:
 		float Start = 1.f, Target = 1.f;
 		float Elapsed = 0.f, Duration = 0.f;
 	};
+	float WoodFrame = 0.f;
+	int32 WoodSection = 0;
 	struct FDepotWeaponState
 	{
+		double BoltReadyAt = 0.;
 		int32 Ammo = 0;
 		int32 Reserve = 0;
+		int32 UnloadedAmmo = 0;
 		EDepotReloadPhase Phase = EDepotReloadPhase::None;
 		bool bReloadStartedEmpty = false;
 	};
 	FTimerHandle RespawnTimer;
+	int32 UnloadedAmmo = 0;
+	UPROPERTY() TObjectPtr<UMaterialInterface> OcularFinish;
 	float Zoom = 0, Stride = 0, SlideLock = 0, CameraDrop = 0;
 	FVector SlideDir = FVector::ZeroVector;
 	int32 LastPose = -1, LastArmPose = -1;
@@ -312,6 +320,7 @@ private:
 	TMap<FString, FDepotWeaponState> InactiveWeapons;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequence> FallbackEquipClip;
 	FDelegateHandle ArmsBoneTransformHandle;
+	bool bSprintRequested = false;
 	bool bSprinting = false;
 	bool bHolstered = false;
 	bool bSprintShotPending = false;
@@ -320,6 +329,7 @@ private:
 	bool bReloadUsesEvents = false;
 	bool bCancelUsesEvents = false;
 	bool bLastFire = false;
+	bool bLastSprint = false;
 	bool bLastCrouchSlide = false;
 	bool bLastJump = false;
 	bool bLastReload = false;

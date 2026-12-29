@@ -1,5 +1,5 @@
 import http from 'node:http';
-import fs from 'node:fs';
+import {readWorkbenchFile} from '../Studio/preview.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
@@ -32,6 +32,8 @@ const staticFiles = {
     '/studio/model.mjs': [studioPublic, 'model.mjs'],
     '/studio/kit.mjs': [studioPublic, 'kit.mjs'],
     '/studio/curves.mjs': [studioPublic, 'curves.mjs'],
+    '/m249.svg': [studioPublic, 'm249.svg'],
+    '/awm.svg': [studioPublic, 'awm.svg'],
     '/rifle.svg': [studioPublic, 'rifle.svg'],
     '/heavy.svg': [studioPublic, 'heavy.svg'],
     '/sks.svg': [studioPublic, 'sks.svg'],
@@ -118,7 +120,7 @@ function sendStatic(res, file) {
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"
     });
-    res.end(fs.readFileSync(path.join(file[0], file[1])));
+    res.end(readWorkbenchFile(...file));
 }
 
 export function createService(root = projectRoot) {
@@ -204,7 +206,7 @@ export function service(root = projectRoot) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    const port = 47832;
+    const port = 47842;
     const url = 'http://127.0.0.1:' + port;
     const open = () => {
         if (!process.argv.includes('--no-open')) {

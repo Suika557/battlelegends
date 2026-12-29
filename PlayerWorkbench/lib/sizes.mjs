@@ -7,7 +7,7 @@ export const PART_FALLBACK_SIZE = [1, 1];
 
 export const DEFAULT_SIZES = {
     version: 1,
-    guns: Object.fromEntries(['standard', 'heavy', 'sks'].map(id => [id, [...GUN_FALLBACK_SIZE]])),
+    guns: Object.fromEntries(['standard', 'heavy', 'sks', 'm249', 'awm'].map(id => [id, [...GUN_FALLBACK_SIZE]])),
     slots: {
         body: [2, 1],
         barrel: [2, 1],

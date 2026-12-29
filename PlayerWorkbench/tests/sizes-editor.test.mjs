@@ -61,8 +61,8 @@ test('Studio尺寸API列出当前物品，保存保留槽位默认与未知项�
     assert.equal(listedResponse.status, 200);
     const listed = await listedResponse.json();
     assert.equal(listed.ok, true);
-    assert.equal(listed.items.filter(item => item.kind === 'gun').length, 3);
-    assert.equal(listed.items.filter(item => item.kind === 'part').length, 13);
+    assert.equal(listed.items.filter(item => item.kind === 'gun').length, 5);
+    assert.equal(listed.items.filter(item => item.kind === 'part').length, 35);
     const standard = listed.items.find(item => item.kind === 'gun' && item.id === 'standard');
     assert.equal(standard.name, '标准步枪');
     assert.deepEqual([standard.width, standard.height], [5, 2]);

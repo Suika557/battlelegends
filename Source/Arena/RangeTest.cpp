@@ -23,6 +23,28 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	static TWeakObjectPtr<ARangeButton> SupplyButton;
 	static int32 SupplyAmmo = 0, SupplyHP = 0;
 	static bool bReloadTest = false, bReloadStage2 = false, bReloadStage3 = false, bReloadDone = false, bReported = false;
+	// This script counts input frames. Wait for gameplay timers before the next sample.
+	static double WaitStarted = 0.;
+	const double Now = Player.GetWorld()->GetTimeSeconds();
+	const bool bEquipping = Frame == 335 && Player.IsSwitching();
+	const bool bCooling = Frame == 403 && !Player.WeaponComp->Clock.IsReady();
+	const bool bRespawning = Frame == 779 && !Player.HP;
+	if(bEquipping || bCooling || bRespawning)
+	{
+		if(WaitStarted == 0.)
+		{
+			WaitStarted = Now;
+		}
+
+		const double SwitchDuration = Player.Loadout->HolsterSeconds + Player.Loadout->EquipSeconds;
+		const double Limit = bEquipping ? SwitchDuration : bCooling ? Player.WeaponComp->Stats.Interval : Range->RespawnSeconds;
+		if(Now - WaitStarted <= Limit)
+		{
+			return;
+		}
+		ensureAlwaysMsgf(false, TEXT("RangeTest timer expired after frame %d"), Frame);
+	}
+	WaitStarted = 0.;
 	++Frame;
 	auto Key = [&](FKey K, bool Down)
 	{

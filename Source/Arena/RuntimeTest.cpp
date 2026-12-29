@@ -74,11 +74,11 @@ void TickRuntimeTest(ADepotCharacter& Player, APlayerController& PC)
 		Player.Loadout->CancelClip = Clip;
 		Magazine = Player.WeaponComp->Stats.Magazine;
 		ReserveCap = Player.WeaponComp->Stats.Reserve;
-		AfterMagOut = FMath::Min(ReserveCap, 50);
-		Loaded = FMath::Min(Magazine, AfterMagOut);
-		Left = AfterMagOut - Loaded;
-		Player.Ammo = 10;
-		Player.Reserve = 40;
+		AfterMagOut = ReserveCap;
+		Loaded = Magazine;
+		Left = ReserveCap - 1;
+		Player.Ammo = Magazine - 1;
+		Player.Reserve = ReserveCap;
 		if(!Player.ReloadWeapon())
 		{
 			Fail(TEXT("start reload"));
@@ -119,6 +119,7 @@ void TickRuntimeTest(ADepotCharacter& Player, APlayerController& PC)
 				Fail(TEXT("ReloadReady"));
 				return;
 			}
+			UE_LOG(LogTemp, Display, TEXT("RuntimeTest full reserve reload %d/%d"), Player.Ammo, Player.Reserve);
 			Step = 104;
 		}
 	}
@@ -163,6 +164,9 @@ void TickRuntimeTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	else if(Step == 108)
 	{
+		AfterMagOut = FMath::Min(ReserveCap, 50);
+		Loaded = FMath::Min(Magazine, 50);
+		Left = 50 - Loaded;
 		Player.Ammo = 10;
 		Player.Reserve = 40;
 		if(!Player.ReloadWeapon())

@@ -46,14 +46,14 @@ test('aim modifiers stack by installed part and only permitted parts can alter s
         assert.throws(()=>validate(d));
     }
 });
-test('aim schema, UE keys and three factory profiles agree',()=>{
+test('aim schema, UE keys and five factory profiles agree',()=>{
     const d=validate(base());
     const cpp=fs.readFileSync(new URL('../../Source/Arena/DepotAimConfig.cpp',import.meta.url),'utf8');
     const bindings=[...cpp.matchAll(/Rules\.Add\(TEXT\("([a-zA-Z]+)"\)\)\.Member = &FDepotAimTuning::(\w+);/g)];
     assert.deepEqual(bindings.map(m=>m[1]).sort(),Object.keys(gameSchema().aimFields).sort());
     for(const [,key,member] of bindings)assert.equal(member,key[0].toUpperCase()+key.slice(1));
-    assert.deepEqual(d.weapons.map(w=>resolveAim(d,w).adsRecover),[130,180,140]);
-    assert.deepEqual(d.weapons.map(w=>+(resolve(d,w).interval+resolveAim(d,w).extraDelay).toFixed(3)),[78.182,130,102.45]);
+    assert.deepEqual(d.weapons.map(w=>resolveAim(d,w).adsRecover),[130,180,140,140,180]);
+    assert.deepEqual(d.weapons.map(w=>+(resolve(d,w).interval+resolveAim(d,w).extraDelay).toFixed(3)),[78.182,130,102.45,110,1410]);
 });
 test('standard red dot keeps the approved recoil and sway without trial parts',()=>{
     const d=validate(base()),w={...d.weapons.find(g=>g.id==='standard'),equipped:['optic-redDot']};
@@ -78,7 +78,7 @@ test('standard rifle and shared attachment arithmetic',()=>{
 test('default reserve values and SKS chassis reserve',()=>{
     const d=base();
     assert.equal(d.version,4);
-    assert.deepEqual(d.weapons.map(w=>w.base.reserve),[90,30,90]);
+    assert.deepEqual(d.weapons.map(w=>w.base.reserve),[90,30,90,400,25]);
     const sks=d.weapons[1];
     sks.equipped=['body-advanced-sks'];
     assert.equal(resolve(validate(d),sks).reserve,60);
@@ -241,8 +241,8 @@ test('new posture configuration is complete, global and range-checked',()=>{
 });
 test('factory bodies, chassis restrictions and undoable removal',()=>{
     const d=validate(base()),[standard,sks,heavy]=d.weapons;
-    assert.deepEqual(d.weapons.map(platform),['standard','sks','heavy']);
-    assert.equal(openSlots(standard,d.parts).length,7);
+    assert.deepEqual(d.weapons.map(platform),['standard','sks','heavy','m249','awm']);
+    assert.equal(openSlots(standard,d.parts).length,12);
     assert.deepEqual(openSlots(sks,d.parts),['muzzle','optic']);
     assert.throws(()=>switchPart(sks,d.parts,'grip','grip-vertical'),/先进枪身/);
     for(const id of ['grip-vertical','rearGrip-rubber','barrel-long-sks','barrel-stub','stock-tactical']){
@@ -251,7 +251,7 @@ test('factory bodies, chassis restrictions and undoable removal',()=>{
     }
     sks.equipped=['muzzle-flash','optic-redDot'];
     sks.equipped=switchPart(sks,d.parts,'body','body-advanced-sks').equipped;
-    assert.equal(openSlots(sks,d.parts).length,6);
+    assert.equal(openSlots(sks,d.parts).length,11);
     sks.equipped.push('barrel-long-sks','grip-vertical','rearGrip-rubber','stock-tactical');
     validate(d);
     const next=switchPart(sks,d.parts,'body','');
@@ -302,4 +302,31 @@ test('generated schema matches the new model source',()=>{
     assert.equal(saved.fields.hipSpreadPerShot.min,0);
     assert.equal(saved.fields.hipSpreadPerShot.max,5);
     assert.equal(saved.limits.maxHealth,1000);
+});
+
+test('local weapon artwork is optional on both workbenches', async t => {
+    const {createService} = await import('../../PlayerWorkbench/server.mjs');
+    const {readWorkbenchFile} = await import('../preview.mjs');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bl-previews-'));
+    t.after(() => fs.rmdirSync(dir));
+    for (const name of ['awm.svg', 'm249.svg']) {
+        const schematic = readWorkbenchFile(dir, name);
+        assert.match(schematic, /id="rear-sight"/);
+        assert.match(schematic, /id="front-sight"/);
+        if (name === 'm249.svg') {
+            assert.match(schematic, /id="belt"/);
+            assert.match(schematic, /<path id="magazine"/);
+        }
+    }
+    for (const server of [service(dir), createService(dir)]) {
+        await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+        t.after(() => server.close());
+        const origin = 'http://127.0.0.1:' + server.address().port;
+        for (const name of ['awm', 'm249']) {
+            const response = await fetch(origin + '/' + name + '.svg');
+            assert.equal(response.status, 200);
+            assert.match(response.headers.get('content-type'), /^image\/svg\+xml/);
+            assert.match(await response.text(), new RegExp('<title>' + name.toUpperCase()));
+        }
+    }
 });

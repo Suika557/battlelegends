@@ -16,3 +16,18 @@
 .env.*
 *.pfx
 *.key
+
+# Keep new Unreal packages and private animation data local.
+*.uasset
+*.umap
+*.uexp
+*.ubulk
+*.uptnl
+*.fbx
+*.blend
+*.glb
+*.gltf
+/Source/Arena/DepotContactTracks.inl
+/Source/Arena/DepotEyeTracks.inl
+/Studio/public/awm.svg
+/Studio/public/m249.svg

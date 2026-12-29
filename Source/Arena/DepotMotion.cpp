@@ -12,32 +12,87 @@
 #include "TwoBoneIK.h"
 
 #include "DepotStandardMotion.inl"
+#include "GameFramework/PlayerController.h"
+#include "Misc/PackageName.h"
+
+// Hand keys and camera frames are authored together and distributed locally.
+#if __has_include("DepotEyeTracks.inl") && __has_include("DepotContactTracks.inl")
+#include "DepotEyeTracks.inl"
+#include "DepotContactTracks.inl"
+#else
+static const TMap<FString, TConstArrayView<FRotator>> DepotEyeTracks;
+static const TMap<FString, TConstArrayView<FDepotContact>> DepotContactTracks;
+static const TMap<FString, TConstArrayView<float>> DepotHandFrames;
+#endif
+
+struct FDepotMount
+{
+	FString Stem;
+	FVector Lens, Tip, Palm, Rail;
+	double SightScale, TipScale, Iron, Depth;
+	int32 Burst;
+	float Spacing;
+	FVector2D Tactical, Empty;
+
+	float Release() const
+	{
+		return 1.f + Burst * Spacing;
+	}
+};
+
+static const TMap<FString, FDepotMount> DepotMounts = {
+	{TEXT("standard"), {TEXT("01_Standard"), {3.5,0,3.85}, {43.49,0,.16}, {14.35,0,-3.6}, {17.6,2.5,0},
+		1,1,7.24,48,30,3,{15,57},{18,59}}},
+	{TEXT("heavy"), {TEXT("02_Heavy"), {-8.8,0,5.26}, {45.09,0,1.2}, {13.6,0,-2.52}, {14.25,2.46,1.2},
+		1,1,8.45,48,30,4,{17,64},{20,66}}},
+	{TEXT("sks"), {TEXT("03_SKS_Walnut"), {13.8,0,2.62}, {51.4,0,.18}, {}, {},
+		.74,.82,5.6,48,1,4,{0,0},{0,0}}},
+	{TEXT("sksAdvanced"), {TEXT("04_SKS_Sand"), {13.1,0,5.26}, {51.4,0,1.3}, {12.7,0,-2.29}, {12.7,2.19,.8},
+		.93,.96,7.55,48,20,3,{16,60},{19,61}}},
+	{TEXT("m249"), {TEXT("06_M249"), {5.6,0,6.2}, {61.8,0,0}, {}, {34.5,4.1,-2},
+		1,1,9.2,34,30,4,{56,106},{56,106}}},
+	{TEXT("m249Mag"), {TEXT("06_M249"), {5.6,0,6.2}, {61.8,0,0}, {}, {34.5,4.1,-2},
+		1,1,9.2,34,30,4,{20,56},{20,56}}},
+	{TEXT("awm"), {TEXT("07_AWM"), {7.4,0,3.1}, {76.4,0,0}, {}, {31.8,3.3,-2.8},
+		1,1,7.4,37,1,42,{24,60},{24,60}}}
+};
 
 bool FDepotMotion::Mount(ADepotCharacter& Player)
 {
 	const auto& Stats = Player.WeaponComp->Stats;
 	bVertical = Stats.EquippedParts.Contains(TEXT("grip-vertical"));
-	bRedDot = Stats.EquippedParts.Contains(TEXT("optic-redDot"));
-	if(Stats.Id != TEXT("standard") || Stats.EquippedParts.Num() != int32(bRedDot) + int32(bVertical) || Stats.Parts.Num() != int32(bVertical) ||
-	   Stats.Parts.Contains(TEXT("Vertical")) != bVertical)
+	bRedDot = Stats.HasOptic();
+	const FString Key = Stats.IsBoxMagazine() ? TEXT("m249Mag") : Stats.IsAdvanced() ? TEXT("sksAdvanced") : Stats.Id;
+	MountData = DepotMounts.Find(Key);
+	if(!MountData || DepotEyeTracks.IsEmpty())
 	{
 		return false;
 	}
+
+	const FString& Stem = MountData->Stem;
+	const FString Base = FString::Printf(TEXT("/Game/RifleFirstPerson/FP_%s/SkeletalMeshes/FP_%s"), *Stem, *Stem);
+	const FString Hands = TEXT("/Game/MannyRifle/A_Manny_") + Stem + TEXT("_");
 	auto* Gun = Player.FirstGunComp.Get();
 	auto* Arms = Player.ArmsComp.Get();
-	auto* Asset = LoadObject<USkeletalMesh>(nullptr, FDepotStandard::Model);
+	const FString Model = Stats.Id == TEXT("standard") ? FString(FDepotStandard::Model) : Base;
+	if(!FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Model)))
+	{
+		return false;
+	}
+
+	auto* Asset = LoadObject<USkeletalMesh>(nullptr, *Model);
 	if(!Asset || !Arms->GetSkeletalMeshAsset())
 	{
 		return false;
 	}
-	const TMap<EAction, FString> Names = {{EAction::Idle, TEXT("Inspect")},
-										  {EAction::Fire, TEXT("Fire")},
-										  {EAction::Tactical, TEXT("ReloadTactical")},
-										  {EAction::Empty, TEXT("ReloadEmpty")}};
+	const TMap<EAction, FString> Names = {
+		{EAction::Idle, TEXT("Inspect")}, {EAction::Fire, TEXT("Fire")},
+		{EAction::Tactical, Stats.IsBoxMagazine() ? TEXT("ReloadMag") : TEXT("ReloadTactical")},
+		{EAction::Empty, Stats.IsBoxMagazine() ? TEXT("ReloadMag") : TEXT("ReloadEmpty")}};
 	for(const auto& Item : Names)
 	{
-		const FString GunPath = FString(FDepotStandard::WeaponBase) + Item.Value;
-		const FString BodyPath = FString(FDepotStandard::ArmsBase) + Item.Value;
+		const FString GunPath = Base + Item.Value;
+		const FString BodyPath = Hands + Item.Value;
 		auto& Pair = Pairs.Add(Item.Key);
 		Pair.Weapon.Reset(LoadObject<UAnimSequence>(nullptr, *GunPath));
 		Pair.Arms.Reset(LoadObject<UAnimSequence>(nullptr, *BodyPath));
@@ -55,24 +110,6 @@ bool FDepotMotion::Mount(ADepotCharacter& Player)
 	{
 		return false;
 	}
-	const FQuat Axes = FDepotStandard::Axes();
-	Grip = FTransform(Axes, Axes.RotateVector(FDepotStandard::Front));
-	TArray<const TCHAR*> Paths = {FDepotStandard::Stock, FDepotStandard::Rear, bRedDot ? FDepotStandard::Dot : FDepotStandard::Iron};
-	if(bVertical)
-	{
-		Paths.Add(FDepotStandard::Handle);
-	}
-	TArray<UStaticMesh*> Parts;
-	for(const TCHAR* Path : Paths)
-	{
-		auto* Piece = LoadObject<UStaticMesh>(nullptr, Path);
-		if(!Piece)
-		{
-			return false;
-		}
-		Parts.Add(Piece);
-	}
-
 	// Evaluate both meshes in camera space. The weapon must finish before the wrists.
 	Gun->AttachToComponent(Player.EyesComp, FAttachmentTransformRules::SnapToTargetIncludingScale);
 	Player.EyesComp->bEnableFirstPersonScale = true;
@@ -88,10 +125,138 @@ bool FDepotMotion::Mount(ADepotCharacter& Player)
 		Mesh->SetDisablePostProcessBlueprint(true);
 		Mesh->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 	}
-	for(int32 Index = 0; Index < Parts.Num(); ++Index)
+	FitParts(*Gun, Stats);
+	UE_LOG(LogTemp, Display, TEXT("Motion active: %s, mesh %s, parts %d, sight %.2f"),
+		   *Key, *Asset->GetName(), Stats.EquippedParts.Num(), SightHeight);
+	return true;
+}
+
+void FDepotMotion::SetBoneVisible(USkeletalMeshComponent& GunComp, FName Bone, bool bShow)
+{
+	if(GunComp.GetBoneIndex(Bone) != INDEX_NONE)
 	{
-		auto* PartComp = NewObject<UStaticMeshComponent>(&Player);
-		PartComp->SetupAttachment(Gun, TEXT("weapon"));
+		if(bShow)
+		{
+			GunComp.UnHideBoneByName(Bone);
+		}
+		else
+		{
+			GunComp.HideBoneByName(Bone, PBO_None);
+		}
+	}
+}
+
+void FDepotMotion::FitParts(USkeletalMeshComponent& GunComp, const FDepotStats& Stats)
+{
+	const FDepotMount& Fit = *MountData;
+	const bool bStandard = Stats.Id == TEXT("standard");
+	const bool bBelt = Stats.Id == TEXT("m249");
+	const bool bBolt = Stats.IsBolt();
+	const FQuat Axes = bBelt || bBolt ? FQuat::Identity : FDepotStandard::Axes();
+	const auto& Parts = Stats.EquippedParts;
+	const bool bBrake = Parts.Contains(TEXT("muzzle-comp"));
+	const bool bFlash = Parts.Contains(TEXT("muzzle-flash"));
+	const bool bScope = Stats.IsScoped();
+
+	struct FPiece
+	{
+		FString Path;
+		FVector Point;
+		double Size = 1.;
+		double Roll = 0.;
+		FName Bone = TEXT("weapon");
+	};
+	TArray<FPiece> Pieces;
+	if(bBelt || bBolt)
+	{
+		SetBoneVisible(GunComp, TEXT("BipodL"), false);
+		SetBoneVisible(GunComp, TEXT("BipodR"), false);
+		SetBoneVisible(GunComp, TEXT("Muzzle"), !bBrake && !bFlash);
+	}
+	if(bBelt)
+	{
+		SetBoneVisible(GunComp, TEXT("Box"), !Stats.IsBoxMagazine());
+		SetBoneVisible(GunComp, TEXT("Mag"), Stats.IsBoxMagazine());
+		SetBoneVisible(GunComp, TEXT("Drum"), false);
+		SetBoneVisible(GunComp, TEXT("IronFront"), !bRedDot);
+		SetBoneVisible(GunComp, TEXT("IronRear"), !bRedDot);
+	}
+	if(bBolt)
+	{
+		SetBoneVisible(GunComp, TEXT("Scope"), false);
+	}
+	SightHeight = Fit.Iron;
+	if(bRedDot)
+	{
+		const FVector Offset = bBelt ? FVector(18.9, 0, 2.9) : FVector::ZeroVector;
+		const TCHAR* Path = bScope ? TEXT("/Game/MotionRange/Glass/SM_Clear_sb_pmii") : FDepotStandard::Dot;
+		Pieces.Add({Path, Fit.Lens - Offset, Fit.SightScale, 0., bBelt ? FName(TEXT("Cover")) : FName(TEXT("weapon"))});
+		SightHeight = Fit.Lens.Z + (bScope ? 3.96 : 3.92) * Fit.SightScale;
+	}
+	else if(bBolt)
+	{
+		Pieces.Add({TEXT("/Game/FPS/Kit/SM_AWM_Irons"), FVector::ZeroVector});
+	}
+	else if(bStandard)
+	{
+		Pieces.Add({FDepotStandard::Iron, FVector::ZeroVector});
+	}
+	if(bStandard)
+	{
+		if(Parts.Contains(TEXT("stock-light")) || Parts.Contains(TEXT("stock-tactical")))
+		{
+			const bool bLight = Parts.Contains(TEXT("stock-light"));
+			Pieces.Add({bLight ? TEXT("/Game/RifleKit24/SM_st_ctr") : TEXT("/Game/RifleKit24/SM_st_sopmod"), {-22.4, 0, .6}});
+		}
+		else
+		{
+			Pieces.Add({FDepotStandard::Stock, FVector::ZeroVector});
+		}
+		if(Parts.Contains(TEXT("rearGrip-rubber")))
+		{
+			Pieces.Add({TEXT("/Game/RifleKit24/SM_rg_hogue"), {-10, 0, -4.6}});
+		}
+		else
+		{
+			Pieces.Add({FDepotStandard::Rear, FVector::ZeroVector});
+		}
+	}
+	if(bFlash || bBrake)
+	{
+		Pieces.Add({bFlash ? TEXT("/Game/RifleKit24/SM_mz_a2") : TEXT("/Game/RifleKit24/SM_mz_gamma"), Fit.Tip, Fit.TipScale});
+	}
+	Grip = FTransform(Axes, Axes.RotateVector(Fit.Palm));
+	if(bVertical && !Fit.Palm.IsZero())
+	{
+		Pieces.Add({FDepotStandard::Handle, Fit.Palm});
+	}
+	if(!Fit.Rail.IsZero())
+	{
+		const TMap<FString, FVector> Stations = {
+			{TEXT("patchTop"), {0, 0, 1}}, {TEXT("patchLeft"), {0, -1, 0}}, {TEXT("patchRight"), {0, 1, 0}},
+			{TEXT("railLeft"), {1, -1, 0}}, {TEXT("railRight"), {1, 1, 0}}};
+		for(FName Id : Parts)
+		{
+			FString Slot, Pattern;
+			if(Id.ToString().Split(TEXT("-"), &Slot, &Pattern) && Stations.Contains(Slot))
+			{
+				const FVector Station = Stations.FindChecked(Slot);
+				const FVector P(Fit.Rail.X + Station.X * 8., Fit.Rail.Y * Station.Y, Station.Z ? Fit.Lens.Z : Fit.Rail.Z);
+				const double Angle = Station.Z ? 90. : Station.Y < 0. ? 180. : 0.;
+				Pieces.Add({TEXT("/Game/RifleKit24/SM_rp_") + Pattern, P, .65, Angle});
+			}
+		}
+	}
+	for(const FPiece& Piece : Pieces)
+	{
+		auto* Mesh = LoadObject<UStaticMesh>(nullptr, *Piece.Path);
+		if(!Mesh)
+		{
+			UE_LOG(LogTemp, Error, TEXT("Missing attachment %s"), *Piece.Path);
+			continue;
+		}
+		auto* PartComp = NewObject<UStaticMeshComponent>(GunComp.GetOwner());
+		PartComp->SetupAttachment(&GunComp, Piece.Bone);
 		PartComp->ComponentTags.Add(TEXT("Kit"));
 		PartComp->SetForceDisableNanite(true);
 		PartComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -99,13 +264,11 @@ bool FDepotMotion::Mount(ADepotCharacter& Player)
 		PartComp->SetCastShadow(false);
 		PartComp->SetOnlyOwnerSee(true);
 		PartComp->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
-		PartComp->SetStaticMesh(Parts[Index]);
-		const FVector Position = Index == 2 && bRedDot ? FDepotStandard::LensMount : FVector::ZeroVector;
-		PartComp->SetRelativeTransform(Index == 3 ? Grip : FTransform(Axes, Axes.RotateVector(Position)));
+		PartComp->SetStaticMesh(Mesh);
+		const FQuat Roll(FVector::ForwardVector, FMath::DegreesToRadians(Piece.Roll));
+		PartComp->SetRelativeTransform(FTransform(Axes * Roll, Axes.RotateVector(Piece.Point), FVector(Piece.Size)));
 		PartComp->RegisterComponent();
 	}
-	UE_LOG(LogTemp, Display, TEXT("Standard view active: %s, red dot %d, vertical %d"), *Asset->GetName(), bRedDot, bVertical);
-	return true;
 }
 
 void FDepotMotion::Unmount(ADepotCharacter& Player)
@@ -138,13 +301,14 @@ FTransform FDepotMotion::Sample(UAnimSequence* Clip, FName Bone, float At) const
 
 void FDepotMotion::Fire()
 {
-	Shots = Shots % FDepotStandard::Burst + 1;
+	Shots = Shots % MountData->Burst + 1;
 	Carry.Kick = FMath::Min(FDepotStandard::KickLimit, Carry.Kick + 1.f);
 }
 
 float FDepotMotion::ReloadFrame(float Alpha, bool bEmpty) const
 {
-	const FVector& Marks = bEmpty ? FDepotStandard::EmptyMarks : FDepotStandard::TacticalMarks;
+	const FVector2D Marks = bEmpty ? MountData->Empty : MountData->Tactical;
+	const float End = Pairs.FindChecked(bEmpty ? EAction::Empty : EAction::Tactical).Arms->GetPlayLength() * FDepotStandard::Rate;
 	const FVector2D Out(ADepotCharacter::DepotReloadMagOutFraction, ADepotCharacter::DepotReloadMagInFraction);
 	if(Alpha < Out.X)
 	{
@@ -154,13 +318,13 @@ float FDepotMotion::ReloadFrame(float Alpha, bool bEmpty) const
 	{
 		return FMath::Lerp(Marks.X, Marks.Y, (Alpha - Out.X) / (Out.Y - Out.X));
 	}
-	return FMath::Lerp(Marks.Y, Marks.Z, (Alpha - Out.Y) / (1. - Out.Y));
+	return FMath::Lerp(Marks.Y, double(End), (Alpha - Out.Y) / (1. - Out.Y));
 }
 
 bool FDepotMotion::LoadCarry(const USkeletalMeshComponent& ArmsComp)
 {
-	Carry.Still.Reset(LoadObject<UAnimSequence>(nullptr, FDepotStandard::Still));
-	Carry.Jog.Reset(LoadObject<UAnimSequence>(nullptr, FDepotStandard::Jog));
+	Carry.Still.Reset(LoadObject<UAnimSequence>(nullptr, *(TEXT("/Game/MotionRange/Carry/A_Manny_") + MountData->Stem + TEXT("_TwoIdle"))));
+	Carry.Jog.Reset(LoadObject<UAnimSequence>(nullptr, *(TEXT("/Game/MotionRange/Carry/A_Manny_") + MountData->Stem + TEXT("_TwoRun"))));
 	const auto* Mesh = ArmsComp.GetSkeletalMeshAsset();
 	for(auto* Clip : {Carry.Still.Get(), Carry.Jog.Get()})
 	{
@@ -196,6 +360,18 @@ void FDepotMotion::AddTurnInput(double Yaw)
 	Carry.Turn = FMath::Clamp(Turn, -FDepotStandard::TurnLimit, FDepotStandard::TurnLimit);
 }
 
+float FDepotMotion::LandingWeight() const
+{
+	if(Carry.LandingTime < FDepotStandard::LandingIn)
+	{
+		const float Alpha = FMath::SmoothStep(0.f, FDepotStandard::LandingIn, Carry.LandingTime);
+		return FMath::Lerp(Carry.LandingStart, Carry.LandingStrength, Alpha);
+	}
+
+	const float Recovery = Carry.LandingTime - FDepotStandard::LandingIn;
+	return Carry.LandingStrength * (1.f - FMath::SmoothStep(0.f, FDepotStandard::LandingOut, Recovery));
+}
+
 void FDepotMotion::UpdateCarry(ADepotCharacter& Player, float Dt, float Focus)
 {
 	auto* Move = Player.GetCharacterMovement();
@@ -205,14 +381,26 @@ void FDepotMotion::UpdateCarry(ADepotCharacter& Player, float Dt, float Focus)
 	const bool bRun = bGround && Player.bSprinting && !bCrouch && !Player.Aim && bIdle;
 	const FVector Velocity = Player.GetVelocity();
 	const float Speed = Velocity.Size2D();
-	if(!Carry.bGround && bGround)
-	{
-		Carry.Landing = FMath::Max(Carry.Landing, FMath::Clamp(-Carry.LastZ / FDepotStandard::LandingSpeed, 0.f, 1.f));
-	}
 
-	Carry.LastZ = Velocity.Z;
-	Carry.bGround = bGround;
-	Carry.Landing *= FMath::Exp(-FDepotStandard::LandingDecay * Dt);
+	// Smooth the view independently of the movement component's velocity changes.
+	const float Target = bGround ? 0.f : FMath::Clamp(float(Velocity.Z) / FDepotStandard::VerticalSpeed, -1.f, 1.f);
+	const float Smoothing = Target > 0.f ? FDepotStandard::RiseSmoothing : FDepotStandard::FallSmoothing;
+	FMath::CriticallyDampedSmoothing(Carry.Vertical, Carry.VerticalRate, Target, 0.f, Dt, Smoothing);
+
+	// A second impact starts at the current pose, even during recovery.
+	if(bGround && Carry.FallSpeed > 0.f)
+	{
+		Carry.LandingStart = LandingWeight();
+		Carry.LandingStrength = FMath::Min(Carry.FallSpeed / FDepotStandard::LandingSpeed, 1.f);
+		Carry.LandingTime = 0.f;
+	}
+	else
+	{
+		Carry.LandingTime = FMath::Min(Carry.LandingTime + Dt, FDepotStandard::LandingIn + FDepotStandard::LandingOut);
+	}
+	Carry.FallSpeed = bGround ? 0.f : FMath::Max(0.f, -float(Velocity.Z));
+
+
 	Carry.Turn *= FMath::Exp(-FDepotStandard::TurnDecay * Dt);
 	Carry.Kick *= FMath::Exp(-FDepotStandard::KickDecay * Dt);
 	const float Fast = bRun ? FMath::SmoothStep(FDepotStandard::RunStart, FDepotStandard::RunFull, Speed) : 0.f;
@@ -325,31 +513,47 @@ void FDepotMotion::AdvanceAction(ADepotCharacter& Player, float Dt)
 	const auto& Stats = Player.WeaponComp->Stats;
 	const float Pulse = FMath::Clamp(float(Player.WeaponComp->Clock.Left / Stats.Interval), 0.f, 1.f);
 	const bool bFiring = Shots > 0 && Pulse > 0.f;
-	const bool bTail = Action == EAction::Fire && Time * FDepotStandard::Rate >= FDepotStandard::Release - KINDA_SMALL_NUMBER;
+	const bool bTail = Action == EAction::Fire && Time * FDepotStandard::Rate >= MountData->Release() - KINDA_SMALL_NUMBER;
 	EAction Next = EAction::Idle;
 	float Frame = 0.f;
 	if(bReload)
 	{
 		Shots = 0;
 		Next = Player.bReloadStartedEmpty ? EAction::Empty : EAction::Tactical;
-		Frame = ReloadFrame(FMath::Clamp(1. - Player.Reload / Stats.ReloadTime, 0., 1.), Player.bReloadStartedEmpty);
+		const float Progress = FMath::Clamp(1. - Player.Reload / Stats.ReloadTime, 0., 1.);
+		Frame = Stats.IsWood() ? Player.WoodFrame : ReloadFrame(Progress, Player.bReloadStartedEmpty);
 	}
 	else if(bFiring)
 	{
 		Next = EAction::Fire;
-		Frame = 1.f + (Shots - Pulse) * FDepotStandard::ShotSpacing;
+		Frame = 1.f + (Shots - Pulse) * MountData->Spacing;
 	}
 	else if(Action == EAction::Fire || Shots > 0)
 	{
 		// All burst lengths share the release frames. Never advance gameplay time here.
 		const float Length = Pairs.FindChecked(EAction::Fire).Arms->GetPlayLength();
-		const float End = FMath::Min(float(UE_ARRAY_COUNT(DepotFireAngles)), Length * FDepotStandard::Rate);
+		const float End = Length * FDepotStandard::Rate;
 		if(Shots > 0 || Time * FDepotStandard::Rate < End - KINDA_SMALL_NUMBER)
 		{
 			Next = EAction::Fire;
-			Frame = FMath::Min(Shots > 0 ? FDepotStandard::Release : (Time + Dt) * FDepotStandard::Rate, End);
+			Frame = FMath::Min(Shots > 0 ? MountData->Release() : (Time + Dt) * FDepotStandard::Rate, End);
 		}
 		Shots = 0;
+	}
+
+	else if(!Player.Aim && !Player.bSprinting && !Player.bHolstered && Player.Slide <= 0 && Player.SwitchPhase == EDepotSwitchPhase::None)
+	{
+		const auto* Controller = Cast<APlayerController>(Player.GetController());
+		const float InspectLength = Pairs.FindChecked(EAction::Idle).Arms->GetPlayLength();
+		if(Action == EAction::Inspect && Time + Dt < InspectLength)
+		{
+			Next = EAction::Inspect;
+			Frame = (Time + Dt) * FDepotStandard::Rate;
+		}
+		else if(Action == EAction::Idle && Controller && Controller->WasInputKeyJustPressed(EKeys::I))
+		{
+			Next = EAction::Inspect;
+		}
 	}
 
 	const bool bRestart = bFiring && bTail && !bReload;
@@ -370,7 +574,7 @@ void FDepotMotion::AdvanceAction(ADepotCharacter& Player, float Dt)
 		}
 	}
 
-	auto& Pair = Pairs.FindChecked(Next);
+	auto& Pair = Pairs.FindChecked(Next == EAction::Inspect ? EAction::Idle : Next);
 	auto* BodyNode = ArmsComp.GetSingleNodeInstance();
 	auto* GunNode = GunComp.GetSingleNodeInstance();
 	if(Action != Next || !BodyNode || BodyNode->GetCurrentAsset() != Pair.Arms.Get() || !GunNode || GunNode->GetCurrentAsset() != Pair.Weapon.Get())
@@ -402,20 +606,42 @@ void FDepotMotion::PlaceView(ADepotCharacter& Player, float Lower, float Focus, 
 	GripFrame = 1.f;
 	// Reconstruct the authored view without rotating the gameplay camera.
 	FQuat Camera = FDepotStandard::RestView.Quaternion();
+	const bool bStandard = Player.WeaponComp->Stats.Id == TEXT("standard");
+	TConstArrayView<FRotator> Track;
 	if(Action != EAction::Idle)
 	{
-		const TConstArrayView<FRotator> Angles = Action == EAction::Fire	  ? MakeConstArrayView(DepotFireAngles)
-												 : Action == EAction::Empty ? MakeConstArrayView(DepotReloadEmptyAngles)
-																		  : MakeConstArrayView(DepotReloadTacticalAngles);
-		const float SampleFrame = FMath::Clamp(Frame - 1.f, 0.f, float(Angles.Num() - 1));
+		if(bStandard && Action != EAction::Inspect)
+		{
+			Track = Action == EAction::Fire ? MakeConstArrayView(DepotFireAngles) :
+				Action == EAction::Empty ? MakeConstArrayView(DepotReloadEmptyAngles) : MakeConstArrayView(DepotReloadTacticalAngles);
+		}
+		else
+		{
+			const TCHAR* Clip = Action == EAction::Fire ? TEXT("Fire") : Action == EAction::Inspect ? TEXT("Inspect") :
+				Action == EAction::Empty ? TEXT("ReloadEmpty") : TEXT("ReloadTactical");
+			Track = DepotEyeTracks.FindRef(MountData->Stem + Clip);
+		}
+	}
+	if(!Track.IsEmpty())
+	{
+		const float SampleFrame = FMath::Clamp(Frame - 1.f, 0.f, float(Track.Num() - 1));
 		const int32 A = FMath::FloorToInt(SampleFrame);
-		const int32 B = FMath::Min(A + 1, Angles.Num() - 1);
+		const int32 B = FMath::Min(A + 1, Track.Num() - 1);
 		const float T = SampleFrame - A;
-		Camera = FQuat::Slerp(Angles[A].Quaternion(), Angles[B].Quaternion(), T);
+		Camera = FQuat::Slerp(Track[A].Quaternion(), Track[B].Quaternion(), T);
 		if(bReload)
 		{
-			const TConstArrayView<float> Frames =
-				Action == EAction::Empty ? MakeConstArrayView(DepotReloadEmptyGrip) : MakeConstArrayView(DepotReloadTacticalGrip);
+			TConstArrayView<float> Frames;
+			if(bStandard)
+			{
+				Frames = Action == EAction::Empty ? MakeConstArrayView(DepotReloadEmptyGrip) : MakeConstArrayView(DepotReloadTacticalGrip);
+			}
+			else
+			{
+				const TCHAR* Clip = Action == EAction::Empty ? TEXT("ReloadEmpty") : TEXT("ReloadTactical");
+				Frames = DepotHandFrames.FindRef(MountData->Stem + Clip);
+			}
+			check(Frames.IsValidIndex(B));
 			GripFrame = FMath::Abs(Frames[B] - Frames[A]) > FDepotStandard::GripJump ? Frames[A] : FMath::Lerp(Frames[A], Frames[B], T);
 		}
 	}
@@ -423,8 +649,8 @@ void FDepotMotion::PlaceView(ADepotCharacter& Player, float Lower, float Focus, 
 	const float Step = Carry.Step * 2.f * PI;
 	const float Walk = Carry.Walk * FDepotStandard::StrideScale;
 	const float Stride = Walk * (1.f - Focus * FDepotStandard::AimStride) * (1.f - Run * FDepotStandard::RunStride);
-	const float Land = Carry.Landing * (1.f - Carry.Landing) * 4.f;
-	const float Vertical = FMath::Clamp(Carry.LastZ / FDepotStandard::VerticalSpeed, -1.f, 1.f);
+	const float Land = LandingWeight();
+	const float Vertical = Carry.Vertical;
 	const float Side = FVector::DotProduct(Player.GetVelocity(), Player.GetActorRightVector());
 	const float Lean = FMath::Clamp(Side / FDepotStandard::SideSpeed, -1.f, 1.f);
 	const float Pitch = -FDepotStandard::VerticalPitch * Vertical - FDepotStandard::LandingPitch * Land;
@@ -445,8 +671,8 @@ void FDepotMotion::PlaceView(ADepotCharacter& Player, float Lower, float Focus, 
 		Delta.BlendWith(Exit.Delta, Previous);
 	}
 
-	const float Height = bRedDot ? FDepotStandard::DotHeight : FDepotStandard::IronHeight;
-	FTransform Aim = (FTransform(FVector(0, 0, Height)) * Neutral).Inverse() * FTransform(FVector(FDepotStandard::EyeDepth, 0, 0));
+	const float Height = SightHeight;
+	FTransform Aim = (FTransform(FVector(0, 0, Height)) * Neutral).Inverse() * FTransform(FVector(MountData->Depth, 0, 0));
 	if(Action == EAction::Fire)
 	{
 		const auto Current = Sample(Pairs.FindChecked(Action).Weapon.Get(), TEXT("weapon"), Time);
@@ -454,14 +680,15 @@ void FDepotMotion::PlaceView(ADepotCharacter& Player, float Lower, float Focus, 
 	}
 	Aim.AddToTranslation(FVector(-FDepotStandard::RecoilTravel * Carry.Kick, 0, 0));
 	FTransform Root;
-	if(!bRedDot)
+	if(!bRedDot && bStandard)
 	{
 		Aim *= FTransform(FRotator(FDepotStandard::SightPitch, 0, 0));
 	}
 	Root.Blend(Hip, Aim, Focus);
 	Root *= FTransform(FRotator(-Player.Loadout->ViewDropDegrees * Player.LowReady, 0, 0));
 	// Match the viewmodel lens using angular compensation, keeping the gameplay projection for sway.
-	const float Fov = FMath::Lerp(FDepotStandard::HipFov, bRedDot ? FDepotStandard::RedFov : FDepotStandard::IronFov, Focus);
+	const float SightFov = Player.WeaponComp->Stats.IsScoped() ? 16.f : bRedDot ? FDepotStandard::RedFov : FDepotStandard::IronFov;
+	const float Fov = FMath::Lerp(FDepotStandard::HipFov, SightFov, Focus);
 	const float Ratio = FMath::Tan(FMath::DegreesToRadians(Fov * .5f)) / FMath::Tan(FMath::DegreesToRadians(Player.EyesComp->FieldOfView * .5f));
 	Player.EyesComp->bEnableFirstPersonFieldOfView = true;
 	Player.EyesComp->FirstPersonFieldOfView = Fov;
@@ -475,11 +702,34 @@ void FDepotMotion::PlaceView(ADepotCharacter& Player, float Lower, float Focus, 
 	Player.FirstGunComp->SetRelativeTransform(Delta * Root);
 }
 
+#if WITH_EDITOR
+FTransform FDepotMotion::MeasureSight(const ADepotCharacter& Player) const
+{
+	// Measure the weapon bone in camera space, removing authored sight pitch and the current frame sway.
+	const auto& EyesComp = *Player.EyesComp;
+	const double Height = SightHeight;
+	const FTransform LocalSight = FTransform(FVector(0, 0, Height)) * Neutral * WeaponRest.Inverse();
+	const FTransform Weapon = Player.FirstGunComp->GetSocketTransform(TEXT("weapon")).GetRelativeTransform(EyesComp.GetComponentTransform());
+	const double Ratio = FMath::Tan(FMath::DegreesToRadians(EyesComp.FirstPersonFieldOfView * .5)) /
+						 FMath::Tan(FMath::DegreesToRadians(EyesComp.FieldOfView * .5));
+	const FRotator Angles = Player.AimMotion.SightRotation(bRedDot ? Player.AimTuning.FrameScale * .01 : 1.).Rotator();
+	const FTransform Sway(FRotator(Angles.Pitch * Ratio, Angles.Yaw * Ratio, Angles.Roll));
+	const FTransform Pitch(FRotator(bRedDot || Player.WeaponComp->Stats.Id != TEXT("standard") ? 0. : FDepotStandard::SightPitch, 0, 0));
+	return (LocalSight * Weapon).GetRelativeTransform(Pitch * Sway);
+}
+#endif
+
 void FDepotMotion::ConstrainHands(ADepotCharacter& Player, TArray<FTransform>& InOutBones)
 {
 	auto& Arms = *Player.ArmsComp;
 	auto& Gun = *Player.FirstGunComp;
 	BlendLocomotion(Arms, InOutBones);
+	const bool bStandard = Player.WeaponComp->Stats.Id == TEXT("standard");
+	const auto Contacts = bStandard ? MakeConstArrayView(DepotContacts) : DepotContactTracks.FindRef(MountData->Stem);
+	if(Contacts.IsEmpty() || Action == EAction::Inspect)
+	{
+		return;
+	}
 	const FTransform ToBody = Gun.GetRelativeTransform().GetRelativeTransform(Arms.GetRelativeTransform());
 	const FTransform Weapon = Gun.GetSocketTransform(TEXT("weapon"), RTS_Component) * ToBody;
 	const FTransform Space = FTransform(FDepotStandard::Axes()) * Weapon;
@@ -488,7 +738,7 @@ void FDepotMotion::ConstrainHands(ADepotCharacter& Player, TArray<FTransform>& I
 		const bool bRight = Side == 1;
 		const FDepotContact* Left = nullptr;
 		const FDepotContact* Right = nullptr;
-		for(const auto& Key : DepotContacts)
+		for(const auto& Key : Contacts)
 		{
 			if(Key.Side != Side)
 			{
@@ -524,7 +774,7 @@ void FDepotMotion::ConstrainHands(ADepotCharacter& Player, TArray<FTransform>& I
 			FTransform Target;
 			Target.Blend(Start.Anchor(Gun, ToBody), End.Anchor(Gun, ToBody), Alpha);
 			const bool bHolding = Start.Bone == TEXT("weapon") && End.Bone == TEXT("weapon");
-			if(bHolding && (bRight || bVertical))
+			if(bHolding && (bRight ? bStandard : bVertical))
 			{
 				const auto& Fit = bRight ? DepotRearFit : DepotFrontFit;
 				const FTransform Mount = bRight ? Space : Grip * Weapon;
@@ -540,7 +790,7 @@ void FDepotMotion::ConstrainHands(ADepotCharacter& Player, TArray<FTransform>& I
 				Target.SetRotation((Basis * Fit.Wrist * Basis.Inverse() * Target.GetRotation()).GetNormalized());
 			}
 			Solve(Arms, InOutBones, bRight, Target, Weight);
-			if(bHolding && (bRight || bVertical))
+			if(bHolding && (bRight ? bStandard : bVertical))
 			{
 				Curl(Arms, InOutBones, bRight, Weight);
 			}
@@ -563,6 +813,44 @@ void FDepotMotion::ConstrainHands(ADepotCharacter& Player, TArray<FTransform>& I
 FVector FDepotMotion::Clearance(float Frame, float Weight) const
 {
 	FVector Offset = FVector::ZeroVector;
+	const bool bHeavy = MountData->Stem == TEXT("02_Heavy");
+	const bool bSand = MountData->Stem == TEXT("04_SKS_Sand");
+	const bool bWood = MountData->Stem == TEXT("03_SKS_Walnut");
+	const bool bEmpty = Action == EAction::Empty;
+	if(bWood)
+	{
+		if(bRedDot)
+		{
+			Offset = FVector(0,-5.5,0) * FDepotPath{false,true,{},6,10,15,18}.Weight(Frame);
+			Offset += FVector(0,0,-2.5) * FDepotPath{false,true,{},4,7,9,12}.Weight(Frame);
+			Offset += FVector(-2.2,0,0) * FDepotPath{false,true,{},12,15,16,18}.Weight(Frame);
+		}
+		return Offset;
+	}
+	if(bHeavy || bSand)
+	{
+		static const FDepotPath HeavyPaths[] = {
+			{false, false, {0,-9,0},4,5.55f,9,15}, {false,false,{-5.5,0,0},8,11.5f,14,16},
+			{false, false, {-.8,-5,0},67,69.5f,71,73}, {false,false,{0,-10.75,0},70,73,74.5f,78},
+			{true, false, {0,-9,0},5,6.55f,10.5f,17}, {true,false,{-5.5,0,0},9.5f,13,16,18},
+			{true, false, {-.8,-4.6,0},69,72,74,77}, {true,false,{-1,-7,-1.5},100,103,105,108}};
+		static const FDepotPath SandPaths[] = {
+			{false, false, {0,-9,0},4,5.55f,8.5f,14}, {false,false,{-5.5,0,0},7.5f,11,13,15},
+			{false, false, {-1.4,-5,0},62,64.5f,66,68}, {false,false,{0,-10.75,0},64,67,69,72.5f},
+			{true, false, {0,-9,0},5,6.55f,10,16}, {true,false,{-5.5,0,0},9,12.5f,15,17},
+			{true, false, {-1.7,-5.5,0},64,66.5f,68.5f,71}, {true,false,{-1,-7,-1.5},93,96,97,100}};
+		if(bVertical)
+		{
+			for(const auto& Path : bHeavy ? MakeConstArrayView(HeavyPaths) : MakeConstArrayView(SandPaths))
+			{
+				if(Path.bEmpty == bEmpty)
+				{
+					Offset += Path.Shift * Path.Weight(Frame);
+				}
+			}
+		}
+		return Offset;
+	}
 	for(const auto& Path : DepotPaths)
 	{
 		if(Path.bEmpty == (Action == EAction::Empty) && (Path.bOptic ? bRedDot : bVertical))
@@ -572,7 +860,6 @@ FVector FDepotMotion::Clearance(float Frame, float Weight) const
 	}
 	if(bVertical)
 	{
-		const bool bEmpty = Action == EAction::Empty;
 		const auto& Approach = bEmpty ? FDepotStandard::EmptyApproach : FDepotStandard::TacticalApproach;
 		const float Blend = FMath::SmoothStep(FDepotStandard::CurlBegin, FDepotStandard::CurlEnd, Weight);
 		Offset += FMath::Lerp(FDepotStandard::Open, Approach.Shift, Blend) * Approach.Weight(Frame);

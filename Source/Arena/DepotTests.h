@@ -6,6 +6,7 @@
 class ADepotCharacter;
 class APlayerController;
 
+void TickKitTest(ADepotCharacter& Player, APlayerController& PC);
 void TickConfigTest(ADepotCharacter& Player, APlayerController& PC, const FString& Scenario);
 void TickStudioTest(ADepotCharacter& Player, APlayerController& PC);
 void TickRangeTest(ADepotCharacter& Player, APlayerController& PC);

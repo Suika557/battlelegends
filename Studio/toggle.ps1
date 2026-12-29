@@ -1,5 +1,5 @@
 ﻿$ErrorActionPreference = 'Stop'
-$port = 47831
+$port = 47841
 $url = "http://127.0.0.1:$port/"
 $entry = Join-Path $PSScriptRoot 'server.mjs'
 $root = Split-Path -Parent $PSScriptRoot
@@ -51,7 +51,7 @@ function Switch-StudioService {
     throw "未能确认工作台启动成功。请检查 Node.js 和端口 $port。"
 }
 
-$gate = [System.Threading.Mutex]::new($false, 'Local\BattleLegendsStudioToggle47831')
+$gate = [System.Threading.Mutex]::new($false, 'Local\BattleLegendsStudioToggle47841')
 $locked = $false
 try {
     $locked = $gate.WaitOne(0)
