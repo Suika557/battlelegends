@@ -10,7 +10,7 @@
 
 | 要查的内容 | 专题 | 首查名称 |
 |---|---|---|
-| 枪身、机瞄和配件 | [武器对照](Weapons.md) | `DA_Kit` |
+| 枪身、机瞄和配件 | [武器与配件编号](WeaponRegistry.csv) | `DA_Kit` |
 | 手臂、队伍和动作 | [角色与动画](Characters.md) | `SKM_DepotArms` |
 | 地图和材质 | [场景与材质](World.md) | `L_TrainingRange` |
 | 准心、浮字和网页 | [界面与特效](Presentation.md) | `DrawHUD` |

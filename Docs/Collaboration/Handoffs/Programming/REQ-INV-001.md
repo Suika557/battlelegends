@@ -41,4 +41,4 @@
 - 接口：按 `Docs/Programming/Deliveries/REQ-INV-001-PlayerEquipmentInterface.md` 生成装备文件；`visuals` 只取 `visual` 标记，`stats` 为 `weapon.base` 加玩家实例已安装配件，不继承 Studio 的 `equipped` 预设；时间字段使用秒。接口文档还记录了可选 `stats.breath`。
 - UE：测试场和正式对局的玩家都改用玩家装备两槽；AI 继续使用 `Balance.Bot` 工厂武器。正式对局双空拒入；测试场双空为空手；空槽跳过；开局和复活满匣满备弹；同型号不同实例状态独立；运行中不重读。两套工作台均无运行中应用，F6 不恢复。旧的 `Range`/`Match` 配置仅保留测试夹具/兼容用途，Studio 页面已标为旧测试夹具；`ADepotRange::Weapons` 不再驱动玩家。
 - 验证：Node 76/76；`ui-smoke.mjs` 和 `studio-reset-smoke.mjs` 通过；UE `Build.bat ArenaEditor Win64 Development ...` 成功；`StudioTest`、`RangeTest`、`RuntimeTest`、`DepotTest` 通过；`ConfigTest` 的 EmptyRange、EmptyRangeMove、BreathTime、OneSlot、SecondSlot、EquipmentReread、VisualKit、EmptyMatch、MatchRespawn、BadDefault、BadPersonal 通过，无 Ensure 失败。
-- 仍待：Codex-Art 的正式界面、图标和商品图；Codex-Design 的完整物品目录和属性表。根目录 `AGENTS.md`、`README.md`、`DEVELOPMENT.md` 仍由 Codex-Art 维护，仍含旧 F6/测试场三预设说明，本单未改这些文档，需要同步。
+- 仍待：Codex-Art 的正式界面、图标和商品图；Codex-Design 的完整物品目录和属性表。根目录 `AGENTS.md`、`README.md` 仍由 Codex-Art 维护，仍含旧 F6/测试场三预设说明，本单未改这些文档，需要同步。

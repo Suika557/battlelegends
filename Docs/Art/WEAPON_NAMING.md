@@ -2,7 +2,7 @@
 
 制作人已确认命名方案　·　维护人 Codex-Art　·　适用 REQ-WPN-001
 
-[查永久编号与现有资源](WeaponRegistry.csv)　·　[查实际文件](Assets.csv)　·　[查装配现状与验收](Weapons.md)
+[查永久编号与现有资源](WeaponRegistry.csv)　·　[查实际文件](Assets.csv)
 
 ## 三种标识分别用在哪里
 

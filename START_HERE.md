@@ -16,8 +16,7 @@
 |---|---|---|
 | 查项目规则与岗位分工 | [AGENTS.md](AGENTS.md) | Codex-Art |
 | 查策划案例与项目展示 | [README.md](README.md) | Codex-Art |
-| 查运行、配置与验证方法 | [运行与开发指南](DEVELOPMENT.md) | Codex-Art |
-| 确认目标和版本 | [项目概览](Docs/Project/README.md) | 制作人确认 |
+| 查编译和运行方式 | [开始体验](README.md#开始体验) | Codex-Art |
 | 查武器编号和安装点 | [美术命名规范 V1.0](Docs/Art/WEAPON_NAMING.md) | Codex-Art |
 | 查美术资产和缺口 | [美术自查](Docs/Art/README.md) | Codex-Art |
 | 按文件查资源 | [资产全表](Docs/Art/Assets.csv) | Codex-Art |
@@ -51,7 +50,7 @@
 
 ## 按问题少读文件
 
-- SKS 外观与配件先查 [武器核对表](Docs/Art/Weapons.md)，再按问题看 `Studio/public/kit.mjs` 或 `Source/Arena/DepotVisuals.cpp`。仅调网页布局时无需通读角色 AI。
+- SKS 外观与配件先查 [武器与配件编号登记表](Docs/Art/WeaponRegistry.csv)，再按问题看 `Studio/public/kit.mjs` 或 `Source/Arena/DepotVisuals.cpp`。仅调网页布局时无需通读角色 AI。
 - 持枪手臂和动作先查 [角色与动画](Docs/Art/Characters.md)。地图材质看 [场景与材质](Docs/Art/World.md)，准星与测试场按钮看 [界面与特效](Docs/Art/Presentation.md)。
 - 发现性能问题时，Codex-Art 先记录复现位置、环境和测量证据，DeepSeek 提供相关模块入口。若同一代码文件已有负责人，先约定修改顺序。
 
