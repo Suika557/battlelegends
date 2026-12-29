@@ -1,5 +1,6 @@
 #include "DepotBodyMesh.h"
 #include "DepotCharacter.h"
+#include "DepotMotion.h"
 #include "Engine/SkeletalMesh.h"
 
 // Swivel the elbow about the shoulder-to-wrist line. The wrist and grip stay fixed.
@@ -156,11 +157,15 @@ void UDepotBodyMesh::FinalizeBoneTransform()
 	auto Asset = GetSkeletalMeshAsset();
 	// Only touch freshly evaluated poses. Socket children update after the buffer swap.
 	const bool View = Character && Character->ArmsComp == this;
-	if(bNeedToFlipSpaceBaseBuffers && Character && Asset && Character->Loadout)
+	if(bNeedToFlipSpaceBaseBuffers && View && Asset && Character->MotionView)
+	{
+		Character->MotionView->ConstrainHands(*Character, GetEditableComponentSpaceTransforms());
+	}
+	else if(bNeedToFlipSpaceBaseBuffers && Character && Asset && Character->Loadout)
 	{
 		HoldVertical(*Character, GetEditableComponentSpaceTransforms(), Asset->GetRefSkeleton());
 	}
-	if(bNeedToFlipSpaceBaseBuffers && View && Asset && Character->Loadout)
+	if(bNeedToFlipSpaceBaseBuffers && View && Asset && Character->Loadout && !Character->MotionView)
 	{
 		auto ToMesh = GetRelativeRotation().Quaternion().Inverse();
 		auto& Pose = GetEditableComponentSpaceTransforms();

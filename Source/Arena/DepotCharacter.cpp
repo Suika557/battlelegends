@@ -1,4 +1,5 @@
 #include "DepotCharacter.h"
+#include "DepotMotion.h"
 #include "Yard.h"
 #include "DepotRange.h"
 #include "DepotBodyMesh.h"
@@ -127,6 +128,11 @@ void ADepotCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		ArmsComp->UnregisterOnBoneTransformsFinalizedDelegate(ArmsBoneTransformHandle);
 		ArmsBoneTransformHandle.Reset();
 	}
+	if(MotionView)
+	{
+		MotionView->Unmount(*this);
+		MotionView.Reset();
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -154,7 +160,7 @@ void ADepotCharacter::Deploy(const FTransform& Spawn)
 	bHoldingBreath = false;
 	BreathExhaustedElapsed = 0;
 	HP = MaxHealth;
-	LowReady = Wait = Reload = Slide = SlideLock = Kick = Hurt = AimTime = Zoom = CameraDrop = 0;
+	LowReady = Wait = Reload = Slide = SlideLock = Hurt = AimTime = Zoom = CameraDrop = 0;
 	HitMarker = {};
 	Aim = false;
 	Shield = 1.2f;
@@ -332,7 +338,7 @@ void ADepotCharacter::ConfigureWeapon()
 		Ammo = 0;
 		Reserve = 0;
 	}
-	ReloadBlend = Kick = 0;
+	ReloadBlend = 0;
 	LastPose = LastArmPose = -1;
 }
 
@@ -362,11 +368,11 @@ bool ADepotCharacter::ReloadWeapon()
 		bReloadQueued = true;
 		return true;
 	}
-	StartReload(EDepotReloadPhase::Stage1);
+	StartReload(EDepotReloadPhase::Stage1, Ammo == 0);
 	return true;
 }
 
-void ADepotCharacter::StartReload(EDepotReloadPhase FromPhase)
+void ADepotCharacter::StartReload(EDepotReloadPhase FromPhase, bool bStartedEmpty)
 {
 	if(FromPhase == EDepotReloadPhase::None)
 	{
@@ -375,9 +381,10 @@ void ADepotCharacter::StartReload(EDepotReloadPhase FromPhase)
 		return;
 	}
 	ReloadPhase = FromPhase;
+	bReloadStartedEmpty = bStartedEmpty;
 	ReloadCancelRemaining = 0;
 	bReloadQueued = false;
-	bReloadUsesEvents = ReloadClipHasEvents();
+	bReloadUsesEvents = !MotionView && ReloadClipHasEvents();
 	bCancelUsesEvents = false;
 	if(FromPhase == EDepotReloadPhase::Stage2)
 	{
@@ -406,6 +413,7 @@ void ADepotCharacter::SaveCurrentWeaponState()
 	if(ReloadPhase == EDepotReloadPhase::Stage2)
 	{
 		State.Phase = EDepotReloadPhase::Stage2;
+		State.bReloadStartedEmpty = bReloadStartedEmpty;
 	}
 	const FString Key = WeaponComp->Stats.Instance.IsEmpty() ? WeaponComp->Stats.Id : WeaponComp->Stats.Instance;
 	InactiveWeapons.Add(Key, State);
@@ -419,7 +427,7 @@ void ADepotCharacter::RestoreCurrentWeaponState()
 		Reserve = State->Reserve;
 		if(State->Phase == EDepotReloadPhase::Stage2)
 		{
-			StartReload(EDepotReloadPhase::Stage2);
+			StartReload(EDepotReloadPhase::Stage2, State->bReloadStartedEmpty);
 		}
 		else
 		{
@@ -596,13 +604,20 @@ void ADepotCharacter::AdvanceReload(float Dt)
 	{
 		return;
 	}
-	Reload = FMath::Max(0.f, Reload - Dt);
+	const float MagOut = WeaponComp->Stats.ReloadTime * (1.f - DepotReloadMagOutFraction);
+	const float MagIn = WeaponComp->Stats.ReloadTime * (1.f - DepotReloadMagInFraction);
+	float Step = Dt;
+	if(MotionView && bReloadStartedEmpty)
+	{
+		// Stretch only the time after magazine insertion, including the crossing frame.
+		const float BeforeInsert = FMath::Clamp(Reload - MagIn, 0.f, Dt);
+		Step = BeforeInsert + (Dt - BeforeInsert) / DepotEmptyReloadTailScale;
+	}
+	Reload = FMath::Max(0.f, Reload - Step);
 	if(bReloadUsesEvents)
 	{
 		return;
 	}
-	const float MagOut = WeaponComp->Stats.ReloadTime * (1.f - DepotReloadMagOutFraction);
-	const float MagIn = WeaponComp->Stats.ReloadTime * (1.f - DepotReloadMagInFraction);
 	if(ReloadPhase == EDepotReloadPhase::Stage1 && Reload <= MagOut)
 	{
 		CompleteMagOut();
@@ -828,28 +843,104 @@ bool ADepotCharacter::IsFullyAimed() const
 	return Aim && ReloadPhase == EDepotReloadPhase::None && SwitchPhase == EDepotSwitchPhase::None && AimTime >= .999f;
 }
 
+float ADepotCharacter::GetHipSpreadRadians() const
+{
+	constexpr float MinSpreadRadians = .001f;
+	const float Spread = FMath::DegreesToRadians(HipSpread * SpreadPostureMultiplier());
+	return Spread > MinSpreadRadians ? Spread : 0.f;
+}
+
 float ADepotCharacter::SpreadPostureMultiplier() const
 {
-	auto Mode = GetWorld()->GetAuthGameMode<AYardMode>();
+	const FSpreadTransition& Blend = SpreadTransition;
+	if(Blend.Elapsed >= Blend.Duration)
+	{
+		return Blend.Target;
+	}
+
+	const float Alpha = FMath::SmoothStep(0.f, Blend.Duration, Blend.Elapsed);
+	return FMath::Lerp(Blend.Start, Blend.Target, Alpha);
+}
+
+void ADepotCharacter::UpdateSpreadPosture(float Dt)
+{
+	const auto* Mode = GetWorld()->GetAuthGameMode<AYardMode>();
 	if(!Mode)
 	{
-		return 1.f;
+		SpreadTransition = {};
 	}
-	const FDepotBalance& Balance = Mode->Balance;
-	if(Slide > 0.f)
+	else
 	{
-		return Balance.HipSpreadSlide;
+		const FDepotBalance& Balance = Mode->Balance;
+		const bool bMoving = GetVelocity().Size2D() > FSpreadTransition::MovingSpeed;
+		ESpreadPosture Next;
+		float Target;
+		if(Slide > 0.f)
+		{
+			Next = ESpreadPosture::Slide;
+			Target = Balance.HipSpreadSlide;
+		}
+		else if(!GetCharacterMovement()->IsMovingOnGround())
+		{
+			Next = ESpreadPosture::Air;
+			Target = Balance.HipSpreadAir;
+		}
+		else if(bIsCrouched)
+		{
+			Next = bMoving ? ESpreadPosture::CrouchMoving : ESpreadPosture::CrouchStill;
+			Target = bMoving ? Balance.HipSpreadCrouchMoving : Balance.HipSpreadCrouchStill;
+		}
+		else
+		{
+			Next = bMoving ? ESpreadPosture::Moving : ESpreadPosture::Standing;
+			Target = bMoving ? Balance.HipSpreadMoving : Balance.HipSpreadStanding;
+		}
+
+		FSpreadTransition& Blend = SpreadTransition;
+		const ESpreadPosture Previous = Blend.Posture;
+		if(Previous == ESpreadPosture::None || Previous == Next)
+		{
+			Blend.Target = Target;
+		}
+		else
+		{
+			// Retarget from the current value, including reversals during a transition.
+			Blend.Start = SpreadPostureMultiplier();
+			Blend.Target = Target;
+			Blend.Elapsed = 0.f;
+			if(Next == ESpreadPosture::Air)
+			{
+				Blend.Duration = FSpreadTransition::AirIn;
+			}
+			else if(Next == ESpreadPosture::Slide)
+			{
+				Blend.Duration = FSpreadTransition::SlideIn;
+			}
+			else if(Previous == ESpreadPosture::Air)
+			{
+				Blend.Duration = FSpreadTransition::AirOut;
+			}
+			else if(Previous == ESpreadPosture::Slide)
+			{
+				Blend.Duration = FSpreadTransition::SlideOut;
+			}
+			else
+			{
+				const bool bWasCrouched = Previous == ESpreadPosture::CrouchStill || Previous == ESpreadPosture::CrouchMoving;
+				if(bWasCrouched != bIsCrouched)
+				{
+					Blend.Duration = bIsCrouched ? FSpreadTransition::CrouchIn : FSpreadTransition::CrouchOut;
+				}
+				else
+				{
+					Blend.Duration = bMoving ? FSpreadTransition::MoveIn : FSpreadTransition::MoveOut;
+				}
+			}
+		}
+
+		Blend.Posture = Next;
+		Blend.Elapsed = FMath::Min(Blend.Elapsed + Dt, Blend.Duration);
 	}
-	if(!GetCharacterMovement()->IsMovingOnGround())
-	{
-		return Balance.HipSpreadAir;
-	}
-	const bool bMoving = GetVelocity().Size2D() > 30.f;
-	if(bIsCrouched)
-	{
-		return bMoving ? Balance.HipSpreadCrouchMoving : Balance.HipSpreadCrouchStill;
-	}
-	return bMoving ? Balance.HipSpreadMoving : Balance.HipSpreadStanding;
 }
 
 FRotator ADepotCharacter::GetViewRotation() const
@@ -884,13 +975,10 @@ FHitResult ADepotCharacter::PlayerShotTrace(bool bFullyAimed) const
 	}
 
 	FVector Direction = (Point - Start).GetSafeNormal();
-	if (!bFullyAimed)
+	const float Spread = bFullyAimed ? 0.f : GetHipSpreadRadians();
+	if(Spread > 0.f)
 	{
-		const float Spread = FMath::DegreesToRadians(HipSpread * SpreadPostureMultiplier());
-		if (Spread > .001f)
-		{
-			Direction = FMath::VRandCone(Direction, Spread);
-		}
+		Direction = FMath::VRandCone(Direction, Spread);
 	}
 	return TraceSight(Start, Direction, DepotShotRange);
 }
@@ -904,6 +992,11 @@ void ADepotCharacter::AdvancePlayerAim(double Dt, FVector2D Look, bool bFiring)
 	FVector2D Motion = FVector2D::ZeroVector;
 	if (HasWeapon() && !bHolstered && SwitchPhase == EDepotSwitchPhase::None)
 	{
+		if(MotionView)
+		{
+			MotionView->AddTurnInput(Look.X);
+		}
+
 		Motion = AimMotion.Advance(AimTuning, Dt, Look, Zoom, BreathSwayScale(), bFiring, BreathDisorderWeight());
 	}
 	View.Pitch = FMath::Clamp(Manual + Motion.Y, -DepotPitchLimit, DepotPitchLimit);
@@ -916,6 +1009,7 @@ void ADepotCharacter::ResetSpread()
 {
 	HipSpread = WeaponComp->Stats.HipSpreadBase;
 	HipSpreadDelay = 0.f;
+	SpreadTransition = {};
 }
 
 void ADepotCharacter::UpdateSpread(float Dt)
@@ -1047,9 +1141,12 @@ bool ADepotCharacter::ResolveShot(const FHitResult& H)
 	Shield = 0;
 	const auto& Stats = WeaponComp->Stats;
 	WeaponComp->Clock.Fired(IsPlayerControlled() ? Stats.Interval : FMath::Max(Stats.AIInterval, Stats.Interval));
-	Kick = FMath::Min(3.f, Kick + .58f);
 	if(IsPlayerControlled())
 	{
+		if(MotionView)
+		{
+			MotionView->Fire();
+		}
 		const bool bADS = IsFullyAimed();
 		AimMotion.Fire(AimTuning, bADS ? Stats.AimKick : Stats.Kick, Stats.Yaw, Stats.Interval, bADS, !Stats.Marksman);
 	}
@@ -1173,7 +1270,6 @@ void ADepotCharacter::Tick(float Dt)
 	HitMarker.Remaining = FMath::Max(0.f, HitMarker.Remaining - Dt);
 	Frag -= Dt;
 	SlideLock -= Dt;
-	Kick = FMath::Max(0.f, Kick - Dt * 3);
 	AdvanceSwitch(Dt);
 	AdvanceReload(Dt);
 	if(Ammo == 0 && Reserve > 0 && WeaponComp->Clock.IsReady() &&
@@ -1266,7 +1362,7 @@ void ADepotCharacter::InputFrame(float Dt)
 		ReloadPhase = EDepotReloadPhase::CancelRecover;
 		Reload = 0;
 		bReloadUsesEvents = false;
-		bCancelUsesEvents = CancelClipHasEvents();
+		bCancelUsesEvents = !MotionView && CancelClipHasEvents();
 		ReloadCancelRemaining = Loadout && Loadout->CancelClip ? FMath::Max(.02f, Loadout->CancelClip->GetPlayLength()) : DepotReloadCancelSeconds;
 		if(WeaponComp->Stats.Marksman)
 		{
@@ -1386,6 +1482,8 @@ void ADepotCharacter::InputFrame(float Dt)
 			BeginSwitch(1);
 		}
 	}
+
+	UpdateSpreadPosture(Dt);
 	const bool bFullyAimed = IsFullyAimed();
 	const bool bSprintReady = SprintToFire <= 0.f;
 	bool Trigger = HasWeapon() && !bHolstered && (WeaponComp->Stats.Marksman ? bFirePressed : Fire);

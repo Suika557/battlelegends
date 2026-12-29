@@ -114,12 +114,14 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 		Breath.Advance(Settings, .05, Still, 1., 1., false);
 		FDepotAimMotion Held = Breath;
 		Breath.Advance(Settings, .05, Still, 1., 1., false);
-		Held.Advance(Settings, .05, Still, 1., .15, false);
-		ensureAlways(!Breath.Angle.IsNearlyZero() && Held.Angle.Equals(Breath.Angle * .15, 1.e-6));
-		ensureAlways(!Breath.OriginCm.IsNearlyZero() && Held.OriginCm.Equals(Breath.OriginCm * .15, 1.e-6));
+		Held.Advance(Settings, .05, Still, 1., .4, false);
+		ensureAlways(!Breath.Angle.IsNearlyZero() && Held.Angle.Equals(Breath.Angle * .4, 1.e-6));
+		ensureAlways(!Breath.OriginCm.IsNearlyZero() && Held.OriginCm.Equals(Breath.OriginCm * .4, 1.e-6));
 		const FQuat FullBreath = FRotator(Breath.Angle.Y, Breath.Angle.X, 0.).Quaternion();
 		const FQuat HalfBreath = FRotator(Breath.Angle.Y * .5, Breath.Angle.X * .5, 0.).Quaternion();
 		ensureAlways(Breath.CameraSway.Equals(HalfBreath, 1.e-8));
+		const FQuat HeldCamera = FRotator(Breath.Angle.Y * .2, Breath.Angle.X * .2, 0.).Quaternion();
+		ensureAlways(Held.CameraSway.Equals(HeldCamera, 1.e-8));
 		ensureAlways((Breath.CameraSway * Breath.SightRotation()).Equals(FullBreath, 1.e-8));
 		Breath.Advance(Settings, .05, Still, 0., 1., false);
 		ensureAlways(Breath.CameraSway.IsIdentity() && Breath.SightRotation().IsIdentity());
@@ -617,7 +619,7 @@ void TickStudioTest(ADepotCharacter& Player, APlayerController& PC)
 	}
 	if(Frame == 1157)
 	{
-		ensureAlways(Player.bHoldingBreath && Player.BreathSwayScale() == .15f);
+		ensureAlways(Player.bHoldingBreath && Player.BreathSwayScale() == .4f);
 		Player.Breath = 50.f;
 	}
 	if(Frame == 1159)

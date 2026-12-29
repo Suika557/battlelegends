@@ -151,6 +151,7 @@ public:
 	}
 	EDepotHitZone HitZoneAt(const FVector& Point) const;
 	float BreathSwayScale() const;
+	float GetHipSpreadRadians() const;
 	FQuat GetSightRotation() const
 	{
 		return AimMotion.SightRotation();
@@ -199,11 +200,13 @@ public:
 	FHitResult LastPlayerShot;
 #endif
 	int32 ScopePower = 3;
+	TSharedPtr<class FDepotMotion> MotionView;
 	FDepotHitMarker HitMarker;
-	float Wait = 0, Shield = 0, Hurt = 0, Frag = 0, Kick = 0;
+	float Wait = 0, Shield = 0, Hurt = 0, Frag = 0;
 	float SprintToFire = 0, HipSpread = 0;
 
 private:
+	friend class FDepotMotion;
 	struct FDepotSightHousing;
 	FHitResult TraceSight(FVector Start, FVector Direction, float Range) const;
 	FHitResult CrosshairTrace(APlayerController& PC) const;
@@ -214,6 +217,7 @@ private:
 	FHitResult PlayerShotTrace(bool bFullyAimed) const;
 	void AdvancePlayerAim(double Dt, FVector2D Look, bool bFiring);
 	float SpreadPostureMultiplier() const;
+	void UpdateSpreadPosture(float Dt);
 	void UpdateSpread(float Dt);
 	void ResetSpread();
 	void ClearSprintShot();
@@ -237,7 +241,7 @@ private:
 	void InitializeWeaponState();
 	void AdvanceSwitch(float Dt);
 	void AdvanceReload(float Dt);
-	void StartReload(EDepotReloadPhase FromPhase);
+	void StartReload(EDepotReloadPhase FromPhase, bool bStartedEmpty);
 	void UpdateBreath(float Dt);
 	void ExhaustBreath();
 	bool ReloadClipHasEvents() const;
@@ -251,6 +255,7 @@ private:
 private:
 	static constexpr float DepotReloadMagOutFraction = .35f;
 	static constexpr float DepotReloadMagInFraction = .75f;
+	static constexpr float DepotEmptyReloadTailScale = 1.5f;
 	static constexpr float DepotReloadCancelSeconds = .18f;
 	static constexpr float DepotBreathMax = 100.f;
 	static constexpr float DepotBreathRecovery = 10.f;
@@ -260,11 +265,33 @@ private:
 	static constexpr float DepotBreathFullSeconds = DepotBreathRecoveryDelay + DepotBreathMax / DepotBreathRecovery;
 	static constexpr double DepotPitchLimit = 85.;
 	static constexpr float DepotShotRange = 9000.f;
+	enum class ESpreadPosture : uint8
+	{
+		None,
+		Standing,
+		Moving,
+		CrouchStill,
+		CrouchMoving,
+		Air,
+		Slide
+	};
+	struct FSpreadTransition
+	{
+		static constexpr float MovingSpeed = 30.f;
+		static constexpr float CrouchIn = .20f, CrouchOut = .15f;
+		static constexpr float MoveIn = .12f, MoveOut = .20f;
+		static constexpr float AirIn = .08f, AirOut = .25f;
+		static constexpr float SlideIn = .10f, SlideOut = .20f;
+		ESpreadPosture Posture = ESpreadPosture::None;
+		float Start = 1.f, Target = 1.f;
+		float Elapsed = 0.f, Duration = 0.f;
+	};
 	struct FDepotWeaponState
 	{
 		int32 Ammo = 0;
 		int32 Reserve = 0;
 		EDepotReloadPhase Phase = EDepotReloadPhase::None;
+		bool bReloadStartedEmpty = false;
 	};
 	FTimerHandle RespawnTimer;
 	float Zoom = 0, Stride = 0, SlideLock = 0, CameraDrop = 0;
@@ -275,6 +302,7 @@ private:
 	FTransform ReloadPose = FTransform::Identity;
 	float AimTime = 0, ReloadBlend = 0;
 	float HipSpreadDelay = 0;
+	FSpreadTransition SpreadTransition;
 	float BreathExhaustedElapsed = 0;
 	FDepotAimTuning AimTuning;
 	FDepotAimMotion AimMotion;
@@ -288,6 +316,7 @@ private:
 	bool bHolstered = false;
 	bool bSprintShotPending = false;
 	bool bReloadQueued = false;
+	bool bReloadStartedEmpty = false;
 	bool bReloadUsesEvents = false;
 	bool bCancelUsesEvents = false;
 	bool bLastFire = false;

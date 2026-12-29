@@ -122,13 +122,15 @@ void AYardHUD::DrawHUD()
 	// Use the actual camera projection, including scope zoom and aspect ratio.
 	float AimX = X;
 	float AimY = Y;
-	if (A->HasWeapon() && PlayerOwner)
+	constexpr double ProjectionDistance = 100.;
+	FVector Eye = FVector::ZeroVector;
+	FRotator View = FRotator::ZeroRotator;
+	FVector Ray = FVector::ForwardVector;
+	if(A->HasWeapon() && PlayerOwner)
 	{
-		FVector Eye;
-		FRotator View;
 		PlayerOwner->GetPlayerViewPoint(Eye, View);
-		const FVector Ray = (View.Quaternion() * A->GetSightRotation()).GetForwardVector();
-		const FVector Screen = Canvas->Project(Eye + Ray * 100.);
+		Ray = (View.Quaternion() * A->GetSightRotation()).GetForwardVector();
+		const FVector Screen = Canvas->Project(Eye + Ray * ProjectionDistance);
 		AimX = Screen.X;
 		AimY = Screen.Y;
 	}
@@ -223,13 +225,33 @@ void AYardHUD::DrawHUD()
 			DrawRect(FLinearColor(1, .015f, .001f, .28f), AimX - Radius - 1, AimY - Radius - 1, Radius * 2 + 2, Radius * 2 + 2);
 			DrawRect(FLinearColor(1, .03f, .008f), AimX - Radius, AimY - Radius, Radius * 2, Radius * 2);
 		}
-		else if(!A->Aim && A->SightBlend() <= 0.f)
+		else if(PlayerOwner && !A->Aim && A->SightBlend() <= 0.f)
 		{
-			const float Gap = 4 + A->Kick * 3;
-			for(int S : {-1, 1})
+			constexpr float LineLength = 8.f;
+			constexpr float LineWidth = 2.f;
+			const float Spread = A->GetHipSpreadRadians();
+			const double Along = FMath::Cos(Spread);
+			const double Across = FMath::Sin(Spread);
+			const FQuat Camera = View.Quaternion();
+
+			// Intersect the cone with the horizontal and vertical planes through the current sight ray.
+			for(const FVector2D& Axis : {FVector2D(1., 0.), FVector2D(0., 1.)})
 			{
-				DrawLine(AimX + Gap * S, AimY, AimX + (Gap + 8) * S, AimY, White, 2);
-				DrawLine(AimX, AimY + Gap * S, AimX, AimY + (Gap + 8) * S, White, 2);
+				const FVector WorldAxis = Camera.RotateVector(FVector(0., Axis.X, -Axis.Y));
+				const FVector Tangent = FVector::VectorPlaneProject(WorldAxis, Ray).GetSafeNormal();
+				for(int32 Sign : {-1, 1})
+				{
+					const FVector Edge = Ray * Along + Tangent * (Sign * Across);
+					if(FVector::DotProduct(Edge, Camera.GetForwardVector()) <= UE_SMALL_NUMBER)
+					{
+						continue;
+					}
+
+					const FVector Point = Canvas->Project(Eye + Edge * ProjectionDistance);
+					const FVector2D Start(Point.X, Point.Y);
+					const FVector2D End = Start + Axis * (Sign * LineLength);
+					DrawLine(Start.X, Start.Y, End.X, End.Y, White, LineWidth);
+				}
 			}
 		}
 	}

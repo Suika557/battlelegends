@@ -1,4 +1,5 @@
 #include "DepotCharacter.h"
+#include "DepotMotion.h"
 #include "Animation/AnimSequence.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -52,6 +53,17 @@ void ADepotCharacter::MountRifle(USkeletalMeshComponent* Gun, USkeletalMeshCompo
 	if(Local)
 	{
 		ScopeFrontComp.Reset();
+		if(MotionView)
+		{
+			MotionView->Unmount(*this);
+			MotionView.Reset();
+		}
+		auto Preview = MakeShared<FDepotMotion>();
+		if(Preview->Mount(*this))
+		{
+			MotionView = Preview;
+			return;
+		}
 	}
 	// The hand socket remains the transform root for both families.
 	const bool Tactical = Stats.Parts.Contains(TEXT("Tactical"));
@@ -121,6 +133,11 @@ void ADepotCharacter::DismountRifle(USkeletalMeshComponent* Gun)
 		{
 			Part->DestroyComponent();
 		}
+	}
+	if(Gun == FirstGunComp && MotionView)
+	{
+		MotionView->Unmount(*this);
+		MotionView.Reset();
 	}
 	Gun->SetSkeletalMesh(nullptr);
 	Gun->SetVisibility(false);
@@ -257,7 +274,7 @@ void ADepotCharacter::Visuals(float Dt)
 		LastPose = Pose;
 		for(auto Body : {GetMesh(), ArmsComp.Get()})
 		{
-			if(!Body->GetSkeletalMeshAsset())
+			if(!Body->GetSkeletalMeshAsset() || (MotionView && Body == ArmsComp.Get()))
 			{
 				continue;
 			}
@@ -310,6 +327,20 @@ void ADepotCharacter::Visuals(float Dt)
 	{
 		ScopeFrontComp->SetVisibility(Focus < .91f && !bHolstered);
 	}
+	if(MotionView)
+	{
+		float Lower = 0.f;
+		if(SwitchPhase != EDepotSwitchPhase::None)
+		{
+			const bool bLowering = SwitchPhase == EDepotSwitchPhase::Holster;
+			const float Duration = bLowering ? Loadout->HolsterSeconds : Loadout->EquipSeconds;
+			const float Alpha = FMath::SmoothStep(0.f, FMath::Max(.02f, Duration), SwitchRemaining);
+			Lower = bLowering ? 1.f - Alpha : Alpha;
+		}
+		const double Scale = WeaponComp->Stats.HasOptic() ? AimTuning.FrameScale * .01 : 1.;
+		MotionView->Update(*this, Dt, Lower, AimMotion.SightRotation(Scale));
+		return;
+	}
 	Stride += Dt * Speed * .026f;
 	float Bob = FMath::Min(Speed / 400.f, 1.f) * (1 - Zoom);
 	float Punch = WeaponComp->Stats.Interval > 0 ? FMath::Max(0., WeaponComp->Clock.Left) / WeaponComp->Stats.Interval : 0.f;
@@ -354,7 +385,7 @@ void ADepotCharacter::Visuals(float Dt)
 
 void ADepotCharacter::AlignViewModel()
 {
-	if(!Loadout || !IsPlayerControlled() || !ArmsComp->GetSkeletalMeshAsset())
+	if(MotionView || !Loadout || !IsPlayerControlled() || !ArmsComp->GetSkeletalMeshAsset())
 	{
 		return;
 	}

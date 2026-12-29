@@ -61,7 +61,7 @@ export const aimFields={
     adsLimitY:['开镜垂直累积上限','°',0,8,0.15],
     peakMs:['晃动达峰','ms',1,150,15,'rule'],
     breathRate:['呼吸频率系数','rad/s',0.1,10,1.4,'rule'],
-    heldScale:['屏息晃动','%',0,100,15,'rule'],
+    heldScale:['屏息晃动','%',0,100,40,'rule'],
     exhaustedScale:['耗尽晃动','%',100,600,600,'rule'],
     breathCamera:['呼吸镜头跟随','%',0,100,50,'rule'],
     windowMs:['转移检测时长','ms',20,500,100,'rule'],
