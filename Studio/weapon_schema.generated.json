@@ -417,6 +417,7 @@
     "BoxMag": "mag",
     "Scope8": "optic",
     "Brake": "muzzle",
+    "Suppressor": "muzzle",
     "Short": "barrel",
     "Rubber": "rearGrip",
     "Light": "stock",

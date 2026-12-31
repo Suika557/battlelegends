@@ -61,6 +61,21 @@ public:
 	double BreathTime = 20;
 };
 
+struct FDepotWeaponSource
+{
+public:
+	bool Read(const FString& Path);
+	bool Resolve(const FString& Id, const TMap<FString, FString>& Selection, FDepotStats& OutStats) const;
+	bool CanFit(const FDepotStats& Stats, const FString& Slot, const FString& Id) const;
+
+public:
+	TSharedPtr<class FJsonObject> Root;
+	TArray<FString> Slots;
+
+private:
+	TSharedPtr<class FDepotBalanceParser> Parser;
+};
+
 struct FDepotBalance
 {
 public:
@@ -92,6 +107,7 @@ public:
 struct FDepotEquipment
 {
 public:
+	static bool SupportsWeapon(const FString& Id);
 	bool Read(const FString& Path);
 	bool IsEmpty() const;
 	int32 FirstSlot() const;

@@ -129,7 +129,7 @@ public:
 	void Fall();
 	void Visuals(float Dt);
 	void InputFrame(float Dt);
-	void StartSlide();
+	virtual void Landed(const FHitResult& Hit) override;
 	void EquipRifle(UDepotLoadout* NewGun);
 	bool BeginSwitch(int32 TargetSlot);
 	void SupplyReserve();
@@ -183,6 +183,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 100)) float SprintSpeed = 650;
 	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 0.1)) float SlideDuration = .58f;
 	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 100)) float SlideSpeed = 850;
+	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 1)) float SprintAcceleration = 360.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 1)) float SlideEntrySpeed = 508.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 1)) float SlideLandingSpeed = 229.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 1)) float SlideLandingFallSpeed = 360.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 0)) float SlideExitSpeed = 325.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 0)) float SlideRecovery = .45f;
+	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = 0, ClampMax = 1)) float SlideJumpFraction = .18f;
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") int32 MaxHealth = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") int32 HP = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "Depot") int32 Ammo = 0;
@@ -235,7 +242,14 @@ private:
 	FVector2D InputAxis2D(APlayerController& PC, const TCHAR* Name) const;
 	float InputAxis1D(APlayerController& PC, const TCHAR* Name) const;
 	void RespawnFromTimer();
+	void UpdateMovement(float Dt, const FVector2D& Axis, bool bSprintPressed, bool bCrouchHeld, bool bCrouchPressed, bool bJumpPressed, bool bFire);
+	void StartSlide();
+	bool TrySlideJump();
 	void ResumeWalking();
+#if WITH_EDITOR
+	friend struct FDepotSlideTest;
+	void TickSlideTest(APlayerController& PC, float Dt);
+#endif
 	void ApplyWeaponDefinition();
 	void SaveCurrentWeaponState();
 	void RestoreCurrentWeaponState();
@@ -303,7 +317,12 @@ private:
 	int32 UnloadedAmmo = 0;
 	UPROPERTY() TObjectPtr<UMaterialInterface> OcularFinish;
 	float Zoom = 0, Stride = 0, SlideLock = 0, CameraDrop = 0;
-	FVector SlideDir = FVector::ZeroVector;
+	float SlideStartSpeed = 0.f;
+	float LandingSlideSpeed = 0.f;
+	bool bSlideJumpRequested = false;
+#if WITH_EDITOR
+	TSharedPtr<struct FDepotSlideTest> SlideTest;
+#endif
 	int32 LastPose = -1, LastArmPose = -1;
 	TWeakObjectPtr<UStaticMeshComponent> ScopeFrontComp;
 	FTransform SightPose = FTransform::Identity;

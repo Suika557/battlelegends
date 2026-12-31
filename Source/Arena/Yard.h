@@ -9,6 +9,7 @@
 #include "Yard.generated.h"
 
 class ADepotCharacter;
+class ADepotGunfire;
 class UDecalComponent;
 class UMaterialInterface;
 class UDepotLoadout;
@@ -64,7 +65,9 @@ class AYardMode : public AGameModeBase
 	GENERATED_BODY()
 public:
 	AYardMode();
+	virtual void BeginPlay() override;
 	void ShowBulletHole(const FHitResult& Hit);
+	void PlayGunfire(const ADepotCharacter& Shooter, const FHitResult& Shot);
 	bool IsBalanceFatal() const
 	{
 		return bBalanceFatal;
@@ -93,6 +96,7 @@ public:
 public:
 	// Studio balance drives AI bots and shared rules; player weapon stats come from PlayerEquipment.
 	FDepotBalance Balance;
+	FString LoadedBalancePath;
 	FDepotEquipment PlayerEquipment;
 	FString BalanceNotice;
 	double BalanceNoticeUntil = 0;
@@ -122,6 +126,7 @@ private:
 	inline static const FName ConcreteTag{TEXT("Impact.Concrete")};
 	inline static const FName MetalTag{TEXT("Impact.Metal")};
 	inline static const FName WoodTag{TEXT("Impact.Wood")};
+	UPROPERTY(Transient) TObjectPtr<ADepotGunfire> Gunfire;
 	UPROPERTY() TMap<FName, FDepotImpactStyle> ImpactStyles;
 	TArray<TWeakObjectPtr<UDecalComponent>> BulletHoles;
 	int32 NextHole = 0;

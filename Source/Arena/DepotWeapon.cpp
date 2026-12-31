@@ -218,7 +218,174 @@ class FDepotBalanceParser
 		return true;
 	}
 
-	static bool Parse(const FObject& Root, const FSchema& Schema, FDepotBalance& OutBalance)
+	static bool RequiresAdvancedBody(const FString& Slot)
+	{
+		return Slot != TEXT("body") && Slot != TEXT("muzzle") && Slot != TEXT("optic");
+	}
+
+	static bool SupportsPart(const FDepotStats& Stats, const FString& Key, const FPart& Part)
+	{
+		const bool bBelt = Stats.Id == TEXT("m249");
+		const bool bBolt = Stats.Id == TEXT("awm");
+		const bool bPanel = Part.Slot.StartsWith(TEXT("patch")) || Part.Slot.StartsWith(TEXT("rail"));
+		const bool bUniversal = Part.Slot == TEXT("muzzle") || Part.Slot == TEXT("optic") || bPanel;
+		if (((bBelt || bBolt) && !bUniversal && Key != TEXT("mag-m249")) ||
+		   (Key == TEXT("mag-m249") && !bBelt) || (Key == TEXT("optic-8x") && !bBolt) ||
+		   ((bBelt || bBolt) && Part.Slot == TEXT("patchTop")))
+		{
+			return false;
+		}
+		if (Stats.Marksman && Part.Slot == TEXT("mag"))
+		{
+			return false;
+		}
+		if (!Stats.Marksman && (Part.Slot == TEXT("body") || Part.Visual == TEXT("Long")))
+		{
+			return false;
+		}
+		return true;
+	}
+
+	static bool ParseGun(const FObject& Gun, const FSchema& Schema, const TMap<FString, FPart>& Catalog,
+						 const TArray<TSharedPtr<FJsonValue>>* OverrideParts, FDepotStats& S)
+	{
+		const TArray<FFieldRule>& Fields = Schema.Fields;
+		FString Id, Model;
+		const FObject* Base = nullptr;
+		const TArray<TSharedPtr<FJsonValue>>* Equipped = nullptr;
+		if (!Identity(Gun, Schema, Id, S.Name) || !Gun->TryGetObjectField(TEXT("base"), Base) ||
+		   !Gun->TryGetArrayField(TEXT("equipped"), Equipped))
+		{
+			return false;
+		}
+		S.Id = Id;
+		if (OverrideParts)
+		{
+			Equipped = OverrideParts;
+		}
+
+		if (Gun->HasField(TEXT("model")) && (!Gun->TryGetStringField(TEXT("model"), Model) ||
+		   (Model != TEXT("sks") && Model != TEXT("rifle") && Model != TEXT("lmg") && Model != TEXT("sniper"))))
+		{
+			return false;
+		}
+		S.Marksman = Model == TEXT("sks");
+		if (((Id == TEXT("standard") || Id == TEXT("heavy")) && S.Marksman) || (Id == TEXT("sks") && !S.Marksman))
+		{
+			return false;
+		}
+		FObject EffectiveBase = MakeShared<FJsonObject>();
+		EffectiveBase->Values = (*Base)->Values;
+		if (EffectiveBase->Values.Num() != Fields.Num())
+		{
+			return false;
+		}
+		TSet<FString> Used;
+		TArray<FObject> Mods;
+		bool Advanced = false, LockedPart = false;
+		for (auto& Item : *Equipped)
+		{
+			FString Key;
+			if (!Item->TryGetString(Key))
+			{
+				return false;
+			}
+			const FPart* Part = Catalog.Find(Key);
+			if (!Part || Used.Contains(Part->Slot))
+			{
+				return false;
+			}
+			S.EquippedParts.Add(FName(*Key));
+			if (!SupportsPart(S, Key, *Part))
+			{
+				return false;
+			}
+			if (!Part->Visual.IsEmpty())
+			{
+				S.Parts.Add(FName(*Part->Visual));
+			}
+			if (Part->Slot == TEXT("body") && Part->Visual == TEXT("Advanced"))
+			{
+				Advanced = true;
+			}
+			if (RequiresAdvancedBody(Part->Slot))
+			{
+				LockedPart = true;
+			}
+			Used.Add(Part->Slot);
+			Mods.Add(Part->Mods);
+		}
+		if (S.Marksman && !Advanced && LockedPart)
+		{
+			return false;
+		}
+		TMap<FString, double> Values;
+		for (auto& Rule : Fields)
+		{
+			double Raw, Sum = 0;
+			if (!EffectiveBase->HasTypedField<EJson::Number>(Rule.Id) || !ReadNumber(EffectiveBase, Rule.Id, Raw))
+			{
+				return false;
+			}
+			if (Raw < Rule.Min || Raw > Rule.Max || (Rule.Whole && FMath::RoundToDouble(Raw) != Raw))
+			{
+				return false;
+			}
+			for (auto& ModsEntry : Mods)
+			{
+				double Percent;
+				if (ModsEntry->TryGetNumberField(Rule.Id, Percent))
+				{
+					Sum += Percent;
+				}
+			}
+			double Result = Raw * (1. + Sum * .01);
+			Result = FMath::FloorToDouble(Result * (Rule.Whole ? 1. : 1000.) + .500000001) / (Rule.Whole ? 1. : 1000.);
+			if (Result < Rule.Min || Result > Rule.Max)
+			{
+				return false;
+			}
+			Values.Add(Rule.Id, Result);
+		}
+		S.Damage = int32(Values.FindChecked(TEXT("damage")));
+		S.HeadDamage = int32(Values.FindChecked(TEXT("head")));
+		S.Magazine = S.IsBoxMagazine() ? 30 : int32(Values.FindChecked(TEXT("mag")));
+		S.Reserve = int32(Values.FindChecked(TEXT("reserve")));
+		S.Interval = Values.FindChecked(TEXT("interval")) * .001;
+		S.ReloadTime = Values.FindChecked(TEXT("reload")) * .001;
+		S.AdsTime = Values.FindChecked(TEXT("ads")) * .001;
+		S.Kick = Values.FindChecked(TEXT("kick"));
+		S.AimKick = Values.FindChecked(TEXT("aimKick"));
+		S.Yaw = Values.FindChecked(TEXT("yaw"));
+		S.Speed = Values.FindChecked(TEXT("speed"));
+		S.AimSpeed = Values.FindChecked(TEXT("aimSpeed"));
+		S.AIInterval = Values.FindChecked(TEXT("aiInterval")) * .001;
+		S.Spread = Values.FindChecked(TEXT("spread"));
+		const double FalloffFirst = Values.FindChecked(TEXT("falloffFirst"));
+		const double FalloffSecond = Values.FindChecked(TEXT("falloffSecond"));
+		const double HipBase = Values.FindChecked(TEXT("hipSpreadBase"));
+		const double HipMax = Values.FindChecked(TEXT("hipSpreadMax"));
+		if (FalloffFirst >= FalloffSecond ||
+		   EffectiveBase->GetNumberField(TEXT("falloffFirst")) >= EffectiveBase->GetNumberField(TEXT("falloffSecond")) || HipBase > HipMax ||
+		   EffectiveBase->GetNumberField(TEXT("hipSpreadBase")) > EffectiveBase->GetNumberField(TEXT("hipSpreadMax")))
+		{
+			return false;
+		}
+		S.RunToFireDelay = Values.FindChecked(TEXT("runToFireDelay")) * .001;
+		S.FalloffFirst = FalloffFirst;
+		S.FalloffSecond = FalloffSecond;
+		S.RetentionNear = Values.FindChecked(TEXT("retentionNear"));
+		S.RetentionMid = Values.FindChecked(TEXT("retentionMid"));
+		S.RetentionFar = Values.FindChecked(TEXT("retentionFar"));
+		S.HipSpreadBase = HipBase;
+		S.HipSpreadPerShot = Values.FindChecked(TEXT("hipSpreadPerShot"));
+		S.HipSpreadMax = HipMax;
+		S.HipSpreadRecoveryDelay = Values.FindChecked(TEXT("hipSpreadRecoveryDelay")) * .001;
+		S.HipSpreadRecoverySpeed = Values.FindChecked(TEXT("hipSpreadRecoverySpeed"));
+		return true;
+	}
+
+	static bool Parse(const FObject& Root, const FSchema& Schema, FDepotBalance& OutBalance, FDepotBalanceParser* OutSource)
 	{
 		double Version;
 		const TArray<TSharedPtr<FJsonValue>>*Parts = nullptr, *Guns = nullptr, *Ranges = nullptr;
@@ -378,149 +545,21 @@ class FDepotBalanceParser
 				return false;
 			}
 			const FObject& Gun = Value->AsObject();
-			FString Id, Model;
-			const FObject* Base = nullptr;
-			const TArray<TSharedPtr<FJsonValue>>* Equipped = nullptr;
-			FDepotStats S;
-			if(!Identity(Gun, Schema, Id, S.Name) || OutBalance.Weapons.Contains(Id) || !Gun->TryGetObjectField(TEXT("base"), Base) ||
-			   !Gun->TryGetArrayField(TEXT("equipped"), Equipped))
+			FDepotStats Stats;
+			if (!ParseGun(Gun, Schema, Catalog, nullptr, Stats) || OutBalance.Weapons.Contains(Stats.Id))
 			{
 				return false;
 			}
-			S.Id = Id;
-			if(Gun->HasField(TEXT("model")) && (!Gun->TryGetStringField(TEXT("model"), Model) ||
-			   (Model != TEXT("sks") && Model != TEXT("rifle") && Model != TEXT("lmg") && Model != TEXT("sniper"))))
+			if (OutSource)
 			{
-				return false;
+				OutSource->CachedGuns.Add(Stats.Id, Gun);
 			}
-			S.Marksman = Model == TEXT("sks");
-			if(((Id == TEXT("standard") || Id == TEXT("heavy")) && S.Marksman) || (Id == TEXT("sks") && !S.Marksman))
-			{
-				return false;
-			}
-			FObject EffectiveBase = MakeShared<FJsonObject>();
-			EffectiveBase->Values = (*Base)->Values;
-			if(EffectiveBase->Values.Num() != Fields.Num())
-			{
-				return false;
-			}
-			TSet<FString> Used;
-			TArray<FObject> Mods;
-			bool Advanced = false, LockedPart = false;
-			for(auto& Item : *Equipped)
-			{
-				FString Key;
-				if(!Item->TryGetString(Key))
-				{
-					return false;
-				}
-				const FPart* Part = Catalog.Find(Key);
-				if(!Part || Used.Contains(Part->Slot))
-				{
-					return false;
-				}
-				S.EquippedParts.Add(FName(*Key));
-				const bool bBelt = Id == TEXT("m249");
-				const bool bBolt = Id == TEXT("awm");
-				const bool bPanel = Part->Slot.StartsWith(TEXT("patch")) || Part->Slot.StartsWith(TEXT("rail"));
-				const bool bUniversal = Part->Slot == TEXT("muzzle") || Part->Slot == TEXT("optic") || bPanel;
-				if(((bBelt || bBolt) && !bUniversal && Key != TEXT("mag-m249")) ||
-				   (Key == TEXT("mag-m249") && !bBelt) || (Key == TEXT("optic-8x") && !bBolt) ||
-				   ((bBelt || bBolt) && Part->Slot == TEXT("patchTop")))
-				{
-					return false;
-				}
-				if(S.Marksman && Part->Slot == TEXT("mag"))
-				{
-					return false;
-				}
-				if(!S.Marksman && (Part->Slot == TEXT("body") || Part->Visual == TEXT("Long")))
-				{
-					return false;
-				}
-				if(!Part->Visual.IsEmpty())
-				{
-					S.Parts.Add(FName(*Part->Visual));
-				}
-				if(Part->Slot == TEXT("body") && Part->Visual == TEXT("Advanced"))
-				{
-					Advanced = true;
-				}
-				if(Part->Slot != TEXT("body") && Part->Slot != TEXT("muzzle") && Part->Slot != TEXT("optic"))
-				{
-					LockedPart = true;
-				}
-				Used.Add(Part->Slot);
-				Mods.Add(Part->Mods);
-			}
-			if(S.Marksman && !Advanced && LockedPart)
-			{
-				return false;
-			}
-			TMap<FString, double> Values;
-			for(auto& Rule : Fields)
-			{
-				double Raw, Sum = 0;
-				if(!EffectiveBase->HasTypedField<EJson::Number>(Rule.Id) || !ReadNumber(EffectiveBase, Rule.Id, Raw))
-				{
-					return false;
-				}
-				if(Raw < Rule.Min || Raw > Rule.Max || (Rule.Whole && FMath::RoundToDouble(Raw) != Raw))
-				{
-					return false;
-				}
-				for(auto& ModsEntry : Mods)
-				{
-					double Percent;
-					if(ModsEntry->TryGetNumberField(Rule.Id, Percent))
-					{
-						Sum += Percent;
-					}
-				}
-				double Result = Raw * (1. + Sum * .01);
-				Result = FMath::FloorToDouble(Result * (Rule.Whole ? 1. : 1000.) + .500000001) / (Rule.Whole ? 1. : 1000.);
-				if(Result < Rule.Min || Result > Rule.Max)
-				{
-					return false;
-				}
-				Values.Add(Rule.Id, Result);
-			}
-			S.Damage = int32(Values.FindChecked(TEXT("damage")));
-			S.HeadDamage = int32(Values.FindChecked(TEXT("head")));
-			S.Magazine = S.IsBoxMagazine() ? 30 : int32(Values.FindChecked(TEXT("mag")));
-			S.Reserve = int32(Values.FindChecked(TEXT("reserve")));
-			S.Interval = Values.FindChecked(TEXT("interval")) * .001;
-			S.ReloadTime = Values.FindChecked(TEXT("reload")) * .001;
-			S.AdsTime = Values.FindChecked(TEXT("ads")) * .001;
-			S.Kick = Values.FindChecked(TEXT("kick"));
-			S.AimKick = Values.FindChecked(TEXT("aimKick"));
-			S.Yaw = Values.FindChecked(TEXT("yaw"));
-			S.Speed = Values.FindChecked(TEXT("speed"));
-			S.AimSpeed = Values.FindChecked(TEXT("aimSpeed"));
-			S.AIInterval = Values.FindChecked(TEXT("aiInterval")) * .001;
-			S.Spread = Values.FindChecked(TEXT("spread"));
-			const double FalloffFirst = Values.FindChecked(TEXT("falloffFirst"));
-			const double FalloffSecond = Values.FindChecked(TEXT("falloffSecond"));
-			const double HipBase = Values.FindChecked(TEXT("hipSpreadBase"));
-			const double HipMax = Values.FindChecked(TEXT("hipSpreadMax"));
-			if(FalloffFirst >= FalloffSecond ||
-			   EffectiveBase->GetNumberField(TEXT("falloffFirst")) >= EffectiveBase->GetNumberField(TEXT("falloffSecond")) || HipBase > HipMax ||
-			   EffectiveBase->GetNumberField(TEXT("hipSpreadBase")) > EffectiveBase->GetNumberField(TEXT("hipSpreadMax")))
-			{
-				return false;
-			}
-			S.RunToFireDelay = Values.FindChecked(TEXT("runToFireDelay")) * .001;
-			S.FalloffFirst = FalloffFirst;
-			S.FalloffSecond = FalloffSecond;
-			S.RetentionNear = Values.FindChecked(TEXT("retentionNear"));
-			S.RetentionMid = Values.FindChecked(TEXT("retentionMid"));
-			S.RetentionFar = Values.FindChecked(TEXT("retentionFar"));
-			S.HipSpreadBase = HipBase;
-			S.HipSpreadPerShot = Values.FindChecked(TEXT("hipSpreadPerShot"));
-			S.HipSpreadMax = HipMax;
-			S.HipSpreadRecoveryDelay = Values.FindChecked(TEXT("hipSpreadRecoveryDelay")) * .001;
-			S.HipSpreadRecoverySpeed = Values.FindChecked(TEXT("hipSpreadRecoverySpeed"));
-			OutBalance.Weapons.Add(Id, S);
+
+			OutBalance.Weapons.Add(Stats.Id, Stats);
+		}
+		if (OutSource)
+		{
+			OutSource->PartsById = MoveTemp(Catalog);
 		}
 		for(auto& Value : *Ranges)
 		{
@@ -682,9 +721,7 @@ class FDepotBalanceParser
 			const FObject& Entry = Value->AsObject();
 			FString Instance, Weapon, Name;
 			if(!Entry->TryGetStringField(TEXT("instance"), Instance) || Instance.IsEmpty() || Instance.Len() > Schema.Limits.MaxIdLength ||
-			   Instances.Contains(Instance) ||
-			   !Entry->TryGetStringField(TEXT("weapon"), Weapon) ||
-			   (Weapon != TEXT("standard") && Weapon != TEXT("heavy") && Weapon != TEXT("sks") && Weapon != TEXT("m249") && Weapon != TEXT("awm")))
+			   Instances.Contains(Instance) || !Entry->TryGetStringField(TEXT("weapon"), Weapon) || !FDepotEquipment::SupportsWeapon(Weapon))
 			{
 				return false;
 			}
@@ -732,7 +769,48 @@ class FDepotBalanceParser
 	}
 
 public:
-	static bool Read(const FString& Path, FDepotBalance& OutBalance)
+	bool CanFit(const FDepotStats& Stats, const FString& Slot, const FString& Id) const
+	{
+		const FPart* Part = PartsById.Find(Id);
+		if (!Part || Part->Slot != Slot || !SupportsPart(Stats, Id, *Part))
+		{
+			return false;
+		}
+		return !Stats.IsWood() || !RequiresAdvancedBody(Slot);
+	}
+
+	bool Resolve(const FString& Id, const TMap<FString, FString>& Selection, FDepotStats& OutStats) const
+	{
+		const FObject* Gun = CachedGuns.Find(Id);
+		if (!Gun)
+		{
+			return false;
+		}
+
+		TArray<TSharedPtr<FJsonValue>> Overrides;
+		for (const FString& Slot : CachedSchema.Slots)
+		{
+			if (const FString* Key = Selection.Find(Slot))
+			{
+				const FPart* Part = PartsById.Find(*Key);
+				if (!Part || Part->Slot != Slot)
+				{
+					return false;
+				}
+				Overrides.Add(MakeShared<FJsonValueString>(*Key));
+			}
+		}
+
+		FDepotStats Next;
+		if (Overrides.Num() != Selection.Num() || !ParseGun(*Gun, CachedSchema, PartsById, &Overrides, Next))
+		{
+			return false;
+		}
+		OutStats = MoveTemp(Next);
+		return true;
+	}
+
+	static bool Read(const FString& Path, FDepotBalance& OutBalance, FDepotBalanceParser* OutSource = nullptr)
 	{
 		FSchema Schema;
 		if(!ReadSchema(Schema))
@@ -749,9 +827,14 @@ public:
 			return false;
 		}
 		FDepotBalance Next;
-		if (!Parse(Root, Schema, Next) || !Next.AimCatalog.Read(*Schema.Source, *Root, Schema.Limits.MinModPercent, Schema.Limits.MaxModPercent))
+		if (!Parse(Root, Schema, Next, OutSource) || !Next.AimCatalog.Read(*Schema.Source, *Root, Schema.Limits.MinModPercent, Schema.Limits.MaxModPercent))
 		{
 			return false;
+		}
+		if (OutSource)
+		{
+			OutSource->CachedSchema = MoveTemp(Schema);
+			OutSource->SourceRoot = MoveTemp(Root);
 		}
 		OutBalance = MoveTemp(Next);
 		return true;
@@ -777,7 +860,40 @@ public:
 		OutEquipment = MoveTemp(Next);
 		return true;
 	}
+
+private:
+	friend struct FDepotWeaponSource;
+
+	FSchema CachedSchema;
+	FObject SourceRoot;
+	TMap<FString, FObject> CachedGuns;
+	TMap<FString, FPart> PartsById;
 };
+
+bool FDepotWeaponSource::Read(const FString& Path)
+{
+	FDepotBalance Balance;
+	TSharedPtr<FDepotBalanceParser> Next = MakeShared<FDepotBalanceParser>();
+	if (!FDepotBalanceParser::Read(Path, Balance, Next.Get()))
+	{
+		return false;
+	}
+
+	Root = MoveTemp(Next->SourceRoot);
+	Slots = Next->CachedSchema.Slots.Array();
+	Parser = MoveTemp(Next);
+	return true;
+}
+
+bool FDepotWeaponSource::Resolve(const FString& Id, const TMap<FString, FString>& Selection, FDepotStats& OutStats) const
+{
+	return Parser && Parser->Resolve(Id, Selection, OutStats);
+}
+
+bool FDepotWeaponSource::CanFit(const FDepotStats& Stats, const FString& Slot, const FString& Id) const
+{
+	return Parser && Parser->CanFit(Stats, Slot, Id);
+}
 
 int32 FDepotStats::DamageAt(double Meters, bool Head) const
 {
@@ -790,6 +906,11 @@ int32 FDepotStats::DamageAt(double Meters, bool Head) const
 bool FDepotBalance::Read(const FString& Path)
 {
 	return FDepotBalanceParser::Read(Path, *this);
+}
+
+bool FDepotEquipment::SupportsWeapon(const FString& Id)
+{
+	return Id == TEXT("standard") || Id == TEXT("heavy") || Id == TEXT("sks") || Id == TEXT("m249") || Id == TEXT("awm");
 }
 
 bool FDepotEquipment::Read(const FString& Path)

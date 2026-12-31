@@ -6,6 +6,18 @@ import path from 'node:path';
 import {service} from '../server.mjs';
 import {resolveAim,damageAt,metrics,resolve,validate,platform,openSlots,switchPart,gameSchema,slots} from '../public/model.mjs';
 const base=()=>JSON.parse(fs.readFileSync(new URL('../default.json',import.meta.url)));
+test('suppressor uses only the muzzle slot and preserves weapon balance',()=>{
+    const d=base();
+    for(const gun of d.weapons){
+        gun.equipped=[];
+        const factory=resolve(validate(d),gun);
+        gun.equipped=['muzzle-suppressor'];
+        assert.deepEqual(resolve(validate(d),gun),factory);
+        gun.equipped.push('muzzle-comp');
+        assert.throws(()=>validate(d));
+        gun.equipped=[];
+    }
+});
 test('v4 profiles inherit defaults and allow weapon overrides without changing public stats',()=>{
     const d=base(),w=d.weapons[0];
     for(const gun of d.weapons){delete gun.aim;delete gun.yawPattern}

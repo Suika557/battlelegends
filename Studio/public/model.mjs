@@ -28,7 +28,7 @@ export const limits={
 export const panels={"patchTop": "上贴片", "patchLeft": "左贴片", "patchRight": "右贴片", "railLeft": "左导轨", "railRight": "右导轨"};
 export const slots={body:'枪身',muzzle:'枪口',barrel:'枪管',grip:'前握把',rearGrip:'后握把',stock:'枪托',mag:'弹匣',optic:'瞄具',...panels};
 export const visuals={Advanced:['body','SKS 先进枪身'],Long:['barrel','SKS 长枪管'],Vertical:['grip','垂直握把'],Zoom37:['optic','3–7 倍光学瞄准镜'],Tactical:['stock','战术枪托'],Flash:['muzzle','消焰器']};
-export const previews={BoxMag:['mag','M249 弹匣'],Scope8:['optic','8 倍镜'],Brake:['muzzle','制退器'],Short:['barrel','短枪管'],Rubber:['rearGrip','橡胶后握把'],Light:['stock','轻型枪托'],Extended:['mag','扩容弹匣'],Dot:['optic','红点瞄具']};
+export const previews={BoxMag:['mag','M249 弹匣'],Scope8:['optic','8 倍镜'],Brake:['muzzle','制退器'],Suppressor:['muzzle','消音器'],Short:['barrel','短枪管'],Rubber:['rearGrip','橡胶后握把'],Light:['stock','轻型枪托'],Extended:['mag','扩容弹匣'],Dot:['optic','红点瞄具']};
 const fieldRules=defs=>Object.fromEntries(Object.entries(defs).map(([id,[,,min,max]])=>[id,{min,max,whole:integer.includes(id)}]));
 // Sway is resolved separately from public stats so it never enters equipment or player ratings.
 export const aimFields={

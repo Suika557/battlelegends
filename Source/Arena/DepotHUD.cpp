@@ -85,6 +85,10 @@ void AYardHUD::DrawHUD()
 		return;
 	}
 	auto Mode = GetWorld()->GetAuthGameMode<AYardMode>();
+	if (const auto* Range = Cast<ADepotRange>(Mode); Range && Range->IsArmoryOpen())
+	{
+		return;
+	}
 	if(Mode && Mode->IsBalanceFatal())
 	{
 		const float W = Canvas->SizeX, H = Canvas->SizeY;
@@ -279,6 +283,9 @@ void AYardHUD::DrawRange(ADepotRange& Range, ADepotCharacter& Player)
 	const FLinearColor Paper(.95f, .98f, 1), Ink(.006f, .016f, .03f, .92f), Mint(.22f, 1, .7f);
 	const FLinearColor Team[] = {FLinearColor(.08f, .65f, 1), FLinearColor(1, .27f, .1f)};
 	const auto& Gun = Player.WeaponComp->Stats;
+	const FString Key = ADepotRange::ArmoryKey.GetDisplayName().ToString();
+	DrawRangePanel(W - 115 * S, 114 * S, 182 * S, 34 * S, Mint);
+	DrawRangeText(FString::Printf(TEXT("[ %s ]   改枪台"), *Key), W - 115 * S, 114 * S, 17 * S, Paper);
 	DrawRangePanel(226 * S, 55 * S, 404 * S, 66 * S, Mint);
 	if(Player.HasWeapon())
 	{

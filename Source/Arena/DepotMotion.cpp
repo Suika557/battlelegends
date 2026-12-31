@@ -14,6 +14,7 @@
 #include "DepotStandardMotion.inl"
 #include "GameFramework/PlayerController.h"
 #include "Misc/PackageName.h"
+#include "UObject/Package.h"
 
 // Hand keys and camera frames are authored together and distributed locally.
 #if __has_include("DepotEyeTracks.inl") && __has_include("DepotContactTracks.inl")
@@ -33,6 +34,17 @@ struct FDepotMount
 	int32 Burst;
 	float Spacing;
 	FVector2D Tactical, Empty;
+	double BodyRear;
+
+	FString BareModel() const
+	{
+		return TEXT("/Game/MotionRange/ModuleArt/SK_Bare_") + Stem;
+	}
+
+	FString FactoryMuzzle() const
+	{
+		return TEXT("/Game/MotionRange/ModuleArt/SM_FactoryMuzzle_") + Stem;
+	}
 
 	float Release() const
 	{
@@ -41,50 +53,209 @@ struct FDepotMount
 };
 
 static const TMap<FString, FDepotMount> DepotMounts = {
-	{TEXT("standard"), {TEXT("01_Standard"), {3.5,0,3.85}, {43.49,0,.16}, {14.35,0,-3.6}, {17.6,2.5,0},
-		1,1,7.24,48,30,3,{15,57},{18,59}}},
-	{TEXT("heavy"), {TEXT("02_Heavy"), {-8.8,0,5.26}, {45.09,0,1.2}, {13.6,0,-2.52}, {14.25,2.46,1.2},
-		1,1,8.45,48,30,4,{17,64},{20,66}}},
-	{TEXT("sks"), {TEXT("03_SKS_Walnut"), {13.8,0,2.62}, {51.4,0,.18}, {}, {},
-		.74,.82,5.6,48,1,4,{0,0},{0,0}}},
-	{TEXT("sksAdvanced"), {TEXT("04_SKS_Sand"), {13.1,0,5.26}, {51.4,0,1.3}, {12.7,0,-2.29}, {12.7,2.19,.8},
-		.93,.96,7.55,48,20,3,{16,60},{19,61}}},
+	{TEXT("standard"), {TEXT("01_Standard"), {3.5,0,3.85}, {37.365,0,.16}, {14.35,0,-3.6}, {17.6,2.5,0},
+		1,1,7.24,48,30,3,{15,57},{18,59},-22.4}},
+	{TEXT("heavy"), {TEXT("02_Heavy"), {-8.8,0,5.26}, {39.285,0,1.2}, {13.6,0,-2.52}, {14.25,2.46,1.2},
+		1,1,8.45,48,30,4,{17,64},{20,66},-49.8}},
+	{TEXT("sks"), {TEXT("03_SKS_Walnut"), {13.8,0,2.62}, {49.52,0,.18}, {}, {},
+		.74,.82,5.6,48,1,4,{0,0},{0,0},-50.4}},
+	{TEXT("sksAdvanced"), {TEXT("04_SKS_Sand"), {13.1,0,5.26}, {49.55,0,1.3}, {12.7,0,-2.29}, {12.7,2.19,.8},
+		.93,.96,7.55,48,20,3,{16,60},{19,61},-51.}},
 	{TEXT("m249"), {TEXT("06_M249"), {5.6,0,6.2}, {61.8,0,0}, {}, {34.5,4.1,-2},
-		1,1,9.2,34,30,4,{56,106},{56,106}}},
+		1,1,9.2,34,30,4,{56,106},{56,106},-42.985}},
 	{TEXT("m249Mag"), {TEXT("06_M249"), {5.6,0,6.2}, {61.8,0,0}, {}, {34.5,4.1,-2},
-		1,1,9.2,34,30,4,{20,56},{20,56}}},
+		1,1,9.2,34,30,4,{20,56},{20,56},-42.985}},
 	{TEXT("awm"), {TEXT("07_AWM"), {7.4,0,3.1}, {76.4,0,0}, {}, {31.8,3.3,-2.8},
-		1,1,7.4,37,1,42,{24,60},{24,60}}}
+		1,1,7.4,37,1,42,{24,60},{24,60},-36.755}}
 };
+
+FString FDepotMuzzle::ModelPath(const FDepotStats& Stats)
+{
+	static const TMap<FName, FString> Models = {
+		{TEXT("muzzle-flash"), TEXT("/Game/RifleKit24/SM_mz_a2")},
+		{TEXT("muzzle-comp"), TEXT("/Game/RifleKit24/SM_mz_gamma")},
+		{TEXT("muzzle-suppressor"), TEXT("/Game/RifleKit24/SM_mz_rc2")}
+	};
+	for(FName Id : Stats.EquippedParts)
+	{
+		if(const FString* Path = Models.Find(Id))
+		{
+			if(FPackageName::DoesPackageExist(*Path))
+			{
+				return *Path;
+			}
+		}
+	}
+	return FString();
+}
+
+bool FDepotMotion::MuzzleWorld(const USkeletalMeshComponent& GunComp, FVector& OutMuzzle) const
+{
+	if(!MountData || GunComp.GetBoneIndex(TEXT("weapon")) == INDEX_NONE)
+	{
+		return false;
+	}
+
+	// The caller applies the first-person camera transform once, after the weapon pose has been evaluated.
+	OutMuzzle = GunComp.GetSocketTransform(TEXT("weapon")).TransformPosition(MuzzleInBone);
+	return true;
+}
+
+bool FDepotMotion::HasLocalTracks()
+{
+	return !DepotEyeTracks.IsEmpty();
+}
+
+FString FDepotMotion::MountKey(const FDepotStats& Stats) const
+{
+	return Stats.IsBoxMagazine() ? TEXT("m249Mag") : Stats.IsAdvanced() ? TEXT("sksAdvanced") : Stats.Id;
+}
+
+USkeletalMesh* FDepotMotion::ResolveModel(const FDepotStats& Stats, FString& OutBase)
+{
+	bVertical = Stats.EquippedParts.Contains(TEXT("grip-vertical"));
+	bRedDot = Stats.HasOptic();
+	MountData = DepotMounts.Find(MountKey(Stats));
+	if(!MountData || !HasLocalTracks())
+	{
+		return nullptr;
+	}
+
+	const FString& Stem = MountData->Stem;
+	OutBase = FString::Printf(TEXT("/Game/RifleFirstPerson/FP_%s/SkeletalMeshes/FP_%s"), *Stem, *Stem);
+	// Select the split body and factory part together. Original local kits still have an integral muzzle.
+	if (Stats.Id != TEXT("m249") && !Stats.IsBolt() && FPackageName::DoesPackageExist(MountData->FactoryMuzzle()))
+	{
+		const FString Bare = MountData->BareModel();
+		if (FPackageName::DoesPackageExist(Bare))
+		{
+			if (auto* Body = LoadObject<USkeletalMesh>(nullptr, *Bare))
+			{
+				return Body;
+			}
+		}
+	}
+	const FString Model = Stats.Id == TEXT("standard") ? FString(FDepotStandard::Model) : OutBase;
+	if(!FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Model)))
+	{
+		return nullptr;
+	}
+
+	return LoadObject<USkeletalMesh>(nullptr, *Model);
+}
+
+bool FDepotMotion::Preview(USkeletalMeshComponent& GunComp, const FDepotStats& Stats, FTransform& OutGunToAxis,
+	double& OutLength, TMap<FString, FVector>& OutMounts)
+{
+	FString Base;
+	USkeletalMesh* Asset = ResolveModel(Stats, Base);
+	if(!Asset)
+	{
+		return false;
+	}
+
+	GunComp.SetDisablePostProcessBlueprint(true);
+	GunComp.SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	GunComp.SetSkeletalMesh(Asset);
+	GunComp.RefreshBoneTransforms();
+	if(GunComp.GetBoneIndex(TEXT("weapon")) == INDEX_NONE)
+	{
+		return false;
+	}
+
+	auto* Idle = LoadObject<UAnimSequence>(nullptr, *(Base + TEXT("Inspect")));
+	if(Idle && Idle->GetSkeleton() == Asset->GetSkeleton())
+	{
+		GunComp.PlayAnimation(Idle, false);
+		GunComp.SetPosition(0.f, false);
+		GunComp.Stop();
+		GunComp.TickAnimation(0.f, false);
+		GunComp.RefreshBoneTransforms();
+	}
+
+	FitParts(GunComp, Stats, true);
+	SetBoneVisible(GunComp, TEXT("Mag_In"), false);
+	SetBoneVisible(GunComp, TEXT("SpentCase"), false);
+	if(Stats.IsWood())
+	{
+		SetBoneVisible(GunComp, TEXT("Clip"), false);
+		TArray<FName> Bones;
+		GunComp.GetBoneNames(Bones);
+		for(FName Bone : Bones)
+		{
+			if(Bone.GetPlainNameString() == TEXT("Round"))
+			{
+				SetBoneVisible(GunComp, Bone, false);
+			}
+		}
+	}
+	GunComp.RefreshBoneTransforms();
+	GunComp.SetComponentTickEnabled(false);
+
+	// Imported mesh bounds include reload props. Frame the receiver and the visible attachments in weapon space.
+	const FQuat Axes = Stats.Id == TEXT("m249") || Stats.IsBolt() ? FQuat::Identity : FDepotStandard::Axes();
+	const double Front = Axes.UnrotateVector(MuzzleInBone).X;
+	FBox Extent(FVector(MountData->BodyRear, 0., 0.), FVector(Front, 0., 0.));
+	const FTransform Axis = FTransform(Axes) * GunComp.GetSocketTransform(TEXT("weapon"), RTS_Component);
+	for(const USceneComponent* ChildComp : GunComp.GetAttachChildren())
+	{
+		if(const auto* PartComp = Cast<UStaticMeshComponent>(ChildComp))
+		{
+			const FTransform Socket = GunComp.GetSocketTransform(PartComp->GetAttachSocketName(), RTS_Component);
+			const FTransform Part = PartComp->GetRelativeTransform() * Socket * Axis.Inverse();
+			Extent += PartComp->GetStaticMesh()->GetBoundingBox().TransformBy(Part);
+		}
+	}
+
+	OutLength = Extent.GetSize().X;
+	OutGunToAxis = Axis.Inverse() * FTransform(FVector(-Extent.GetCenter().X, 0., 0.));
+
+	// Use the same weapon-space positions as the first-person attachment meshes.
+	const auto& Fit = *MountData;
+	const double Center = Extent.GetCenter().X;
+	const double SightHeightOffset = bRedDot ? 3.92 * Fit.SightScale : 0.;
+	OutMounts = {
+		{TEXT("muzzle"), FVector(Extent.Max.X - 2., 0, Fit.Tip.Z)},
+		{TEXT("optic"), Fit.Lens + FVector(0, 0, SightHeightOffset)},
+		{TEXT("stock"), FVector(Extent.Min.X + 8., 0, 0)},
+		{TEXT("barrel"), FVector(Fit.Tip.X - 10., 0., Fit.Tip.Z)}
+	};
+	if(!Fit.Palm.IsZero())
+	{
+		OutMounts.Add(TEXT("grip"), Fit.Palm - FVector(0., 0., bVertical ? 4. : 0.));
+	}
+	if(!Fit.Rail.IsZero())
+	{
+		OutMounts.Add(TEXT("railLeft"), FVector(Fit.Rail.X + 8., -Fit.Rail.Y, Fit.Rail.Z));
+		OutMounts.Add(TEXT("railRight"), FVector(Fit.Rail.X + 8., Fit.Rail.Y, Fit.Rail.Z));
+		OutMounts.Add(TEXT("patchLeft"), FVector(Fit.Rail.X, -Fit.Rail.Y, Fit.Rail.Z));
+		OutMounts.Add(TEXT("patchRight"), Fit.Rail);
+		OutMounts.Add(TEXT("patchTop"), FVector(Fit.Rail.X, 0., Fit.Lens.Z));
+	}
+	if(Stats.Id == TEXT("m249"))
+	{
+		OutMounts.Add(TEXT("mag"), FVector(8., 0., Stats.IsBoxMagazine() ? -6. : -10.));
+	}
+	for(auto& Entry : OutMounts)
+	{
+		Entry.Value.X -= Center;
+	}
+	return OutLength > UE_SMALL_NUMBER;
+}
 
 bool FDepotMotion::Mount(ADepotCharacter& Player)
 {
 	const auto& Stats = Player.WeaponComp->Stats;
-	bVertical = Stats.EquippedParts.Contains(TEXT("grip-vertical"));
-	bRedDot = Stats.HasOptic();
-	const FString Key = Stats.IsBoxMagazine() ? TEXT("m249Mag") : Stats.IsAdvanced() ? TEXT("sksAdvanced") : Stats.Id;
-	MountData = DepotMounts.Find(Key);
-	if(!MountData || DepotEyeTracks.IsEmpty())
-	{
-		return false;
-	}
-
-	const FString& Stem = MountData->Stem;
-	const FString Base = FString::Printf(TEXT("/Game/RifleFirstPerson/FP_%s/SkeletalMeshes/FP_%s"), *Stem, *Stem);
-	const FString Hands = TEXT("/Game/MannyRifle/A_Manny_") + Stem + TEXT("_");
+	FString Base;
+	USkeletalMesh* Asset = ResolveModel(Stats, Base);
 	auto* Gun = Player.FirstGunComp.Get();
 	auto* Arms = Player.ArmsComp.Get();
-	const FString Model = Stats.Id == TEXT("standard") ? FString(FDepotStandard::Model) : Base;
-	if(!FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Model)))
-	{
-		return false;
-	}
-
-	auto* Asset = LoadObject<USkeletalMesh>(nullptr, *Model);
 	if(!Asset || !Arms->GetSkeletalMeshAsset())
 	{
 		return false;
 	}
+
+	const FString Hands = TEXT("/Game/MannyRifle/A_Manny_") + MountData->Stem + TEXT("_");
 	const TMap<EAction, FString> Names = {
 		{EAction::Idle, TEXT("Inspect")}, {EAction::Fire, TEXT("Fire")},
 		{EAction::Tactical, Stats.IsBoxMagazine() ? TEXT("ReloadMag") : TEXT("ReloadTactical")},
@@ -126,8 +297,16 @@ bool FDepotMotion::Mount(ADepotCharacter& Player)
 		Mesh->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 	}
 	FitParts(*Gun, Stats);
+
+	// Use the resting outlet, never the live recoil pose. A long muzzle must leave the hip reticle unobstructed.
+	const FTransform Rest = FTransform(FDepotStandard::RestView, FDepotStandard::Origin).Inverse() * FTransform(FDepotStandard::Hip);
+	const FVector Tip = (WeaponRest * Rest).TransformPosition(MuzzleInBone);
+	const FRotator Bearing = Tip.Rotation();
+	HipAngle = FDepotStandard::Hip;
+	HipAngle.Pitch += FMath::Min(0., FDepotStandard::HipTipPitch - Bearing.Pitch);
+	HipAngle.Yaw += FMath::Max(0., FDepotStandard::HipTipYaw - Bearing.Yaw);
 	UE_LOG(LogTemp, Display, TEXT("Motion active: %s, mesh %s, parts %d, sight %.2f"),
-		   *Key, *Asset->GetName(), Stats.EquippedParts.Num(), SightHeight);
+		   *MountKey(Stats), *Asset->GetName(), Stats.EquippedParts.Num(), SightHeight);
 	return true;
 }
 
@@ -146,7 +325,7 @@ void FDepotMotion::SetBoneVisible(USkeletalMeshComponent& GunComp, FName Bone, b
 	}
 }
 
-void FDepotMotion::FitParts(USkeletalMeshComponent& GunComp, const FDepotStats& Stats)
+void FDepotMotion::FitParts(USkeletalMeshComponent& GunComp, const FDepotStats& Stats, bool bPreview)
 {
 	const FDepotMount& Fit = *MountData;
 	const bool bStandard = Stats.Id == TEXT("standard");
@@ -154,8 +333,11 @@ void FDepotMotion::FitParts(USkeletalMeshComponent& GunComp, const FDepotStats& 
 	const bool bBolt = Stats.IsBolt();
 	const FQuat Axes = bBelt || bBolt ? FQuat::Identity : FDepotStandard::Axes();
 	const auto& Parts = Stats.EquippedParts;
-	const bool bBrake = Parts.Contains(TEXT("muzzle-comp"));
-	const bool bFlash = Parts.Contains(TEXT("muzzle-flash"));
+	const bool bNativeMuzzle = GunComp.GetBoneIndex(TEXT("Muzzle")) != INDEX_NONE;
+	const bool bSplitBody = GunComp.GetSkeletalMeshAsset()->GetOutermost()->GetName() == Fit.BareModel();
+	const FString SelectedMuzzle = FDepotMuzzle::ModelPath(Stats);
+	const bool bFactoryPart = bSplitBody && SelectedMuzzle.IsEmpty();
+	const FString MuzzlePath = bFactoryPart ? Fit.FactoryMuzzle() : SelectedMuzzle;
 	const bool bScope = Stats.IsScoped();
 
 	struct FPiece
@@ -166,12 +348,22 @@ void FDepotMotion::FitParts(USkeletalMeshComponent& GunComp, const FDepotStats& 
 		double Roll = 0.;
 		FName Bone = TEXT("weapon");
 	};
+	// Read the factory exit in bind pose. The animated Flash bone itself is hidden to avoid duplicate effects.
+	const auto& Ref = GunComp.GetSkeletalMeshAsset()->GetRefSkeleton();
+	const int32 FlashIndex = Ref.FindBoneIndex(TEXT("Flash"));
+	MuzzleInBone = Axes.RotateVector(Fit.Tip);
+	if(FlashIndex != INDEX_NONE && Ref.GetParentIndex(FlashIndex) == Ref.FindBoneIndex(TEXT("weapon")))
+	{
+		MuzzleInBone = Ref.GetRefBonePose()[FlashIndex].GetTranslation();
+	}
+	SetBoneVisible(GunComp, TEXT("Flash"), false);
+
 	TArray<FPiece> Pieces;
+	bool bReplacedMuzzle = false;
 	if(bBelt || bBolt)
 	{
 		SetBoneVisible(GunComp, TEXT("BipodL"), false);
 		SetBoneVisible(GunComp, TEXT("BipodR"), false);
-		SetBoneVisible(GunComp, TEXT("Muzzle"), !bBrake && !bFlash);
 	}
 	if(bBelt)
 	{
@@ -221,9 +413,9 @@ void FDepotMotion::FitParts(USkeletalMeshComponent& GunComp, const FDepotStats& 
 			Pieces.Add({FDepotStandard::Rear, FVector::ZeroVector});
 		}
 	}
-	if(bFlash || bBrake)
+	if ((bNativeMuzzle || bSplitBody) && !MuzzlePath.IsEmpty())
 	{
-		Pieces.Add({bFlash ? TEXT("/Game/RifleKit24/SM_mz_a2") : TEXT("/Game/RifleKit24/SM_mz_gamma"), Fit.Tip, Fit.TipScale});
+		Pieces.Add({MuzzlePath, Fit.Tip, bFactoryPart ? 1. : Fit.TipScale});
 	}
 	Grip = FTransform(Axes, Axes.RotateVector(Fit.Palm));
 	if(bVertical && !Fit.Palm.IsZero())
@@ -262,12 +454,31 @@ void FDepotMotion::FitParts(USkeletalMeshComponent& GunComp, const FDepotStats& 
 		PartComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		PartComp->SetCanEverAffectNavigation(false);
 		PartComp->SetCastShadow(false);
-		PartComp->SetOnlyOwnerSee(true);
-		PartComp->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+		if(bPreview)
+		{
+			PartComp->SetLightingChannels(false, true, false);
+		}
+		else
+		{
+			PartComp->SetOnlyOwnerSee(true);
+			PartComp->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+		}
+
 		PartComp->SetStaticMesh(Mesh);
 		const FQuat Roll(FVector::ForwardVector, FMath::DegreesToRadians(Piece.Roll));
 		PartComp->SetRelativeTransform(FTransform(Axes * Roll, Axes.RotateVector(Piece.Point), FVector(Piece.Size)));
 		PartComp->RegisterComponent();
+		if(Piece.Path == MuzzlePath)
+		{
+			MuzzleInBone = PartComp->GetRelativeTransform().TransformPosition(FVector(Mesh->GetBoundingBox().Max.X, 0., 0.));
+			bReplacedMuzzle = true;
+		}
+	}
+
+	// The factory muzzle remains visible if the selected local mesh is unavailable.
+	if (bNativeMuzzle)
+	{
+		SetBoneVisible(GunComp, TEXT("Muzzle"), !bReplacedMuzzle);
 	}
 }
 
@@ -659,7 +870,7 @@ void FDepotMotion::PlaceView(ADepotCharacter& Player, float Lower, float Focus, 
 						-Carry.Turn - FDepotStandard::WaveYaw * Stride * FMath::Sin(Step),
 						Lean * FDepotStandard::SideRoll + Carry.Crouch * FDepotStandard::CrouchRoll);
 	const FVector Inertia(-FDepotStandard::LandBack * Land, -FDepotStandard::TurnSide * Carry.Turn, Drop);
-	const FRotator Tilt = FMath::Lerp(FDepotStandard::Hip, FDepotStandard::Run, Run);
+	const FRotator Tilt = FMath::Lerp(HipAngle, FDepotStandard::Run, Run);
 	const float Ready = 1.f - Lower;
 	Hip = FTransform(Camera, FDepotStandard::Origin).Inverse() * FTransform(Drag * Ready, Inertia * Ready);
 	Hip *= FTransform(Tilt * Ready, FVector(0., 0., FDepotStandard::RunRise * Run * Ready));

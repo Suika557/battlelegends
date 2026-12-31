@@ -5,6 +5,7 @@
 
 class ADepotAI;
 class SWidget;
+class SArmory;
 class UDepotLoadout;
 
 UENUM(BlueprintType)
@@ -23,8 +24,9 @@ class ARangeButton : public AStaticMeshActor
 public:
 	FVector LabelPoint() const
 	{
-		return GetActorLocation() + FVector(0, 0, 29);
+		return GetActorLocation() + FVector(0, 0, CaptionHeight);
 	}
+	void PlaceSupply(const TArray<TObjectPtr<ARangeButton>>& TeamButtons);
 	bool IsNearby(FVector Eye) const;
 	double CaptionHit(FVector Eye, FVector Forward) const;
 	void UpdateCaption(FVector Eye, bool Visible, bool Active, bool Enabled);
@@ -43,6 +45,7 @@ private:
 
 private:
 	static const FVector2D CaptionPixels;
+	static constexpr double CaptionHeight = 29.;
 	UPROPERTY(Transient) TObjectPtr<class UWidgetComponent> CaptionComp;
 	int32 LastStyle = INDEX_NONE;
 };
@@ -59,6 +62,10 @@ public:
 	}
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual void StartPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	bool UpdateArmory(ADepotCharacter& Player, APlayerController& PC);
+	bool IsArmoryOpen() const;
+	inline static const FKey ArmoryKey = EKeys::Tab;
 	virtual void Eliminate(ADepotCharacter* Victim, ADepotCharacter* Killer) override;
 	virtual void Respawn(ADepotCharacter* Fighter) override;
 	void HandleInput(ADepotCharacter& Player, const FHitResult& Hit, bool bSelect1, bool bSelect2, bool bSelect3, bool bInteract);
@@ -80,11 +87,24 @@ public:
 	TWeakObjectPtr<ADepotCharacter> Inspected;
 
 private:
+	void OpenArmory(ADepotCharacter& Player, APlayerController& PC);
+	void StartTrial(ADepotCharacter& Player, APlayerController& PC);
+#if WITH_EDITOR
+	void TickArmoryTest(ADepotCharacter& Player, APlayerController& PC);
+#endif
 	void ResetTeam(int32 Team);
 	void SetMotion(ADepotCharacter& Bot, bool Active);
 	void Equip(ADepotCharacter& Player, int32 Index);
 
 private:
+	TSharedPtr<SArmory> Armory;
+	bool bOpenOnStart = false;
+#if WITH_EDITOR
+	int32 ArmoryTestFrame = INDEX_NONE;
+	int32 TrialPass = 0;
+	int32 SceneCameras = 0;
+	double TestDeadline = 0.;
+#endif
 	double SafeLine = 300;
 	struct FStation
 	{

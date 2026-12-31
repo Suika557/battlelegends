@@ -6,12 +6,24 @@ class ADepotCharacter;
 struct FDepotMount;
 struct FDepotStats;
 class UAnimSequence;
+class USkeletalMesh;
 class USkeletalMeshComponent;
+
+struct FDepotMuzzle
+{
+	static FVector World(const ADepotCharacter& Player);
+	static FVector LegacySocket(const USkeletalMeshComponent& GunComp, const FDepotStats& Stats);
+	static FString ModelPath(const FDepotStats& Stats);
+};
 
 class FDepotMotion
 {
 public:
+	static bool HasLocalTracks();
 	bool Mount(ADepotCharacter& Player);
+	bool MuzzleWorld(const USkeletalMeshComponent& GunComp, FVector& OutMuzzle) const;
+	bool Preview(USkeletalMeshComponent& GunComp, const FDepotStats& Stats, FTransform& OutGunToAxis,
+		double& OutLength, TMap<FString, FVector>& OutMounts);
 	void Unmount(ADepotCharacter& Player);
 	void Update(ADepotCharacter& Player, float Dt, float Lower, const FQuat& Sway);
 	void ConstrainHands(ADepotCharacter& Player, TArray<FTransform>& InOutBones);
@@ -22,7 +34,9 @@ public:
 #endif
 
 private:
-	void FitParts(USkeletalMeshComponent& GunComp, const FDepotStats& Stats);
+	FString MountKey(const FDepotStats& Stats) const;
+	USkeletalMesh* ResolveModel(const FDepotStats& Stats, FString& OutBase);
+	void FitParts(USkeletalMeshComponent& GunComp, const FDepotStats& Stats, bool bPreview = false);
 	void SetBoneVisible(USkeletalMeshComponent& GunComp, FName Bone, bool bShow);
 	bool LoadCarry(const USkeletalMeshComponent& ArmsComp);
 	void UpdateCarry(ADepotCharacter& Player, float Dt, float Focus);
@@ -73,6 +87,8 @@ private:
 		bool bQuick = false;
 	};
 	const FDepotMount* MountData = nullptr;
+	FVector MuzzleInBone = FVector::ZeroVector;
+	FRotator HipAngle = FRotator::ZeroRotator;
 	double SightHeight = 0.;
 	TMap<EAction, FPair> Pairs;
 	FCarry Carry;

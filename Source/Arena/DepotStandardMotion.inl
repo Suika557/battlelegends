@@ -44,6 +44,7 @@ struct FDepotStandard
 	static constexpr float VerticalPitch = 3.f, LandingPitch = 2.f, BobPitch = .76f, WaveYaw = .67f, SideRoll = 3.4f, CrouchRoll = 3.2f;
 	static constexpr float LandBack = 2.8f, TurnSide = .44f, LandDrop = 2.55f, VerticalDrop = .96f, CrouchDrop = .61f;
 	static constexpr float StowPitch = 24.f, StowRoll = 12.f, StowSide = 6.f;
+	static constexpr double HipTipPitch = -4., HipTipYaw = 3.6;
 	static constexpr float HipFov = 70.f, IronFov = 60.f, RedFov = 46.f;
 	static constexpr float LowReadyScale = .55f;
 	static constexpr double Stow = 100., EyeDepth = 48., IronHeight = 7.24, DotHeight = 7.77, RecoilTravel = 1.37;

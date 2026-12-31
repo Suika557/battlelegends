@@ -377,6 +377,13 @@
       }
     },
     {
+      "id": "muzzle-suppressor",
+      "name": "消音器",
+      "slot": "muzzle",
+      "mods": {},
+      "preview": "Suppressor"
+    },
+    {
       "id": "rearGrip-rubber",
       "name": "橡胶后握把",
       "slot": "rearGrip",

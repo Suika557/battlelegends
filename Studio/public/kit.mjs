@@ -20,6 +20,7 @@ export async function loadProfiles(){
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
 const attachments={
     Flash:'<rect x="-4" y="-12" width="51" height="24" rx="4"/><path d="M5-12v24m6-24v24M18-6h22M18 0h22M18 6h22" stroke-width="3.5"/>',
+    Suppressor:'<rect x="-4" y="-13" width="98" height="26" rx="5"/><path d="M1-14h14v28H1zM23-12v24M30-12v24M37-12v24M87-12v24" stroke-width="3"/>',
     Brake:'<rect x="-4" y="-13" width="48" height="26" rx="2"/><path d="M2-12v24m9-21v18m11-18v18m11-18v18" stroke-width="6"/>',
     Vertical:'<path d="M-28 0h56v10l-10 5v66l-5 4h-26l-5-4V15l-10-5z"/>'+repeat(10,i=>`<path d="M-18 ${20+i*6}h36"/>`),
     Rubber:'<rect x="-18" y="1" width="36" height="58" rx="6" fill="#252e38"/>'+repeat(7,i=>`<path d="M-15 ${9+i*7}h30" stroke="#56606c"/>`),
@@ -89,6 +90,11 @@ export function profile(w,parts){
     if(chosen.mag==='Extended')node('magazine').setAttribute('transform',`translate(0 ${pos.mag}) scale(1 1.28) translate(0 ${-pos.mag})`);
     add(chosen.grip,pos.grip);
     add(chosen.rearGrip,pos.rear,`rotate(${pos.rear[2]})`);
+    if(chosen.muzzle==='Suppressor'){
+        const [x,y,width,height]=pos.view.split(' ').map(Number);
+        const span=Math.max(width,pos.muzzle[0]+dx+108-x);
+        svg.setAttribute('viewBox',[x,y,span,height].join(' '));
+    }
     add(chosen.muzzle,[pos.muzzle[0]+dx,pos.muzzle[1]]);
     const stations = {patchTop:[-28,-49],patchLeft:[-60,-35],patchRight:[-60,-21],railLeft:[5,-35],railRight:[5,-21]};
     const styles = {xtm:['#535f6e',5],kac:['#77684c',8],bcm:['#344542',3],railscales:['#292d37',11]};

@@ -56,20 +56,7 @@ void ADepotRange::StartPlay()
 			Template->GetClass(), FTransform(Template->GetActorRotation(), ButtonCenter, Template->GetActorScale3D()), Params);
 		if(Supply)
 		{
-			auto Source = Template->GetStaticMeshComponent();
-			auto Target = Supply->GetStaticMeshComponent();
-			if(Source && Target)
-			{
-				Target->SetStaticMesh(Source->GetStaticMesh());
-				Target->SetCollisionEnabled(Source->GetCollisionEnabled());
-				for(int32 I = 0; I < Source->GetNumMaterials(); ++I)
-				{
-					Target->SetMaterial(I, Source->GetMaterial(I));
-				}
-			}
-			Supply->Team = 2;
-			Supply->Action = ERangeAction::Supply;
-			Supply->UseDistance = Template->UseDistance;
+			Supply->PlaceSupply(Buttons);
 			Buttons.Add(Supply);
 		}
 	}
@@ -86,6 +73,14 @@ void ADepotRange::StartPlay()
 		SafeLine = Home->GetActorLocation().X + 300;
 	}
 	Respawn(Human);
+	bOpenOnStart = FParse::Param(FCommandLine::Get(), TEXT("Armory"));
+#if WITH_EDITOR
+	if (FParse::Param(FCommandLine::Get(), TEXT("ArmoryTest")))
+	{
+		ArmoryTestFrame = 0;
+		bOpenOnStart = true;
+	}
+#endif
 	UE_LOG(LogTemp, Display, TEXT("Range ready: %d buttons, %d stations"), Buttons.Num(), Stations.Num());
 }
 
@@ -320,7 +315,7 @@ void ADepotRange::HandleInput(ADepotCharacter& Player, const FHitResult& Hit, bo
 		{
 			continue;
 		}
-		if(Hit.GetActor() == Button)
+		if (Hit.GetActor() == Button && Hit.GetComponent() == Button->GetStaticMeshComponent())
 		{
 			Focus = Button;
 			break;

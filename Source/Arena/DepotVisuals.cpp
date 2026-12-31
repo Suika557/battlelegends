@@ -8,6 +8,54 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
+FVector FDepotMuzzle::LegacySocket(const USkeletalMeshComponent& GunComp, const FDepotStats& Stats)
+{
+	if(GunComp.GetSkeletalMeshAsset() && GunComp.DoesSocketExist(TEXT("Muzzle")))
+	{
+		return GunComp.GetSocketTransform(TEXT("Muzzle"), RTS_Component).GetLocation();
+	}
+
+	// The original kit uses +Y along the barrel and mounts its SKS barrel as a static mesh.
+	constexpr double Standard = 50.65, ShortBarrel = 55., LongBarrel = 62., BoreHeight = 9.94;
+	const bool bSKS = Stats.Marksman && !GunComp.GetSkeletalMeshAsset();
+	const double Barrel = Stats.Parts.Contains(TEXT("Long")) ? LongBarrel : ShortBarrel;
+	return FVector(0., bSKS ? Barrel : Standard, BoreHeight);
+}
+
+FVector FDepotMuzzle::World(const ADepotCharacter& Player)
+{
+	const bool bFirstPerson = Player.IsPlayerControlled();
+	const auto* GunComp = bFirstPerson ? Player.FirstGunComp.Get() : Player.WorldGunComp.Get();
+	if(!IsValid(GunComp))
+	{
+		return Player.GetPawnViewLocation();
+	}
+
+	FVector Point;
+	if(bFirstPerson && Player.MotionView && Player.MotionView->MuzzleWorld(*GunComp, Point))
+	{
+		return Point;
+	}
+
+	for(const USceneComponent* ChildComp : GunComp->GetAttachChildren())
+	{
+		const bool bAdapter = ChildComp->ComponentHasTag(TEXT("DepotMuzzle"));
+		if(!bAdapter && !ChildComp->ComponentHasTag(TEXT("Flash")))
+		{
+			continue;
+		}
+
+		const auto* PartComp = Cast<UStaticMeshComponent>(ChildComp);
+		if(PartComp && PartComp->GetStaticMesh())
+		{
+			const FVector Max = PartComp->GetStaticMesh()->GetBoundingBox().Max;
+			const FVector End = bAdapter ? FVector(Max.X, 0., 0.) : FVector(0., Max.Y, 0.);
+			return PartComp->GetComponentTransform().TransformPosition(End);
+		}
+	}
+	return GunComp->GetComponentTransform().TransformPosition(LegacySocket(*GunComp, Player.WeaponComp->Stats));
+}
+
 FVector ADepotCharacter::SightPoint() const
 {
 	return WeaponComp->Stats.IsScoped() ? FVector(0, 4, 20.8) : Loadout->SightCenter;
@@ -15,7 +63,21 @@ FVector ADepotCharacter::SightPoint() const
 
 UStaticMeshComponent* ADepotCharacter::AddRiflePart(USkeletalMeshComponent* Gun, FName Key, FVector Offset, bool bLocal)
 {
-	auto Asset = Loadout->Arsenal ? Loadout->Arsenal->Parts.FindRef(Key) : nullptr;
+	const bool bAdapter = Key == TEXT("DepotMuzzle");
+	UStaticMesh* Asset = nullptr;
+	if(bAdapter)
+	{
+		const FString Path = FDepotMuzzle::ModelPath(WeaponComp->Stats);
+		if(!Path.IsEmpty())
+		{
+			Asset = LoadObject<UStaticMesh>(nullptr, *Path);
+		}
+	}
+	else if(Loadout->Arsenal)
+	{
+		Asset = Loadout->Arsenal->Parts.FindRef(Key);
+	}
+
 	if(!Asset)
 	{
 		return nullptr;
@@ -25,6 +87,11 @@ UStaticMeshComponent* ADepotCharacter::AddRiflePart(USkeletalMeshComponent* Gun,
 	PartComp->ComponentTags.Add(Key);
 	PartComp->SetupAttachment(Gun);
 	PartComp->SetRelativeLocation(Offset);
+	if(bAdapter)
+	{
+		PartComp->SetRelativeRotation(FRotator(0., 90., 0.));
+		PartComp->SetForceDisableNanite(true);
+	}
 	PartComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PartComp->SetCanEverAffectNavigation(false);
 	PartComp->SetStaticMesh(Asset);
@@ -96,9 +163,10 @@ void ADepotCharacter::MountRifle(USkeletalMeshComponent* Gun, USkeletalMeshCompo
 	{
 		AddRiflePart(Gun, TEXT("Tactical"), FVector::ZeroVector, Local);
 	}
-	if(Parts.Contains(TEXT("Flash")))
+	const FVector Mount = FDepotMuzzle::LegacySocket(*Gun, Stats);
+	if(!AddRiflePart(Gun, TEXT("DepotMuzzle"), Mount, Local) && Parts.Contains(TEXT("Flash")))
 	{
-		AddRiflePart(Gun, TEXT("Flash"), {0, SKS ? (Long ? 62. : 55.) : 50.65, 9.94}, Local);
+		AddRiflePart(Gun, TEXT("Flash"), Mount, Local);
 	}
 	if(Parts.Contains(TEXT("Vertical")))
 	{

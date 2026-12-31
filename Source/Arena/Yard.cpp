@@ -164,7 +164,8 @@ void AYardMode::InitGame(const FString& Map, const FString& Options, FString& Er
 
 void AYardMode::LoadStartupBalance()
 {
-	if(!Balance.Read(FactoryBalancePath()))
+	LoadedBalancePath = FactoryBalancePath();
+	if(!Balance.Read(LoadedBalancePath))
 	{
 		bBalanceFatal = true;
 		UE_LOG(LogTemp, Error, TEXT("Default weapon balance rejected, battle stopped"));
@@ -188,6 +189,7 @@ void AYardMode::LoadStartupBalance()
 		BalanceNoticeUntil = GetWorld()->GetTimeSeconds() + 12.;
 		return;
 	}
+	LoadedBalancePath = Path;
 	UE_LOG(LogTemp, Display, TEXT("Balance loaded %d weapons"), Balance.Weapons.Num());
 }
 

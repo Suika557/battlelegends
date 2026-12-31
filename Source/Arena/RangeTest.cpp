@@ -7,6 +7,9 @@
 #include "UnrealClient.h"
 #include "Engine/World.h"
 #include "Components/WidgetComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 
@@ -127,6 +130,46 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 		UE_LOG(LogTemp, Display, TEXT("RangeTest visible signs %d"), Visible);
 		ensureAlways(Near ? Visible > 0 : Visible == 0);
 	};
+	if (Frame == 19)
+	{
+		for (ARangeButton* Button : Range->Buttons)
+		{
+			if (Button->Action == Action::Supply)
+			{
+				ensureAlways(!SupplyButton.IsValid());
+				SupplyButton = Button;
+			}
+		}
+		if (ensureAlways(SupplyButton.IsValid()))
+		{
+			auto* KeyComp = SupplyButton->GetStaticMeshComponent();
+			ensureAlways(KeyComp->GetStaticMesh() && KeyComp->GetMaterial(0) && KeyComp->GetMaterial(0)->GetFName() == TEXT("MI_RangeGold"));
+			TInlineComponentArray<UStaticMeshComponent*> Pieces(SupplyButton.Get());
+			ensureAlways(Pieces.Num() == 5);
+
+			const FVector Center = SupplyButton->GetActorLocation();
+			const auto* CapsuleComp = Player.GetCapsuleComponent();
+			const auto Shape = CapsuleComp->GetCollisionShape();
+			const FVector Along = FVector::ForwardVector * (CapsuleComp->GetScaledCapsuleRadius() * 3.);
+			const FCollisionQueryParams Query(NAME_None, false, &Player);
+			FVector Point(Center.X, Center.Y, Player.GetActorLocation().Z);
+			auto* World = Player.GetWorld();
+			ensureAlways(World->SweepTestByChannel(Point - Along, Point + Along, FQuat::Identity, ECC_Pawn, Shape, Query));
+
+			int32 Aisles = 0;
+			for (const ARangeButton* Button : Range->Buttons)
+			{
+				if (Button->Action == Action::Refresh)
+				{
+					Point.Y = (Button->GetActorLocation().Y + Center.Y) * .5;
+					ensureAlways(!World->SweepTestByChannel(Point - Along, Point + Along, FQuat::Identity, ECC_Pawn, Shape, Query));
+					++Aisles;
+				}
+			}
+			ensureAlways(Aisles == 2);
+			UE_LOG(LogTemp, Display, TEXT("RangeTest console parts=%d aisles=%d capsule radius=%.1f"), Pieces.Num(), Aisles, Shape.GetCapsuleRadius());
+		}
+	}
 	if(Frame == 19)
 	{
 		ensureAlways(Range->Fighters.Num() == 1);
@@ -333,27 +376,33 @@ void TickRangeTest(ADepotCharacter& Player, APlayerController& PC)
 	{
 		FScreenshotRequest::RequestScreenshot(false);
 	}
-	if(Frame == 870)
+	if (Frame == 865 && SupplyButton.IsValid())
 	{
-		for(auto Button : Range->Buttons)
-		{
-			if(Button->Action == ERangeAction::Supply)
-			{
-				SupplyButton = Button;
-			}
-		}
-		ensureAlways(SupplyButton.IsValid());
-		ensureAlways(SupplyButton->Action == ERangeAction::Supply && Range->IsEnabled(*SupplyButton));
+		Player.SetActorLocation(FVector(0., 0., 96.));
+		PC.SetControlRotation(FRotator::ZeroRotator);
+	}
+	if ((Frame == 867 || Frame == 879) && SupplyButton.IsValid())
+	{
+		AimAt(Frame == 867 ? SupplyButton->GetActorLocation() : SupplyButton->LabelPoint());
+	}
+	if (Frame == 873 || Frame == 885)
+	{
+		ensureAlways(SupplyButton.IsValid() && Range->Focus == SupplyButton.Get() && Range->IsEnabled(*SupplyButton));
 		Player.Reserve = 0;
 		SupplyAmmo = Player.Ammo;
 		SupplyHP = Player.HP;
-		Range->Activate(SupplyButton.Get(), &Player);
+		Key(EKeys::E, true);
 	}
-	if(Frame == 875)
+	if (Frame == 874 || Frame == 886)
+	{
+		Key(EKeys::E, false);
+	}
+	if (Frame == 877 || Frame == 889)
 	{
 		ensureAlways(Player.Reserve == Player.WeaponComp->Stats.Reserve && Player.Ammo == SupplyAmmo && Player.HP == SupplyHP);
+		UE_LOG(LogTemp, Display, TEXT("RangeTest supply via %s reserve=%d"), Frame == 877 ? TEXT("key") : TEXT("caption"), Player.Reserve);
 	}
-	if(Frame == 880)
+	if (Frame == 892)
 	{
 		ensureAlways(!Player.IsSwitching() && Player.ReloadPhase == EDepotReloadPhase::None);
 		Player.Ammo = 10;

@@ -10,7 +10,6 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
-#include "DrawDebugHelpers.h"
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedPlayerInput.h"
 #include "InputAction.h"
@@ -19,6 +18,7 @@
 #include "Engine/LocalPlayer.h"
 #include "InputCoreTypes.h"
 #include "DepotTests.h"
+#include "DepotShotTest.h"
 #include "DepotReloadNotify.h"
 #include "Animation/AnimSequence.h"
 #include "Materials/MaterialInterface.h"
@@ -155,7 +155,8 @@ void ADepotCharacter::Deploy(const FTransform& Spawn)
 	{
 		if(auto Mode = GetWorld()->GetAuthGameMode<AYardMode>())
 		{
-			WeaponComp->Slot = Mode->PlayerEquipment.FirstSlot();
+			const auto* Range = Cast<ADepotRange>(Mode);
+			WeaponComp->Slot = Range && Range->IsArmoryOpen() ? Range->Selected : Mode->PlayerEquipment.FirstSlot();
 		}
 	}
 	ConfigureWeapon();
@@ -1289,13 +1290,7 @@ bool ADepotCharacter::ResolveShot(const FHitResult& H)
 			}
 		}
 	}
-	// Cosmetic only. Don't start a tracer behind the wall on very close hits.
-	const FVector Direction = (H.TraceEnd - H.TraceStart).GetSafeNormal();
-	if(FVector::DistSquared(H.TraceStart, End) > FMath::Square(90.))
-	{
-		DrawDebugLine(GetWorld(), H.TraceStart + Direction * 65 + GetActorRightVector() * 12 - FVector(0, 0, 10), End,
-					  Team() ? FColor::Orange : FColor::Cyan, false, .04f, 0, 1);
-	}
+	Mode->PlayGunfire(*this, H);
 	return true;
 }
 
@@ -1307,6 +1302,14 @@ void ADepotCharacter::Tick(float Dt)
 	if(!Match || !Controller)
 	{
 		return;
+	}
+	if (PC)
+	{
+		auto* Range = GetWorld()->GetAuthGameMode<ADepotRange>();
+		if (Range && Range->UpdateArmory(*this, *PC))
+		{
+			return;
+		}
 	}
 #if WITH_EDITOR
 	static const bool bRangeTest = FParse::Param(FCommandLine::Get(), TEXT("RangeTest"));
@@ -1321,6 +1324,14 @@ void ADepotCharacter::Tick(float Dt)
 	if(PC && bStudioTest)
 	{
 		TickStudioTest(*this, *PC);
+	}
+	if (PC && FParse::Param(FCommandLine::Get(), TEXT("ShotTest")))
+	{
+		TickShotTest(*this, *PC);
+	}
+	if (PC && FParse::Param(FCommandLine::Get(), TEXT("SlideTest")))
+	{
+		TickSlideTest(*PC, Dt);
 	}
 	if(PC && bRangeTest)
 	{
@@ -1386,38 +1397,9 @@ void ADepotCharacter::Tick(float Dt)
 	Visuals(Dt);
 }
 
-void ADepotCharacter::StartSlide()
-{
-	auto Move = GetCharacterMovement();
-	if(SlideLock > 0 || !Move->IsMovingOnGround() || GetVelocity().Size2D() < 430 ||
-	   (SwitchPhase == EDepotSwitchPhase::None && ReloadPhase != EDepotReloadPhase::None))
-	{
-		return;
-	}
-	SlideDir = GetVelocity().GetSafeNormal2D();
-	Slide = SlideDuration;
-	SlideLock = SlideDuration + .45f;
-	Crouch();
-	Move->GroundFriction = 0;
-	Move->BrakingDecelerationWalking = 0;
-	Move->MaxWalkSpeedCrouched = SlideSpeed;
-	Move->Velocity = SlideDir * SlideSpeed;
-}
-
-void ADepotCharacter::ResumeWalking()
-{
-	auto Move = GetCharacterMovement();
-	const auto Defaults = GetClass()->GetDefaultObject<ADepotCharacter>()->GetCharacterMovement();
-	Move->GroundFriction = Defaults->GroundFriction;
-	Move->BrakingDecelerationWalking = Defaults->BrakingDecelerationWalking;
-	Move->MaxWalkSpeedCrouched = Defaults->MaxWalkSpeedCrouched;
-	Slide = 0;
-}
-
 void ADepotCharacter::InputFrame(float Dt)
 {
 	auto PC = CastChecked<APlayerController>(Controller);
-	auto Move = GetCharacterMovement();
 	const bool bHolsterKey = PC->IsInputKeyDown(EKeys::X);
 	const bool bHolsterPressed = bHolsterKey && !bLastHolster;
 	bLastHolster = bHolsterKey;
@@ -1511,61 +1493,7 @@ void ADepotCharacter::InputFrame(float Dt)
 	}
 	float Sens = Scoped ? .16f / ScopePower : Aim ? .105f : .16f;
 
-	// Keep the sprint request through reload and temporary firing restrictions.
-	const bool bGround = Move->IsMovingOnGround();
-	const double ForwardSpeed = FVector::DotProduct(GetVelocity(), GetActorForwardVector());
-	if(Aim || MoveAxis.Y <= 0.0 || bCrouchSlideKey || bIsCrouched || Slide > 0.f)
-	{
-		bSprintRequested = false;
-	}
-	else if(bSprintPressed)
-	{
-		bSprintRequested = !bSprintRequested;
-	}
-	else if(bGround && ForwardSpeed <= 0.0)
-	{
-		bSprintRequested = false;
-	}
-
-	bSprinting = bSprintRequested && bGround && ForwardSpeed > 0.0 && !bFire && SprintToFire <= 0.f && !bSprintShotPending;
-	const float DefaultSpeed = GetClass()->GetDefaultObject<ADepotCharacter>()->GetCharacterMovement()->MaxWalkSpeed;
-	const float WalkSpeed = HasWeapon() ? WeaponComp->Stats.Speed : DefaultSpeed;
-	Move->MaxWalkSpeed = bSprinting ? SprintSpeed : Aim ? (HasWeapon() ? WeaponComp->Stats.AimSpeed : WalkSpeed) : WalkSpeed;
-
-	// A tap starts the timed slide. Holding the input also keeps the player crouched after it ends.
-	if(bCrouchPressed)
-	{
-		StartSlide();
-	}
-	if(Slide > 0)
-	{
-		Slide -= Dt;
-		if(Slide <= 0 || !Move->IsMovingOnGround())
-		{
-			ResumeWalking();
-		}
-		else
-		{
-			Move->Velocity = SlideDir * FMath::Lerp(325.f, SlideSpeed, Slide / SlideDuration);
-		}
-	}
-	if(Slide <= 0)
-	{
-		if(bCrouchSlideKey)
-		{
-			Crouch();
-		}
-		else
-		{
-			UnCrouch();
-		}
-		AddMovementInput(GetActorForwardVector(), MoveAxis.Y);
-		AddMovementInput(GetActorRightVector(), MoveAxis.X);
-		if(bJumpPressed)
-		{
-			Jump();
-		}
-	}
+	UpdateMovement(Dt, MoveAxis, bSprintPressed, bCrouchSlideKey, bCrouchPressed, bJumpPressed, bFire);
 	if(bReloadQueued && Slide <= 0 && SwitchPhase == EDepotSwitchPhase::None)
 	{
 		bReloadQueued = false;
